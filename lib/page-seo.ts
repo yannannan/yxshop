@@ -3,7 +3,7 @@ import type { Locale } from './i18n';
 import type { ToolService } from './tool-services';
 
 export const requiredSeoKeywords = ['宇星脉通', 'AI智能获客', 'AI贸易获客', 'AI外贸获客'] as const;
-export const defaultSeoImage = '/media/brand/yxstar-share-v2.png';
+export const defaultSeoImage = '/media/brand/yxstar-share-v3.png';
 type Copy = { title: string; description: string; keywords: string[] };
 type Profile = { zh: Copy; en: Copy; path?: string; private?: boolean; follow?: boolean };
 

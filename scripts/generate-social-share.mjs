@@ -30,7 +30,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.
     <rect x="817" y="151" width="313" height="319" rx="34" fill="#93bcea" opacity=".15"/>
     <rect x="809" y="140" width="313" height="319" rx="34" fill="url(#panel)" stroke="#fff" stroke-width="2"/>
     <image x="831" y="155" width="270" height="270" xlink:href="data:image/png;base64,${artwork.toString('base64')}"/>
-    <text x="966" y="440" text-anchor="middle" font-size="16" fill="#356a9e" letter-spacing="2">AI · 连接更多可能</text>
+    <text x="966" y="440" text-anchor="middle" font-size="16" fill="#356a9e" letter-spacing="2">AI智能获客</text>
     <path d="M64 513H1134" stroke="#b7cce5" stroke-opacity=".7"/>
     <text x="66" y="561" font-size="23" fill="#245b9e">www.yxstar.shop</text>
     <text x="1134" y="560" text-anchor="end" font-size="18" fill="#6683a3">AI技术与数字服务</text>
@@ -40,8 +40,9 @@ const renderer = new Resvg(svg, { font: { fontBuffers: [font], defaultFontFamily
 const rendered = renderer.render();
 const png = rendered.asPng();
 await mkdir(new URL('public/media/brand/', root), { recursive: true });
-await writeFile(new URL('public/media/brand/yxstar-share-v2.png', root), png);
+await writeFile(new URL('public/media/brand/yxstar-share-v3.png', root), png);
 // Keep previously configured sharing image links working as well.
+await writeFile(new URL('public/media/brand/yxstar-share-v2.png', root), png);
 await writeFile(new URL('public/media/brand/yxstar-share-v1.png', root), png);
 await writeFile(new URL('public/og.png', root), png);
 rendered.free();
