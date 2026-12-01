@@ -9,10 +9,10 @@ import { WorkspaceDataPanel } from './ai-workspace-data';
 import { WorkspaceMarketingPanel, WorkspaceSocialPanel, WorkspaceWebsitePanel } from './ai-workspace-studio';
 
 type PreviewRecord = { id: number; draft: AcquisitionDraft; time: string };
-export function AiLeadsWorkspace() {
+export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: WorkspaceView } = {}) {
   const { locale } = useI18n(), id = useId();
   const tx = (zh: string, en: string) => locale === 'en' ? en : zh;
-  const [view, setView] = useState<WorkspaceView>('collect'), [region, setRegion] = useState('all');
+  const [view, setView] = useState<WorkspaceView>(initialView), [region, setRegion] = useState('all');
   const [keyword, setKeyword] = useState(''), [quantity, setQuantity] = useState(20);
   const [platforms, setPlatforms] = useState<AcquisitionPlatform[]>(['douyin', 'facebook', 'alibaba']);
   const [fields, setFields] = useState<AcquisitionField[]>(['avatar', 'name']);

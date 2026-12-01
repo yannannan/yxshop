@@ -78,6 +78,19 @@ function load(file, mocks, globals = {}) {
 const i18n = { getI18n: async () => ({ locale: 'zh-CN', t: value => value }) };
 const seo = { getPageMetadata: async (page, options) => buildPageMetadata(page, options) };
 
+test('首页配置真实进入服务端双语metadata，预览禁止收录并共用正式canonical', async () => {
+  const config = { seo: { zh: { title: '<b>中文首页</b>', description: '<p>自定义首页介绍</p>', keywords: ['自定义关键词'] }, en: { title: 'Business AI | Yuxing Maitong', description: 'Custom English introduction', keywords: ['custom AI'] }, image: '/share/home.png' } };
+  for (const locale of ['zh-CN', 'en']) {
+    const server = load('../lib/page-seo-server.ts', { './i18n-server': { getI18n: async () => ({ locale }) }, './page-seo': { buildPageMetadata, buildToolMetadata } });
+    const metadata = await server.getHomepageMetadata(config);
+    verifyTerms(metadata); assert.equal(metadata.robots.index, true); assert.equal(metadata.alternates.canonical, 'https://www.yxstar.shop/');
+    assert.equal(metadata.title, locale === 'en' ? 'Business AI | Yuxing Maitong' : '中文首页');
+    assert.ok(metadata.keywords.includes(locale === 'en' ? 'custom AI' : '自定义关键词'));
+    assert.equal(metadata.openGraph.images[0], '/share/home.png');
+    const preview = await server.getHomepageMetadata(config, true); assert.equal(preview.robots.index, false); assert.equal(preview.robots.follow, true); assert.equal(preview.alternates.canonical, metadata.alternates.canonical);
+  }
+});
+
 test('商品详情SEO使用已发布数据库商品，不依赖旧种子ID；失败时不泄露或收录', async () => {
   let value = { id: 900, name: '数据库新商品', desc: '后台新描述', category: '数字服务', subcategory: '会员', coverImage: '/product.png' }, calls = 0;
   const page = load('../app/product/[id]/layout.tsx', { '@/lib/i18n-server': i18n, '@/lib/page-seo-server': seo, '@/lib/product-data': { getPublishedProduct: async id => { calls++; assert.equal(id, 900); if (value instanceof Error) throw value; return value; } } });

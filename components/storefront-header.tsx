@@ -33,7 +33,7 @@ export function StorefrontHeader({ channel = 'mall', onNavigate, children, onSig
       <span className="brand-mark"><Image src="/yxstar_logo.png" alt={t("宇星脉通 Logo")} fill sizes="34px" /></span><span>{t("宇星脉通")}</span>
     </a>
     <nav className="site-navigation" aria-label={t("主导航")}>
-      <a href="/#channel-content" className={channel === 'mall' ? 'active' : ''} aria-current={channel === 'mall' ? 'location' : undefined} onClick={event => navigate(event, 'mall', 'content')}>{t("AI数字服务")}</a>
+      <a href="/?channel=mall#channel-content" className={channel === 'mall' ? 'active' : ''} aria-current={channel === 'mall' ? 'location' : undefined} onClick={event => navigate(event, 'mall', 'content')}>{t("AI数字服务")}</a>
       <a href="/?channel=technical#channel-content" className={channel === 'technical' ? 'active' : ''} aria-current={channel === 'technical' ? 'location' : undefined} onClick={event => navigate(event, 'technical', 'content')}>{t("上门技术服务")}</a>
       <a href="/ai-leads" className={channel === 'ai-leads' ? 'active' : ''} aria-current={channel === 'ai-leads' ? 'page' : undefined}>{t("AI智能获客")}</a>
     </nav>

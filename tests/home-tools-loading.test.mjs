@@ -40,13 +40,14 @@ function pageFixture({ toolsRequest = async () => [tools.aiLeadsPreviewTool], co
   const page = load('../app/page.tsx', {
     '@/components/storefront-page': { default: () => null }, '@/lib/tool-service-data': { getPublishedTools() { toolCalls++; return toolsRequest(); } },
     '@/lib/homepage-display-data': { getHomepageDisplay: configRequest }, '@/lib/homepage-display': display,
+    '@/components/home-portal': { HomePortal: () => null }, '@/lib/page-seo-server': { getHomepageMetadata: async () => ({}) },
   }, globals);
   return { page, get toolCalls() { return toolCalls; } };
 }
 
 test('首页首屏带真实工具和配置，上门频道不会为了隐藏工具而查询数据库', async () => {
   const f = pageFixture();
-  const tree = await f.page.default({ searchParams: Promise.resolve({}) });
+  const tree = await f.page.default({ searchParams: Promise.resolve({ channel: 'mall' }) });
   assert.equal(tree.props.initialTools[0].slug, 'ai-leads'); assert.equal(tree.props.initialToolsError, ''); assert.equal(tree.props.initialChannel, 'mall');
   const technical = await f.page.default({ searchParams: Promise.resolve({ channel: 'technical' }) });
   assert.equal(technical.props.initialChannel, 'technical'); assert.equal(technical.props.initialTools, null); assert.equal(f.toolCalls, 1);
@@ -57,7 +58,7 @@ test('服务端工具/配置超时不拖住整页，晚到的数据不回写已�
   const f = pageFixture({ toolsRequest: () => new Promise(resolve => { resolveTools = resolve; }), configRequest: () => new Promise(() => {}), globals: {
     setTimeout(fn, delay) { assert.equal(delay, 3000); timers.set(++next, fn); return next; }, clearTimeout(id) { timers.delete(id); },
   } });
-  const pending = f.page.default({ searchParams: Promise.resolve({}) }); await new Promise(resolve => setImmediate(resolve));
+  const pending = f.page.default({ searchParams: Promise.resolve({ channel: 'mall' }) }); await new Promise(resolve => setImmediate(resolve));
   for (const timer of [...timers.values()]) timer();
   const tree = await pending; assert.equal(tree.props.initialTools, null); assert.match(tree.props.initialToolsError, /超时/); assert.equal(tree.props.initialConfig.mode, display.defaultHomepageDisplay().mode);
   resolveTools([tools.aiLeadsPreviewTool]); await new Promise(resolve => setImmediate(resolve)); assert.equal(tree.props.initialTools, null); assert.equal(timers.size, 0);
@@ -65,8 +66,18 @@ test('服务端工具/配置超时不拖住整页，晚到的数据不回写已�
 
 test('工具查询异常显示可重试错误，配置异常回退布局，均不伪装为零个工具', async () => {
   const f = pageFixture({ toolsRequest: async () => { throw Error('private connection data'); }, configRequest: async () => { throw Error('config unavailable'); } });
-  const tree = await f.page.default({ searchParams: Promise.resolve({}) });
+  const tree = await f.page.default({ searchParams: Promise.resolve({ channel: 'mall' }) });
   assert.equal(tree.props.initialTools, null); assert.match(tree.props.initialToolsError, /暂不可用/); assert.ok(!JSON.stringify(tree.props).includes('private connection data')); assert.ok(tree.props.initialConfig);
+});
+
+test('科技版首页不读取商品或工具列表，经典版与业务频道继续读取原目录', async () => {
+  const f = pageFixture();
+  const tech = await f.page.default({ searchParams: Promise.resolve({}) });
+  assert.equal(tech.props.initialTools, undefined); assert.equal(f.toolCalls, 0);
+  await f.page.default({ searchParams: Promise.resolve({ homeVersion: 'classic' }) }); assert.equal(f.toolCalls, 1);
+  const classic = pageFixture({ configRequest: async () => ({ ...display.defaultHomepageDisplay(), style: 'classic' }) });
+  assert.ok((await classic.page.default({})).props.initialTools); assert.equal(classic.toolCalls, 1);
+  await classic.page.default({ searchParams: Promise.resolve({ homeVersion: 'tech' }) }); assert.equal(classic.toolCalls, 1);
 });
 
 test('工具接口输出服务端耗时，成功和失败均不缓存并保留既有公开响应格式', async () => {

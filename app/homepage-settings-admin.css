@@ -1,0 +1,30 @@
+/* New controls stay within the existing admin homepage panel. */
+.homepage-settings [hidden] { display:none !important; }
+.homepage-settings-panel { padding:24px; }
+.homepage-settings-panel>h3 { margin:0 0 12px; font-size:17px; color:#243b53; }
+.homepage-settings-help { color:#7b8796; font-size:13px; line-height:1.9; max-width:850px; margin:10px 0 22px; }
+.homepage-version-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; max-width:1000px; margin-block:24px; }
+.homepage-version-option { padding:23px; border:1px solid #e1e6ee; border-radius:12px; background:#fff; }
+.homepage-version-option.selected { border-color:#f2a67d; background:#fffaf6; }
+.homepage-version-option label { display:flex; gap:13px; align-items:flex-start; cursor:pointer; }
+.homepage-version-option input { width:17px; height:17px; margin:4px 0 0; accent-color:#fa702b; }
+.homepage-version-option strong { display:block; font-size:16px; color:#273d55; }
+.homepage-version-option small { display:block; margin-top:10px; color:#7c8999; font-size:13px; line-height:1.9; }
+.homepage-version-option>a { display:inline-block; margin:20px 0 0 30px; color:#da632c; font-size:13px; text-decoration:none; }
+.homepage-seo-language { display:flex; gap:8px; margin:20px 0; }
+.homepage-seo-language>button { padding:8px 17px; border:1px solid #dce3ec; border-radius:7px; background:#fff; color:#55677c; font:inherit; font-size:13px; cursor:pointer; }
+.homepage-seo-language>button[aria-pressed=true] { border-color:#f2b694; background:#fff5ee; color:#d25f2b; }
+.homepage-seo-form { display:grid; gap:22px; max-width:820px; }
+.homepage-seo-form>label { display:grid; gap:10px; font-size:14px; color:#314b66; }
+.homepage-seo-form :is(input,textarea) { width:100%; min-width:0; min-height:42px; padding:11px 13px; border:1px solid #dce3ec; border-radius:7px; background:#fff; color:#364c65; font:inherit; font-size:14px; line-height:1.7; }
+.homepage-seo-form textarea { resize:vertical; }
+.homepage-seo-form small { color:#8b97a7; font-size:12px; font-weight:400; }
+.homepage-required-keywords { padding:17px 20px; margin-top:25px; max-width:820px; border:1px solid #e4e9f0; border-radius:8px; background:#f8fafc; }
+.homepage-required-keywords strong { color:#4e6178; font-size:13px; }
+.homepage-required-keywords p { margin:9px 0 0; font-size:13px; color:#7f8da0; line-height:1.8; }
+.homepage-search-preview { max-width:820px; padding:22px; margin-top:25px; border:1px solid #e2e8f0; border-radius:9px; background:#fff; }
+.homepage-search-preview>span { display:block; margin-bottom:18px; font-size:12px; color:#8996a7; }
+.homepage-search-preview>small { color:#5e7867; font-size:12px; }
+.homepage-search-preview>strong { display:block; margin-top:8px; color:#285ba5; font-size:19px; font-weight:500; line-height:1.5; overflow-wrap:anywhere; }
+.homepage-search-preview>p { color:#6d7c8e; font-size:13px; line-height:1.9; margin:10px 0 0; overflow-wrap:anywhere; }
+@media(max-width:800px) { .homepage-version-options { grid-template-columns:1fr; } .homepage-settings-panel { padding:20px 16px; } }

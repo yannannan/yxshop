@@ -29,7 +29,7 @@ export async function resolve(specifier, context, nextResolve) {
 }
 `;
 
-async function renderPages(paths, denied = '') {
+async function renderPages(paths, denied = '', homepageConfig = null) {
   const code = `
 import { createHash } from 'node:crypto';
 import { register, createRequire } from 'node:module';
@@ -49,9 +49,11 @@ const rows = [
   { id: 91, name: '文件在线签名', tool_slug: 'document-signature' },
 ].map(row => ({ ...row, description: '公开工具介绍', detail: '使用说明', tool_charge_type: 'free', entry_configured: 1, updated_at: '2026-10-24T00:00:00Z' }));
 let queries = 0;
+const homepageConfig = ${JSON.stringify(homepageConfig)};
 // 只允许页面读取模拟的公开工具数据；没有真实连接或写业务数据库。
 mysql.createPool = () => ({ async execute(sql, values = []) {
   if (sql.startsWith('SELECT tool_slug,sort_order,enabled FROM tool_entry_settings')) return [[]];
+  if (sql === 'SELECT config_json FROM homepage_display_settings WHERE id=1') return [homepageConfig ? [{ config_json: JSON.stringify(homepageConfig) }] : []];
   if (sql.startsWith('SELECT id,parent_id,name FROM categories WHERE status=')) return [[]];
   if (sql.startsWith("SELECT * FROM products WHERE status='active' AND COALESCE(product_type,'digital')")) return [[]];
   if (sql === "SELECT * FROM products WHERE status='active' AND id=? LIMIT 1") return [[{ id: 1, name: '生产数据库商品一', description: '商品一功能说明', product_type: 'digital' }, { id: 2, name: '生产数据库商品二', description: '商品二交付说明', product_type: 'digital' }].filter(row => row.id === values[0])];
@@ -92,6 +94,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   const serviceDetail = path.startsWith('/service/') ? { text: $('.technical-provider-detail-layout').text(), images: $('img[src^="/technical-services/"]').map((_, image) => $(image).attr('src')).get() } : undefined;
   metadata.push({ path, serviceDetail, title: $('head title').text(), description: $('head meta[name="description"]').attr('content'), keywords: $('head meta[name="keywords"]').attr('content'), robots: $('head meta[name="robots"]').attr('content'), canonical: $('head link[rel="canonical"]').attr('href'), descriptionCount: $('head meta[name="description"]').length, keywordsCount: $('head meta[name="keywords"]').length, ogDescription: $('head meta[property="og:description"]').attr('content'), twitterDescription: $('head meta[name="twitter:description"]').attr('content') });
   const mobileAccessCount = (html.match(/data-mobile-access="true"/g) || []).length;
+  const portal = { isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), mainHeading: $('h1').first().text() };
   const stampSidebar = path.startsWith('/tools/stamp-maker.html') ? html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '' : '';
   const stampMenu = [...stampSidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)].map(match => match.slice(1));
   if (path === '/tools/document-signature.html' || path === '/tools/handprint-maker.html') {
@@ -102,7 +105,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   }
   const trackerSource = 'https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA';
   const trackerTags = [...html.matchAll(/<script[^>]*>/g)].filter(match => match[0].includes('src="' + trackerSource + '"'));
-  pages.push({ path, mobileAccessCount, siteWorkspace: html.includes("seo-workspace"), leadsLanding: html.includes("al-hero-copy"), leadPhotoCount: html.split('src="/media/ai-leads/').length - 1, leadChineseImage: html.includes('src="/media/ai-leads/keyword-discovery-zh.webp"'), leadEnglishImage: html.includes('src="/media/ai-leads/keyword-discovery.webp"'), leadsWorkspace: html.includes("al-workspace-shell"), leadStart: html.includes('href="/ai-leads/workspace"'), leadPreview: html.includes("当前为交互演示") || html.includes("Interactive preview: no real collection"), sharedLeadHeader: (html.match(/<header class="topbar refined-topbar compact-topbar unified-topbar"/g) || []).length === 1 && html.includes("storefront-account-actions"), location: response.headers.get("location"), script: (path.startsWith('/api/site-tracker/') || path.startsWith('/s/')) && response.status === 200 ? html : undefined, siteTrackerCount: trackerTags.length, siteTrackerInHead: trackerTags.every(match => match.index < html.indexOf('</head>')), siteTrackerSkipsAdmin: trackerTags.every(match => match[0].includes('data-exclude-path="/admin"')), status: response.status, failed: html.includes('This page couldn'), hasBrand: html.includes('宇星脉通'), hasVideoForm: html.includes('粘贴视频链接'), hasStampPreview: html.includes('效果预览'), language: /<html[^>]*lang="([^"]+)"/.exec(html)?.[1], hasImageWorkspace: html.includes('ip-workspace'), englishImage: html.includes('Online Image Editor'), englishNav: html.includes('AI Digital Services'), englishPoints: html.includes('One balance. Many possibilities.'), englishStamp: html.includes('Design Your Stamp'), englishVideo: html.includes('Paste a Video Link'), chineseAdmin: html.includes('正在验证管理权限'), wordReady: html.includes('"wordReady":true') });
+  pages.push({ path, mobileAccessCount, ...portal, siteWorkspace: html.includes("seo-workspace"), leadsLanding: html.includes("al-hero-copy"), leadPhotoCount: html.split('src="/media/ai-leads/').length - 1, leadChineseImage: html.includes('src="/media/ai-leads/keyword-discovery-zh.webp"'), leadEnglishImage: html.includes('src="/media/ai-leads/keyword-discovery.webp"'), leadsWorkspace: html.includes("al-workspace-shell"), leadStart: html.includes('href="/ai-leads/workspace"'), leadPreview: html.includes("当前为交互演示") || html.includes("Interactive preview: no real collection"), sharedLeadHeader: (html.match(/<header class="topbar refined-topbar compact-topbar unified-topbar"/g) || []).length === 1 && html.includes("storefront-account-actions"), location: response.headers.get("location"), script: (path.startsWith('/api/site-tracker/') || path.startsWith('/s/')) && response.status === 200 ? html : undefined, siteTrackerCount: trackerTags.length, siteTrackerInHead: trackerTags.every(match => match.index < html.indexOf('</head>')), siteTrackerSkipsAdmin: trackerTags.every(match => match[0].includes('data-exclude-path="/admin"')), status: response.status, failed: html.includes('This page couldn'), hasBrand: html.includes('宇星脉通'), hasVideoForm: html.includes('粘贴视频链接'), hasStampPreview: html.includes('效果预览'), language: /<html[^>]*lang="([^"]+)"/.exec(html)?.[1], hasImageWorkspace: html.includes('ip-workspace'), englishImage: html.includes('Online Image Editor'), englishNav: html.includes('AI Digital Services'), englishPoints: html.includes('One balance. Many possibilities.'), englishStamp: html.includes('Design Your Stamp'), englishVideo: html.includes('Paste a Video Link'), chineseAdmin: html.includes('正在验证管理权限'), wordReady: html.includes('"wordReady":true') });
   if (path.startsWith('/tools/c-drive-cleaner.html')) Object.assign(pages.at(-1), { cleaner: html.includes('class="cleaner-site"'), pending: html.includes('版本即将发布'), englishCleaner: html.includes('Coming soon') && html.includes('Free C: drive cleanup') && html.includes('Yuxing Disk Manager'), genericLaunch: html.includes('class="tool-detail"'), requestedHero: html.includes('class="cleaner-hero-title"') && html.includes('class="cleaner-hero-tagline"') && (html.includes('免费C盘清理100%释放') || html.includes('Free C: drive cleanup · 100% space release')), sharedNav: html.includes('unified-topbar') && html.includes('href="/ai-leads"') && html.includes('href="/?channel=technical#channel-content"') && html.includes('storefront-account-actions') && !html.includes('class="cleaner-header"'), disabledDownload: html.includes('class="cleaner-download" disabled=""'), canonical: html.includes('https://www.yxstar.shop/tools/c-drive-cleaner.html'), screenshots: (html.match(/role="tab"[^>]*aria-selected=/g) || []).length, heroCarousel: html.includes('cleaner-showcase cleaner-showcase-hero'), hasDetails: html.includes('class="cleaner-carousel-detail"'), hasCarousel: html.includes('class="cleaner-carousel-viewport"') && (html.includes('暂停轮播') || html.includes('Pause slideshow')), stackedStories: html.includes('class="cleaner-story"'), loginFree: html.includes('免登录下载') || html.includes('No login to download') });
   if (stampSidebar) Object.assign(pages.at(-1), { menu: stampMenu, stampActive: /id="ds-stamp-maker" aria-labelledby/.test(html), structuredData: html.includes('application/ld+json'), embeddedStamp: html.includes('stamp-signature-view') });
 }
@@ -114,8 +117,28 @@ console.log(JSON.stringify({ pages, metadata, homeTools, errors, queries }));
 
 const needsBuild = !existsSync(entry) ? '请先执行 pnpm build 生成生产包' : false;
 
+test('生产双首页保留六个实际入口、独立预览和智能体深链，素材随发布包完整交付', { skip: needsBuild }, async () => {
+  const result = await renderPages([{ path: '/', userAgent: 'Googlebot' }, { path: '/home/classic', userAgent: 'Googlebot' }, { path: '/home/tech', userAgent: 'Googlebot' }, { path: '/home/tech', locale: 'en', userAgent: 'Googlebot' }, '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social']);
+  assert.deepEqual(result.errors, []); assert.ok(result.pages.every(page => page.status === 200));
+  assert.equal(result.pages[0].isPortal, true); assert.equal(result.pages[1].isPortal, false); assert.equal(result.pages[2].isPortal, true);
+  assert.deepEqual(result.pages[0].entryHrefs, ['/ai-leads', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/account']);
+  assert.equal(result.pages[4].mainHeading, 'AI智能建站'); assert.equal(result.pages[5].mainHeading, 'AI新媒体运营');
+  for (const meta of result.metadata.slice(1, 4)) { assert.match(meta.robots, /noindex/); assert.equal(new URL(meta.canonical).href, 'https://www.yxstar.shop/'); }
+  assert.doesNotMatch(result.metadata[0].robots, /noindex/);
+  for (const name of ['background.jpg', ...['leads','webmaster','website','social','tools','account'].map(name => name + '.png')]) {
+    assert.deepEqual(readFileSync(new URL('../dist/client/media/home-portal/' + name, import.meta.url)), readFileSync(new URL('../public/media/home-portal/' + name, import.meta.url)));
+  }
+});
+
+test('生产首页随后台风格切换并应用自定义SEO，强制科技预览不改后台默认值', { skip: needsBuild }, async () => {
+  const config = { mode: 'grouped', sectionOrder: ['tools'], itemOrder: [], style: 'classic', seo: { zh: { title: '后台配置的首页标题', description: '后台配置的首页介绍', keywords: ['自定义首页词'] }, en: { title: '', description: '', keywords: [] }, image: '/og.png' } };
+  const result = await renderPages([{ path: '/', userAgent: 'Googlebot' }, { path: '/home/tech', userAgent: 'Googlebot' }], '', config);
+  assert.deepEqual(result.errors, []); assert.equal(result.pages[0].isPortal, false); assert.equal(result.pages[1].isPortal, true);
+  for (const meta of result.metadata) { assert.equal(meta.title, config.seo.zh.title); assert.ok(meta.description.startsWith(config.seo.zh.description)); assert.ok(meta.keywords.includes('自定义首页词')); assert.ok(meta.description.includes('AI外贸获客')); }
+});
+
 test('首页生产HTML直接含工具卡片，没有客户端读取占位，上门频道不读取工具且API含耗时', { skip: needsBuild }, async () => {
-  const result = await renderPages(['/', '/?channel=technical', '/api/tools']);
+  const result = await renderPages(['/?channel=mall', '/?channel=technical', '/api/tools']);
   assert.deepEqual(result.errors, []); assert.deepEqual(result.pages.map(page => page.status), [200, 200, 200]);
   assert.equal(result.homeTools[0].cards, 8); assert.equal(result.homeTools[0].loading, false); assert.equal(result.homeTools[1].cards, 0);
   assert.equal(result.queries, 2); assert.match(result.homeTools[2].serverTiming, /^tools;dur=\d+$/);

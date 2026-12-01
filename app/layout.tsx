@@ -29,6 +29,8 @@ import './ai-leads.css';
 import './ai-leads-landing.css';
 import './public-theme.css';
 import './ai-workspace-design.css';
+import './home-portal.css';
+import './homepage-settings-admin.css';
 export async function generateMetadata() { return getPageMetadata('home'); }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { locale } = await getI18n();

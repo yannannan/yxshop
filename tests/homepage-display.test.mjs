@@ -14,6 +14,7 @@ import * as categoryHelpers from '../lib/categories.ts';
 import * as catalogHelpers from '../lib/catalog.ts';
 import * as technicalHelpers from '../lib/technical-services.ts';
 import * as technicalImages from '../lib/technical-images.ts';
+import * as pageSeo from '../lib/page-seo.ts';
 
 const require = createRequire(import.meta.url);
 function load(file, mocks = {}, globals = {}) {
@@ -53,6 +54,34 @@ test('首页配置拒绝错误模式、重复条目、非法 ID 和异常模块�
     assert.deepEqual(helpers.readHomepageDisplay(value), helpers.defaultHomepageDisplay());
   }
   assert.deepEqual(helpers.readHomepageDisplay('broken JSON'), helpers.defaultHomepageDisplay());
+});
+
+test('首页双版本兼容旧配置，登录、购买和频道入口保留原有页面', () => {
+  const config = helpers.defaultHomepageDisplay();
+  assert.equal(helpers.homepageStyleFor(config), 'tech');
+  assert.equal(helpers.homepageStyleFor({ ...config, style: 'classic' }), 'classic');
+  assert.equal(helpers.homepageStyleFor(config, { homeVersion: 'classic' }), 'classic');
+  assert.equal(helpers.homepageStyleFor({ ...config, style: 'classic' }, { homeVersion: 'tech' }), 'tech');
+  for (const params of [{ returnTo: '/account' }, { product: '12' }, { channel: 'mall' }, { channel: 'technical' }]) {
+    assert.equal(helpers.homepageStyleFor(config, { ...params, homeVersion: 'tech' }), 'classic');
+  }
+  assert.equal(helpers.validateHomepageDisplay({ mode: 'grouped', sectionOrder: ['tools'], itemOrder: [] }), true);
+});
+
+test('后台持久保存版本及双语SEO，拒绝非法分享地址和过量内容', async () => {
+  const config = { ...helpers.defaultHomepageDisplay(), style: 'classic', seo: {
+    zh: { title: '企业智能服务｜宇星脉通', description: '连接客户与数字服务', keywords: ['数字服务', '智能建站'] },
+    en: { title: 'Enterprise AI | Yuxing Maitong', description: 'Intelligent services', keywords: ['business AI'] }, image: '/share/home.png',
+  } };
+  assert.equal(helpers.validateHomepageDisplay(config), true);
+  for (const bad of ['javascript:alert(1)', '//other.example/x.png', 'http://example.org/x.png', 'https://user:password@example.org/x.png', '/bad\\image.png']) assert.equal(helpers.validHomepageShareImage(bad), false);
+  assert.equal(helpers.validHomepageShareImage('https://example.org/share.png'), true);
+  for (const bad of [{ ...config, style: 'unknown' }, { ...config, seo: { ...config.seo, image: 'data:image/png;base64,AA' } }, { ...config, seo: { ...config.seo, zh: { ...config.seo.zh, title: 'x'.repeat(181) } } }, { ...config, seo: { ...config.seo, en: { ...config.seo.en, keywords: Array(41).fill('AI') } } }]) assert.equal(helpers.validateHomepageDisplay(bad), false);
+  const setup = admin({ config });
+  assert.equal((await setup.save(config)).status, 200);
+  const saved = JSON.parse(setup.writes[0].values[0]);
+  assert.deepEqual(saved, config);
+  assert.deepEqual((await (await admin({ config: saved }).route.GET(new Request('http://localhost'))).json()).config, config);
 });
 
 test('商品和模块排序保存相对顺序，新建条目稳定追加，不更改输入数据', () => {
@@ -512,7 +541,7 @@ test('技术服务推荐和更多列表均 12 个一页，更多按钮展示未�
 test('后台模块及商品上移操作、模式切换和保存连通，刷新读取同一配置', async () => {
   const records = [...products.slice(0, 3), ...tools.slice(0, 2)].map(item => ({ ...item, product_type: item.slug ? 'tool' : 'digital', status: 'active' }));
   let saved = helpers.defaultHomepageDisplay();
-  const host = hookHost('../components/admin-homepage-display.tsx', 'HomepageDisplayManagement', { '../lib/homepage-display': helpers, './catalog-pagination': pagination }, {
+  const host = hookHost('../components/admin-homepage-display.tsx', 'HomepageDisplayManagement', { '../lib/homepage-display': helpers, '../lib/page-seo': pageSeo, './catalog-pagination': pagination }, {
     window: { setTimeout(fn) { queueMicrotask(fn); return 1; }, clearTimeout() {} },
     async fetch(_, options) {
       if (options?.method === 'POST') { saved = JSON.parse(options.body); return Response.json({ ok: true }); }
@@ -530,14 +559,14 @@ test('后台模块及商品上移操作、模式切换和保存连通，刷新�
   row = rows.find(element => textOf(element).includes('商品2'));
   elements(row).find(element => element.type === 'button' && textOf(element) === '上移').props.onClick();
   tree = host.render();
-  elements(tree).find(element => element.type === 'button' && textOf(element) === '保存首页展示').props.onClick();
+  elements(tree).find(element => element.type === 'button' && textOf(element) === '保存首页设置').props.onClick();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(saved.sectionOrder.slice(0, 2), ['category:会员', 'tools']);
   assert.deepEqual(saved.itemOrder.slice(0, 3), [2, 1, 3]);
   tree = host.render();
   elements(tree).find(element => element.type === 'select' && element.props.value === 'grouped').props.onChange({ target: { value: 'flat' } });
   tree = host.render();
-  elements(tree).find(element => element.type === 'button' && textOf(element) === '保存首页展示').props.onClick();
+  elements(tree).find(element => element.type === 'button' && textOf(element) === '保存首页设置').props.onClick();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(saved.mode, 'flat');
   tree = host.render();
@@ -546,4 +575,26 @@ test('后台模块及商品上移操作、模式切换和保存连通，刷新�
   tree = host.render();
   assert.ok(elements(tree).some(element => element.type === 'select' && element.props.value === 'flat'));
   assert.ok(markup(tree).includes('商品2'));
+});
+
+test('后台版本切换、双语SEO编辑及刷新保留目录顺序，预览不提交修改', async () => {
+  let saved = { ...helpers.defaultHomepageDisplay(), style: 'classic', itemOrder: [1], sectionOrder: ['tools'] };
+  let writes = 0;
+  const host = hookHost('../components/admin-homepage-display.tsx', 'HomepageDisplayManagement', { '../lib/homepage-display': helpers, '../lib/page-seo': pageSeo, './catalog-pagination': pagination }, {
+    window: { setTimeout(fn) { queueMicrotask(fn); return 1; }, clearTimeout() {} },
+    async fetch(_, options) { if (options?.method === 'POST') { writes++; saved = JSON.parse(options.body); return Response.json({ ok: true }); } return Response.json({ config: saved, items: [products[0]] }); },
+  });
+  host.render(); host.mountEffects(); await new Promise(resolve => setImmediate(resolve));
+  let tree = host.render();
+  assert.equal(elements(tree).find(e => e.type === 'a' && e.props.href === '/home/tech').props.target, '_blank'); assert.equal(writes, 0);
+  elements(tree).find(e => e.type === 'input' && e.props.value === 'tech').props.onChange();
+  tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === 'SEO设置').props.onClick();
+  tree = host.render(); elements(tree).find(e => e.type === 'input' && e.props.maxLength === 180).props.onChange({ target: { value: '新的中文首页标题' } });
+  tree = host.render(); elements(tree).find(e => e.type === 'textarea' && e.props.rows === 3).props.onChange({ target: { value: '获客、建站,获客' } });
+  tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === 'English').props.onClick();
+  tree = host.render(); elements(tree).find(e => e.type === 'input' && e.props.maxLength === 180).props.onChange({ target: { value: 'New English homepage' } });
+  tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === '保存首页设置').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(saved.style, 'tech'); assert.equal(saved.seo.zh.title, '新的中文首页标题'); assert.equal(saved.seo.en.title, 'New English homepage'); assert.deepEqual(saved.seo.zh.keywords, ['获客', '建站']); assert.deepEqual(saved.itemOrder, [1]);
+  tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === '刷新配置').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  tree = host.render(); assert.equal(elements(tree).find(e => e.type === 'input' && e.props.value === 'tech').props.checked, true); assert.equal(writes, 1);
 });

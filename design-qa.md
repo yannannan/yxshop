@@ -1,3 +1,44 @@
+## 2026-12-01 Dual homepage portal and blue-white glass refinement
+
+Scope: implement the selected homepage wireframe, keep the classic storefront available, add administrator selection and homepage SEO settings, and apply the user's latest direction to match the site's existing blue-white palette while retaining transparency. Existing admin styling is preserved; new admin controls are scoped to `.homepage-settings`.
+
+### Source and comparison evidence
+
+- Source: the user's `codex-clipboard-64d48832-9b4c-4fd6-8ded-cf56ff11b1f9.png`, copied to `C:/Users/Administrator/.codex/visualizations/2026/12/01/home-portal/wireframe-source.png` (1202 × 842 pixels).
+- Implementation: `/home/tech`, Chinese, signed out, initial state, 1202 × 842 CSS viewport. `reference-size-1202.jpg` was captured with an explicit browser screenshot clip and is exactly 1202 × 842 pixels. Source and final implementation were opened together in `comparison-full.png` (2404 × 842). No density resampling is required for this final comparison.
+- Focused comparison: `comparison-entries.png` places equal 1202 × 240 crops side by side, source at y=170 and implementation at y=370. The vertical offset intentionally aligns their service-entry areas. Final entry subjects and labels are additionally legible in `desktop-1440-final.jpg`.
+- The wireframe contains twelve generic placeholders; the accompanying user instruction names six actual entries. One row of six on desktop is intentional. A compact section heading, short descriptions, the existing shared account/navigation, global mobile QR panel and functional support entry are intentional additions. The new palette follows the later request and the existing `/ai-leads` landing page inspected in the browser, rather than the earlier dark-navy instruction.
+- Screenshot directory: `C:/Users/Administrator/.codex/visualizations/2026/12/01/home-portal/`. Some wrapper screenshots taken immediately after viewport changes were scaled or stale. They were rejected; accepted mobile evidence uses the `-final` suffix. The reference-size comparison was replaced by the exact-size core screenshot before review.
+
+### Fidelity surfaces
+
+- Typography: existing Arial/Microsoft YaHei system stack. Navy headings and primary labels, restrained blue secondary hierarchy. Desktop service titles are 18px, section heading 30px; mobile entry labels 14px. English labels wrap without clipping. The compact mobile navigation uses three equal tracks so all labels remain available.
+- Layout: shared header, two service-channel glass panels, six square image tiles with labels, more-tools link, footer. Desktop retains a separate right rail for the global QR card; tablet and mobile use three columns. Glass borders, inner highlights and restrained shadows separate surfaces from the pale blue/cyan gradient. Desktop footer is fully visible at 1440 × 900.
+- Color/tokens: uses the site's blue `#2468e3`, navy `#183353`, readable muted ink `#586f8a`, pale blue/cyan background, semi-transparent white panels and subtle blue borders. The header, support dialog and QR shell use the same light palette; the QR quiet zone stays opaque white.
+- Images: six original transparent 384px PNG service emblems are installed in `public/media/home-portal/`; no placeholder or robot artwork remains. At the tested display sizes they retain sharp subjects and alpha edges. The generated background is blended under a high-opacity light layer. Prompts and output provenance are in `ASSETS.md`; all seven bitmaps are included in the build and checked against source bytes. Existing shared brand, support QR and library-derived PNG controls are reused unchanged.
+- Copy: all six entries and captions are bilingual and describe their actual destination. The existing AI preview notice remains on destination workspaces; the homepage adds no real AI collection, website publication or messaging behavior.
+
+### Findings, corrections and retest
+
+1. [P2, fixed] Shared theme specificity overrode the first dark header and login text. Replaced the homepage palette with the user-requested light direction and scoped sufficiently specific header/control rules. Evidence: `desktop-1440-final.jpg`.
+2. [P2, fixed] The mobile English brand and account controls overlapped, and the third navigation label was clipped by the horizontal strip. Reduced only the portal's mobile account/brand spacing and used three equal navigation tracks. Retest: brand ends at x=162.23 and language begins at x=174.23 at 390px; all navigation links fit their tracks. Evidence: `mobile-en-390-final.jpg`.
+3. [P2, fixed] The mobile floating support button overlapped the more-tools action. Reserved a 160px rail for the compact mobile action; the action ends at x=197 and English support starts at x=215.66. Evidence: both final mobile captures.
+4. [P2, fixed] Admin browser preview initially evaluated a server environment fallback in its SEO snippet helper. Specified the public site origin in the client preview helper. Isolated admin browser retest returned no console errors and preserved saved settings after refresh.
+5. No remaining actionable P0/P1/P2 visual findings in the checked scope. The source is a structural wireframe, so this is a layout and art-direction implementation, not a pixel-exact copy of an existing branded page.
+
+### Interaction and technical verification
+
+- Checked Chinese desktop 1202/1440, tablet 768 and mobile 390; English desktop 1440 and mobile 390. No positive document-level horizontal overflow was observed. Verified six loaded PNG subjects, appropriate labels, the shared language/account controls and footer. Temporary viewport overrides were reset.
+- Clicked the website-builder entry and observed `AI智能建站` with the corresponding agent selected. The existing social entry, support modal/Escape close, QR expand/collapse, login return flow and classic route were also exercised during this implementation. Production assertions verify all six actual entry URLs and both agent deep links.
+- Both `/home/classic` and `/home/tech` independently render their respective layouts. Preview pages are `noindex`, root-canonical; server-rendered root metadata uses saved bilingual SEO. Login/product/channel flows retain the classic business page. The technology portal skips the product/tool catalog queries.
+- Real admin UI requires authentication. Browser UI checks used the actual component in an isolated local fixture with sample data, visibly identified as such; no live admin configuration or business database was changed. Classic selection persisted through save/reload, bilingual SEO values persisted, and directory sorting remains available. Evidence: `admin-version.jpg`, `admin-seo.jpg`. Fixture server stopped after QA.
+- Production build and changed-source ESLint pass. Related test suites: 55 homepage/loading/SEO tests, 17 acquisition/workspace tests and 24 production tests passed (96 total). Full typecheck still reports ten pre-existing unrelated errors in admin/technician source; no new error was reported in the changed files. This review is not a complete accessibility certification.
+- Existing classic stylesheet/admin styling remains untouched. Original archive tag: `archive/website-old-20261124`.
+
+Implementation checklist: [x] six real destinations; [x] original raster assets; [x] responsive light glass treatment; [x] dual previews and saved admin default; [x] bilingual homepage SEO; [x] business/login compatibility; [x] scoped admin additions; [x] browser interactions and regression checks.
+
+final result: passed
+
 # Design QA
 
 ## 2026-11-23 Human agent cards and translucent workspace sidebar
