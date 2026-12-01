@@ -139,10 +139,10 @@ test('生产首页及经典预览输出新标题、描述和真实随包发布�
     assert.equal(meta.title, 'AI数字服务、AI国际贸易获客、AI贸易获客｜宇星脉通');
     assert.ok(meta.description.startsWith('宇星脉通汇集AI技术领域、提供AI国际贸易获客、AI贸易获客、AI智能运营、提供AI数字在线服务工具与在线技术支持'));
     assert.equal(meta.ogTitle, meta.title); assert.equal(meta.twitterTitle, meta.title);
-    assert.equal(meta.ogImage, 'https://www.yxstar.shop/media/brand/yxstar-share-v1.png');
+    assert.equal(meta.ogImage, 'https://www.yxstar.shop/media/brand/yxstar-share-v2.png');
     assert.equal(meta.twitterImage, meta.ogImage);
   }
-  for (const path of ['media/brand/yxstar-share-v1.png', 'og.png']) {
+  for (const path of ['media/brand/yxstar-share-v2.png', 'media/brand/yxstar-share-v1.png', 'og.png']) {
     assert.deepEqual(readFileSync(new URL('../dist/client/' + path, import.meta.url)), readFileSync(new URL('../public/' + path, import.meta.url)));
   }
 });

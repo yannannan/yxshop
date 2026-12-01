@@ -2,11 +2,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 
-// Deterministic brand graphic: existing product artwork and bundled OFL font.
+// Deterministic brand graphic: official site logo and bundled OFL font.
 // Run from any directory with: node scripts/generate-social-share.mjs
 const require = createRequire(import.meta.url);
 const root = new URL('../', import.meta.url);
-const artwork = await readFile(new URL('public/media/home-portal/leads.png', root));
+const artwork = await readFile(new URL('public/yxstar_logo.png', root));
 const font = await readFile(new URL('assets/fonts/NotoSansCJKsc-Regular.otf', root));
 await initWasm(await readFile(require.resolve('@resvg/resvg-wasm/index_bg.wasm')));
 
@@ -40,8 +40,9 @@ const renderer = new Resvg(svg, { font: { fontBuffers: [font], defaultFontFamily
 const rendered = renderer.render();
 const png = rendered.asPng();
 await mkdir(new URL('public/media/brand/', root), { recursive: true });
+await writeFile(new URL('public/media/brand/yxstar-share-v2.png', root), png);
+// Keep previously configured sharing image links working as well.
 await writeFile(new URL('public/media/brand/yxstar-share-v1.png', root), png);
-// Keep previously configured /og.png links working as well.
 await writeFile(new URL('public/og.png', root), png);
 rendered.free();
 renderer.free();
