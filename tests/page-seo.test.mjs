@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
-import { buildPageMetadata, buildToolMetadata, pageSeoProfiles, requiredSeoKeywords, seoDescription } from '../lib/page-seo.ts';
+import { buildPageMetadata, buildToolMetadata, defaultSeoImage, pageSeoProfiles, requiredSeoKeywords, seoDescription } from '../lib/page-seo.ts';
 
 function verifyTerms(metadata) {
   for (const term of requiredSeoKeywords) {
@@ -29,6 +29,20 @@ test('全部页面文案在中英文环境包含四个固定中文词，各页�
       if (locale === 'en') assert.match(metadata.title, /Yuxing Maitong/);
     }
   }
+});
+
+test('首页采用指定业务文案，分享图真实存在且兼容旧地址', () => {
+  const metadata = buildPageMetadata('home');
+  assert.equal(metadata.title, 'AI数字服务、AI国际贸易获客、AI贸易获客｜宇星脉通');
+  assert.equal(metadata.description, '宇星脉通汇集AI技术领域、提供AI国际贸易获客、AI贸易获客、AI智能运营、提供AI数字在线服务工具与在线技术支持。相关服务：AI智能获客、AI外贸获客。');
+  verifyTerms(metadata);
+  assert.deepEqual(metadata.openGraph.images, [defaultSeoImage]);
+  assert.deepEqual(metadata.twitter.images, [defaultSeoImage]);
+  const png = readFileSync(new URL('../public' + defaultSeoImage, import.meta.url));
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  assert.deepEqual(readFileSync(new URL('../public/og.png', import.meta.url)), png);
 });
 
 test('账户、订单、后台及预览工作台保留禁止收录，公开页面不继承首页canonical', () => {

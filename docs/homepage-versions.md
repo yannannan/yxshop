@@ -31,4 +31,8 @@ AI数字服务导航和频道面板打开 `/?channel=mall#channel-content`；上
 
 发布代码后，在管理端选择版本并保存即可。图片和页面资源随仓库发布，无需从临时目录另行上传。分享图片支持站内绝对路径（如 `/og.png`）或 HTTPS 图片地址。
 
+默认中文标题为“AI数字服务、AI国际贸易获客、AI贸易获客｜宇星脉通”。默认描述按当前业务介绍，并自动补齐四个固定关键词。后台已填写的自定义内容优先；留空即可使用代码中的最新默认内容。
+
+默认分享图为 `/media/brand/yxstar-share-v1.png`（1200×630 PNG），`/og.png` 保留相同图片以兼容旧配置。Open Graph 和 Twitter 共用此图，后台自定义图片仍优先。素材采用项目已有的获客入口图片与自带 Noto Sans CJK SC 字体，使用 `node scripts/generate-social-share.mjs` 可重新生成。更换图案时请增加文件版本号并同步 `lib/page-seo.ts`，减少分享平台旧缓存影响。
+
 原版本检查点：Git 标签 `archive/website-old-20261124`，备注“2026年11月24日旧版本”。本次没有部署或修改线上配置。

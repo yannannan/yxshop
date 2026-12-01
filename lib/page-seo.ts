@@ -3,6 +3,7 @@ import type { Locale } from './i18n';
 import type { ToolService } from './tool-services';
 
 export const requiredSeoKeywords = ['宇星脉通', 'AI智能获客', 'AI贸易获客', 'AI外贸获客'] as const;
+export const defaultSeoImage = '/media/brand/yxstar-share-v1.png';
 type Copy = { title: string; description: string; keywords: string[] };
 type Profile = { zh: Copy; en: Copy; path?: string; private?: boolean; follow?: boolean };
 
@@ -11,8 +12,8 @@ type Profile = { zh: Copy; en: Copy; path?: string; private?: boolean; follow?: 
 export const pageSeoProfiles = {
   home: {
     path: '/',
-    zh: { title: 'AI数字服务、实用工具与技术支持', description: '宇星脉通汇集AI会员与账号服务、在线实用工具、远程与上门技术支持，提供AI智能获客、AI贸易获客、AI外贸获客场景介绍和工作台预览。', keywords: ['AI数字服务', 'AI会员服务', '在线工具', '上门技术服务'] },
-    en: { title: 'AI Digital Services, Online Tools & Technical Support', description: 'Discover AI memberships, account services, practical online tools and technical support, with previews of domestic and overseas prospecting workflows.', keywords: ['AI digital services', 'online tools', 'technical support', 'AI prospecting'] },
+    zh: { title: 'AI数字服务、AI国际贸易获客、AI贸易获客', description: '宇星脉通汇集AI技术领域、提供AI国际贸易获客、AI贸易获客、AI智能运营、提供AI数字在线服务工具与在线技术支持', keywords: ['AI数字服务', 'AI国际贸易获客', 'AI智能运营', 'AI会员服务', '在线工具', '上门技术服务'] },
+    en: { title: 'AI Digital Services, International Trade & Trade Prospecting', description: 'Yuxing Maitong brings together AI technology, international trade prospecting, trade prospecting, AI-powered operations, digital online tools and online technical support.', keywords: ['AI digital services', 'international trade prospecting', 'trade prospecting', 'AI operations', 'online tools', 'technical support'] },
   },
   tools: {
     path: '/tools',
@@ -145,7 +146,7 @@ export function buildPageMetadata(page: SeoPage, options: SeoOptions = {}): Meta
   const keywords = [...new Set([...requiredSeoKeywords, ...copy.keywords, ...(options.keywords || [])].map(plainText).filter(Boolean))];
   const path = options.path === undefined ? profile.path : options.path;
   const canonical = path ? new URL(path, `${origin}/`).href : null;
-  const images = options.images ?? ['/og.png'];
+  const images = options.images ?? [defaultSeoImage];
   return {
     metadataBase: new URL(origin), title, description, keywords,
     alternates: { canonical },

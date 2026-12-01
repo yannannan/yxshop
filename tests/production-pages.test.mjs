@@ -107,6 +107,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   const trackerTags = [...html.matchAll(/<script[^>]*>/g)].filter(match => match[0].includes('src="' + trackerSource + '"'));
   pages.push({ path, mobileAccessCount, ...portal, siteWorkspace: html.includes("seo-workspace"), leadsLanding: html.includes("al-hero-copy"), leadPhotoCount: html.split('src="/media/ai-leads/').length - 1, leadChineseImage: html.includes('src="/media/ai-leads/keyword-discovery-zh.webp"'), leadEnglishImage: html.includes('src="/media/ai-leads/keyword-discovery.webp"'), leadsWorkspace: html.includes("al-workspace-shell"), leadStart: html.includes('href="/ai-leads/workspace"'), leadPreview: html.includes("当前为交互演示") || html.includes("Interactive preview: no real collection"), sharedLeadHeader: (html.match(/<header class="topbar refined-topbar compact-topbar unified-topbar"/g) || []).length === 1 && html.includes("storefront-account-actions"), location: response.headers.get("location"), script: (path.startsWith('/api/site-tracker/') || path.startsWith('/s/')) && response.status === 200 ? html : undefined, siteTrackerCount: trackerTags.length, siteTrackerInHead: trackerTags.every(match => match.index < html.indexOf('</head>')), siteTrackerSkipsAdmin: trackerTags.every(match => match[0].includes('data-exclude-path="/admin"')), status: response.status, failed: html.includes('This page couldn'), hasBrand: html.includes('宇星脉通'), hasVideoForm: html.includes('粘贴视频链接'), hasStampPreview: html.includes('效果预览'), language: /<html[^>]*lang="([^"]+)"/.exec(html)?.[1], hasImageWorkspace: html.includes('ip-workspace'), englishImage: html.includes('Online Image Editor'), englishNav: html.includes('AI Digital Services'), englishPoints: html.includes('One balance. Many possibilities.'), englishStamp: html.includes('Design Your Stamp'), englishVideo: html.includes('Paste a Video Link'), chineseAdmin: html.includes('正在验证管理权限'), wordReady: html.includes('"wordReady":true') });
   if (path.startsWith('/tools/c-drive-cleaner.html')) Object.assign(pages.at(-1), { cleaner: html.includes('class="cleaner-site"'), pending: html.includes('版本即将发布'), englishCleaner: html.includes('Coming soon') && html.includes('Free C: drive cleanup') && html.includes('Yuxing Disk Manager'), genericLaunch: html.includes('class="tool-detail"'), requestedHero: html.includes('class="cleaner-hero-title"') && html.includes('class="cleaner-hero-tagline"') && (html.includes('免费C盘清理100%释放') || html.includes('Free C: drive cleanup · 100% space release')), sharedNav: html.includes('unified-topbar') && html.includes('href="/ai-leads"') && html.includes('href="/?channel=technical#channel-content"') && html.includes('storefront-account-actions') && !html.includes('class="cleaner-header"'), disabledDownload: html.includes('class="cleaner-download" disabled=""'), canonical: html.includes('https://www.yxstar.shop/tools/c-drive-cleaner.html'), screenshots: (html.match(/role="tab"[^>]*aria-selected=/g) || []).length, heroCarousel: html.includes('cleaner-showcase cleaner-showcase-hero'), hasDetails: html.includes('class="cleaner-carousel-detail"'), hasCarousel: html.includes('class="cleaner-carousel-viewport"') && (html.includes('暂停轮播') || html.includes('Pause slideshow')), stackedStories: html.includes('class="cleaner-story"'), loginFree: html.includes('免登录下载') || html.includes('No login to download') });
+  Object.assign(metadata.at(-1), { ogTitle: $('head meta[property="og:title"]').attr('content'), ogImage: $('head meta[property="og:image"]').attr('content'), twitterTitle: $('head meta[name="twitter:title"]').attr('content'), twitterImage: $('head meta[name="twitter:image"]').attr('content') });
   if (stampSidebar) Object.assign(pages.at(-1), { menu: stampMenu, stampActive: /id="ds-stamp-maker" aria-labelledby/.test(html), structuredData: html.includes('application/ld+json'), embeddedStamp: html.includes('stamp-signature-view') });
 }
 console.log(JSON.stringify({ pages, metadata, homeTools, errors, queries }));
@@ -130,11 +131,27 @@ test('生产双首页保留六个实际入口、独立预览和智能体深链�
   }
 });
 
+test('生产首页及经典预览输出新标题、描述和真实随包发布的分享图', { skip: needsBuild }, async () => {
+  const result = await renderPages([{ path: '/', userAgent: 'Googlebot' }, { path: '/home/classic', userAgent: 'Googlebot' }]);
+  assert.deepEqual(result.errors, []);
+  assert.ok(result.pages.every(page => page.status === 200));
+  for (const meta of result.metadata) {
+    assert.equal(meta.title, 'AI数字服务、AI国际贸易获客、AI贸易获客｜宇星脉通');
+    assert.ok(meta.description.startsWith('宇星脉通汇集AI技术领域、提供AI国际贸易获客、AI贸易获客、AI智能运营、提供AI数字在线服务工具与在线技术支持'));
+    assert.equal(meta.ogTitle, meta.title); assert.equal(meta.twitterTitle, meta.title);
+    assert.equal(meta.ogImage, 'https://www.yxstar.shop/media/brand/yxstar-share-v1.png');
+    assert.equal(meta.twitterImage, meta.ogImage);
+  }
+  for (const path of ['media/brand/yxstar-share-v1.png', 'og.png']) {
+    assert.deepEqual(readFileSync(new URL('../dist/client/' + path, import.meta.url)), readFileSync(new URL('../public/' + path, import.meta.url)));
+  }
+});
+
 test('生产首页随后台风格切换并应用自定义SEO，强制科技预览不改后台默认值', { skip: needsBuild }, async () => {
   const config = { mode: 'grouped', sectionOrder: ['tools'], itemOrder: [], style: 'classic', seo: { zh: { title: '后台配置的首页标题', description: '后台配置的首页介绍', keywords: ['自定义首页词'] }, en: { title: '', description: '', keywords: [] }, image: '/og.png' } };
   const result = await renderPages([{ path: '/', userAgent: 'Googlebot' }, { path: '/home/tech', userAgent: 'Googlebot' }], '', config);
   assert.deepEqual(result.errors, []); assert.equal(result.pages[0].isPortal, false); assert.equal(result.pages[1].isPortal, true);
-  for (const meta of result.metadata) { assert.equal(meta.title, config.seo.zh.title); assert.ok(meta.description.startsWith(config.seo.zh.description)); assert.ok(meta.keywords.includes('自定义首页词')); assert.ok(meta.description.includes('AI外贸获客')); }
+  for (const meta of result.metadata) { assert.equal(meta.title, config.seo.zh.title); assert.ok(meta.description.startsWith(config.seo.zh.description)); assert.ok(meta.keywords.includes('自定义首页词')); assert.ok(meta.description.includes('AI外贸获客')); assert.equal(meta.ogImage, 'https://www.yxstar.shop/og.png'); assert.equal(meta.twitterImage, meta.ogImage); }
 });
 
 test('首页生产HTML直接含工具卡片，没有客户端读取占位，上门频道不读取工具且API含耗时', { skip: needsBuild }, async () => {
