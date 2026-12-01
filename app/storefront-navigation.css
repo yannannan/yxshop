@@ -1,3 +1,25 @@
 .site-navigation a.active{background:#fff1e9;color:#dd5723;box-shadow:inset 0 -2px 0 #ff6b2c}
 .catalog-home-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 15px;border:1px solid #17191d;border-radius:10px;background:#fff;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap}
 .catalog-home-link:hover{background:#f7f6f2}
+
+/* Both channel links land on the same picker, above their changing content. */
+.refined-store .channel-switch { scroll-margin-top:94px; }
+.refined-store .channel-switch>button:hover { transform:none; }
+.refined-store .channel-content { display:flow-root; padding-top:20px; overflow-anchor:none; }
+.refined-store .channel-content>.quick-benefits { margin-top:0; }
+.refined-store .technical-services-section .technical-services-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.refined-store .technical-services-heading { flex-wrap:wrap; gap:16px; }
+.refined-store .technical-services-heading>div:last-child { display:flex; align-items:center; gap:12px; white-space:nowrap; }
+.refined-store .technical-services-heading button { min-height:38px; padding:8px 12px; border:1px solid #c8d8ed; border-radius:8px; background:#fff; color:#2861a9; font-size:13px; line-height:1.5; }
+@media(max-width:800px) { .refined-store .channel-switch { scroll-margin-top:132px; } }
+
+/* Leave the existing expanded phone card beside the shared channel layout. */
+@media(min-width:721px) {
+  .refined-store .store-layout.no-sidebar-layout {
+    width:min(1500px,calc(100% - 216px));
+    margin-left:max(0px,calc((100% - 1500px)/2)); margin-right:auto;
+  }
+}
+@media(min-width:721px) and (max-width:1180px) {
+  .refined-store .channel-switch { grid-template-columns:1fr; }
+}

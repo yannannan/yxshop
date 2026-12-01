@@ -52,7 +52,7 @@ body .home-portal .account-dropdown :is(nav a:hover,.account-menu-points,.accoun
 .hp-support-button>img { opacity:.85; }
 .hp-support-button>span { text-align:left; font-size:13px; font-weight:550; line-height:1.5; }
 .hp-support-button small { display:block; margin-top:3px; color:#586f8a; font-size:10px; font-weight:400; }
-.hp-support-dialog { width:min(390px,calc(100% - 36px)); padding:34px 30px 26px; border:1px solid #bfd3ec; border-radius:20px; background:#f7fbfff2; color:#183353; text-align:center; box-shadow:0 24px 100px #153d6b40; backdrop-filter:blur(22px); }
+.hp-support-dialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(390px,calc(100% - 36px)); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; padding:34px 30px 26px; border:1px solid #bfd3ec; border-radius:20px; background:#f7fbfff2; color:#183353; text-align:center; box-shadow:0 24px 100px #153d6b40; backdrop-filter:blur(22px); }
 .hp-support-dialog::backdrop { background:#18335366; backdrop-filter:blur(7px); }
 .hp-support-dialog h2 { font-size:22px; margin:14px 0 10px; }
 .hp-support-dialog p,.hp-support-dialog small { color:#586f8a; font-size:13px; line-height:1.8; }
@@ -80,3 +80,4 @@ body:has(.home-portal) .mobile-access-code>a>img { display:block; width:100%; he
   .hp-more { max-width:calc(100% - 160px); margin-left:0; margin-right:160px; }
 }
 @media(prefers-reduced-motion:reduce) { .home-portal :is(.hp-entry-tile,.hp-channel) { transition:none; } .home-portal .hp-entry:hover .hp-entry-tile { transform:none; } }
+@media(min-width:721px) and (max-height:480px) { .home-portal .hp-support-button { right:224px; } }

@@ -456,7 +456,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
         <section className="content refined-content">
           <StorefrontBanners />
 
-          <section className="channel-switch" aria-label={t("服务频道")}>
+          <section className="channel-switch" id="channel-content" aria-label={t("服务频道")}>
             <button
               type="button"
               className={channel === "mall" ? "active" : ""}
@@ -485,7 +485,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
             </button>
           </section>
 
-          <div className="channel-content" id="channel-content">
+          <div className="channel-content">
           {channel === "mall" && <>
           {!isToolsCategory && <div className="quick-benefits" id="services">
             <span>

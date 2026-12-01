@@ -1,3 +1,16 @@
+## 2026-12-01 Channel alignment and homepage support dialog fixes
+
+- Scope: address the user's two channel-layout screenshots and top-left support-dialog screenshot. Retain the existing color scheme and admin UI.
+- Channel navigation now targets the shared picker rather than the changing content underneath. Both channels use the same 20px content gap; collapsing child margins and hover translation no longer alter that alignment.
+- At 1440 × 900, both channel states measured x=46.08, y=93.78, width=1116.84, height=110; each button measured 550.42 × 110, with a 16px horizontal gap. The same measurements were observed after using each header navigation link. Existing browser automation centers a target before a locator click; this automation scroll is not treated as an application layout defect.
+- Reserved a right rail for the expanded phone QR in this storefront only. Between 721px and 1180px the two channel cards stack. Technical service cards now follow the available container width, avoiding the narrow text columns exposed by the rail; desktop cards measured approximately 343.6px wide, tablet cards 437.9px. The existing more-services action has consistent spacing and a normal button hit area.
+- Homepage support dialog explicitly sets inset and auto margins, compensating for the global reset. It remains centered on the usable viewport, uses at most viewport height minus 32px, and scrolls internally when short. Verified at desktop, 390 × 844 and 971 × 400; the short-view dialog measured x=283, y=16, width=390, height=368 with 466px scroll content. Close button and Escape close correctly. At short desktop heights the support launcher moves beside the QR instead of being covered by it.
+- Evidence directory: `C:/Users/Administrator/.codex/visualizations/2026/12/01/channel-support/`. Accepted captures include `mall-desktop.jpg`, `technical-desktop-final.jpg`, `tablet-final.jpg`, `channel-mobile.jpg`, `support-mobile.jpg`, and `support-short.jpg`. The two user channel screenshots differ in size and scroll position, so no false pixel-identical source comparison is asserted. Browser geometry was compared in a fixed viewport instead.
+- Typography, asset pixels and palette are unchanged. No account, chat transmission, product pricing or admin configuration was modified. Checked views have no horizontal document overflow; the final homepage console error check is empty.
+- Verification: production build, changed-component ESLint, 46 homepage/theme tests and 4 targeted production checks passed. Temporary viewport overrides reset; both preview pages retained.
+
+final result: passed
+
 ## 2026-12-01 Dual homepage portal and blue-white glass refinement
 
 Scope: implement the selected homepage wireframe, keep the classic storefront available, add administrator selection and homepage SEO settings, and apply the user's latest direction to match the site's existing blue-white palette while retaining transparency. Existing admin styling is preserved; new admin controls are scoped to `.homepage-settings`.
