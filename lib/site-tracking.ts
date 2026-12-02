@@ -4,6 +4,7 @@ import { lockPointsUser } from './points-service';
 import { sameSiteHost } from './site-management-service';
 import { SiteAnalysisError, type VisitChannel } from './site-analysis';
 import { siteIdFromScriptId } from './site-script';
+import { saveVisitClient, visitClient } from './site-visit-clients';
 
 export const validTrackingToken = (token: string) => /^[a-f0-9]{64}$/.test(token) || Boolean(siteIdFromScriptId(token));
 type Tracker = { site_id: string; user_id: number; host: string; verified_at: string; script_token: string };
@@ -56,18 +57,23 @@ export async function recordSiteVisit(token: string, request: Request, body: unk
   if (!trackingRateAllowed(canonicalToken)) throw new SiteAnalysisError('统计请求较频繁', 429);
   const channel = trafficChannel(event.referrer, event.medium.toLowerCase().trim(), tracker.host), time = new Date().toISOString();
   const session = createHash('sha256').update(`${canonicalToken}\0${event.session}`).digest('hex');
+  const eventId = event.id;
+  const client = visitClient(request, event.client);
   await env.DB.transaction(async db => {
     await lockPointsUser(db, tracker.user_id);
     if (!(await activeTracker(canonicalToken, db))?.verified_at) throw new SiteAnalysisError('统计站点不可用', 403);
     const first = await db.prepare('SELECT channel FROM site_analysis_visits WHERE site_id=? AND session_key=? ORDER BY created_at LIMIT 1').bind(tracker.site_id, session).first<{ channel: string }>();
     const result = await db.prepare('INSERT IGNORE INTO site_analysis_visits (site_id,event_id,session_key,channel,page_path,country_code,created_at) VALUES (?,?,?,?,?,?,?)').bind(tracker.site_id, event.id, session, first?.channel || channel, page.pathname, '', time).run();
-    if (result.meta.changes) await db.prepare("UPDATE site_analysis_integrations SET last_seen_at=?,updated_at=? WHERE site_id=? AND script_token=? AND deleted_at=''").bind(time, time, tracker.site_id, canonicalToken).run();
+    if (result.meta.changes) {
+      await saveVisitClient(db, tracker.site_id, eventId, client);
+      await db.prepare("UPDATE site_analysis_integrations SET last_seen_at=?,updated_at=? WHERE site_id=? AND script_token=? AND deleted_at=''").bind(time, time, tracker.site_id, canonicalToken).run();
+    }
   });
   return origin;
 }
 
 // This function is serialized as standalone browser JavaScript. Keep every
-// dependency inside it and never collect cookies, query strings or IP addresses.
+// dependency inside it. IP comes from the server proxy header, never the body.
 function browserTracker(endpoint: string, siteKey = '', siteHost = '') {
   try {
     const script = document.currentScript as HTMLScriptElement | null;
@@ -96,7 +102,8 @@ function browserTracker(endpoint: string, siteKey = '', siteHost = '') {
         }
         journey.at = now;
         try { sessionStorage.setItem(storageKey, JSON.stringify(journey)); } catch { /* Continue without persistence. */ }
-        void fetch(endpoint, { method: 'POST', mode: 'cors', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ id: uuid(), session: journey.id, page: path, referrer: journey.referrer, medium: journey.medium }) }).catch(() => {});
+        const client = { platform: String(navigator.platform || '').slice(0, 80), touchPoints: Math.min(20, Math.max(0, Number(navigator.maxTouchPoints) || 0)) };
+        void fetch(endpoint, { method: 'POST', mode: 'cors', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ id: uuid(), session: journey.id, page: path, referrer: journey.referrer, medium: journey.medium, client }) }).catch(() => {});
       } catch { /* Analytics must not break the host website. */ }
     };
     for (const name of ['pushState','replaceState'] as const) {

@@ -39,8 +39,10 @@ const pool = mysql.createPool(config);
 try {
   for (const statement of tables) await pool.query(statement);
   // 只复用新增表定义；初始化不覆盖既有工具配置。
-  const siteSchema = readFileSync(new URL('../sql/10_site_analysis_20261025.sql', import.meta.url), 'utf8').replace(/^--.*$/gm, '');
-  for (const statement of siteSchema.split(';').map(s => s.trim()).filter(s => /^CREATE TABLE IF NOT EXISTS site_analysis_/i.test(s))) await pool.query(statement);
+  for (const file of ['10_site_analysis_20261025.sql', '11_site_management_20261026.sql', '18_site_visit_clients_20261202.sql']) {
+    const siteSchema = readFileSync(new URL('../sql/' + file, import.meta.url), 'utf8').replace(/^--.*$/gm, '');
+    for (const statement of siteSchema.split(';').map(s => s.trim()).filter(s => /^CREATE TABLE IF NOT EXISTS site_analysis_/i.test(s))) await pool.query(statement);
+  }
   const resultDeletionSchema = readFileSync(new URL('../sql/17_tool_result_soft_delete_20261120.sql', import.meta.url), 'utf8').replace(/^--.*$/gm, '');
   for (const statement of resultDeletionSchema.split(';').map(value => value.trim()).filter(Boolean)) {
     try { await pool.query(statement); }

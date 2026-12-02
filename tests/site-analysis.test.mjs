@@ -316,12 +316,14 @@ test('同一落地页面的多个跳转入口不会产生重复页面记录', as
   const report=await collector.collectSiteReport('example.org',model.analysisOptions({maxPages:5}),async()=>{},f.io);assert.equal(report.pages.length,1);assert.equal(new Set(report.pages.map(p=>p.url)).size,1);
 });
 
-function fixture({chargeType='free',balance=300,failTable='',registered=true,verified=true,deleted=false}={}) {
+function fixture({chargeType='free',balance=300,failTable='',registered=true,verified=true,deleted=false,clientsReady=true}={}) {
   let state={users:[{id:1,phone:'13800000000',status:'active'},{id:2,phone:'13900000000',status:'active'}],products:[{id:50,name:'站长分析工具',tool_slug:'webmaster-tools',tool_charge_type:chargeType,tool_points_cost:10}],orders:[],points_wallets:[{user_id:1,balance}],points_ledger:[],tool_usage_events:[],site_analysis_sites:registered?[{id:otherId,user_id:1,host:'example.org',url:'https://example.org/',updated_at:'2026-01-01'}]:[],site_analysis_visits:[],site_analysis_integrations:registered?[{site_id:otherId,user_id:1,verify_requested_at:'',script_token:'a'.repeat(64),verified_at:verified?'2026-01-01':'',deleted_at:deleted?'2026-01-02':'',last_seen_at:''}]:[],site_analysis_runs:[],site_analysis_reports:[],site_analysis_pages:[],site_analysis_keywords:[],site_analysis_rankings:[],site_analysis_events:[],site_analysis_workers:[],site_analysis_issue_actions:[]};
+  state.site_analysis_visit_clients=[];
   const queries=[];let gate=Promise.resolve();
   const DB={prepare(sql){let args=[],expected;
     const execute=async()=>{
       assert.equal((sql.match(/\?/g)||[]).length,args.length,sql);queries.push({sql,args:clone(args)});
+      if(!clientsReady&&sql.includes('site_analysis_visit_clients'))throw Object.assign(Error('missing client table'),{code:'ER_NO_SUCH_TABLE'});
       if(sql.startsWith('INSERT INTO ')||sql.startsWith('INSERT IGNORE INTO ')){
         const match=/INSERT (?:IGNORE )?INTO (\w+) \(([^)]+)\) VALUES \(([^)]+)\)/.exec(sql);assert.ok(match,sql);const[,table,cols,values]=match;
         if(table===failTable)throw Error('mock write failure');let cursor=0;const record=Object.fromEntries(cols.split(',').map((key,i)=>{const token=values.split(',')[i].trim();return[key.trim(),token==='?'?args[cursor++]:token.startsWith("'")?token.slice(1,-1):Number(token)];}));
@@ -349,6 +351,12 @@ function fixture({chargeType='free',balance=300,failTable='',registered=true,ver
         }
         else if(table==='site_analysis_visits'){
           rows=rows.filter(r=>r.site_id===args[0]&&(sql.includes('session_key=?')?r.session_key===args[1]:r.created_at>=args[1]));if(sql.startsWith('SELECT channel FROM'))return rows.slice(0,1);
+          if(sql.includes('LEFT JOIN site_analysis_visit_clients')){
+            rows=rows.map(row=>{const client=state.site_analysis_visit_clients.find(item=>item.site_id===row.site_id&&item.event_id===row.event_id);return{id:row.event_id,path:row.page_path,channel:row.channel,at:row.created_at,ip:client?.client_ip||'',device:client?.device_type||'unknown',browser:client?.browser_name||'Unknown',browserVersion:client?.browser_version||''};});
+            if(sql.includes('AS uniqueIps'))return[{uniqueIps:new Set(rows.map(row=>row.ip).filter(Boolean)).size}];
+            if(sql.includes('GROUP BY')){const key=sql.includes('GROUP BY device')?'device':'browser',groups=new Map();for(const row of rows)groups.set(row[key],(groups.get(row[key])||0)+1);return[...groups].map(([value,pageviews])=>({[key]:value,pageviews})).sort((a,b)=>b.pageviews-a.pageviews||a[key].localeCompare(b[key]));}
+            return rows.sort((a,b)=>b.at.localeCompare(a.at)||b.id.localeCompare(a.id)).slice(0,100);
+          }
           if(sql.includes('AS activeSessions'))return[{activeSessions:new Set(rows.map(r=>r.session_key)).size}];
           if(sql.includes('GROUP BY BINARY page_path')){
             const groups=new Map();for(const row of rows){let item=groups.get(row.page_path);if(!item){item={path:row.page_path,pageviews:0,keys:new Set(),lastSeenAt:''};groups.set(row.page_path,item);}item.pageviews++;item.keys.add(row.session_key);if(row.created_at>item.lastSeenAt)item.lastSeenAt=row.created_at;}
@@ -406,6 +414,74 @@ function fixture({chargeType='free',balance=300,failTable='',registered=true,ver
   const shortRoute=modules('app/s/[token]/route.ts');
   return{service,management,tracking,trackerRoute,shortRoute,route,request,body,queries,state:()=>state,collect};
 }
+test('客户端识别区分PC、手机、iPad与其他平板，浏览器优先识别Edge及内置浏览器',()=>{
+  const clients=loader()('lib/site-visit-clients.ts');
+  const cases=[
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36','desktop','Chrome'],
+    ['Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36 Edg/131.0','desktop','Edge'],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Version/18.0 Mobile/15 Safari/604.1','mobile','Safari'],
+    ['Mozilla/5.0 (iPad; CPU OS 18_0) Version/18.0 Mobile/15 Safari/604.1','ipad','Safari'],
+    ['Mozilla/5.0 (Linux; Android 14; SM-X800) Chrome/131.0 Safari/537.36','tablet','Chrome'],
+    ['Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36 MicroMessenger/8.0.50','mobile','WeChat'],
+    ['Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36 SamsungBrowser/26.0','mobile','Samsung Internet'],
+    ['Mozilla/5.0 (iPhone) CriOS/131.0 Mobile/15 Safari/604.1','mobile','Chrome'],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0','desktop','Firefox'],
+    ['opaque client','unknown','Unknown'],
+  ];
+  for(const [ua,device,browser] of cases){const result=clients.visitClient(new Request('https://shop.example/s/test',{headers:{'user-agent':ua}}),null);assert.equal(result.device,device,ua);assert.equal(result.browser,browser,ua);assert.ok(result.browserVersion.length<=40);assert.equal(result.ip,'');}
+  const desktopSafari=new Request('https://shop.example',{headers:{'user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Version/18.0 Safari/605.1.15'}});
+  assert.equal(clients.visitClient(desktopSafari,{platform:'MacIntel',touchPoints:5}).device,'ipad');assert.equal(clients.visitClient(desktopSafari,{platform:'MacIntel',touchPoints:0}).device,'desktop');assert.equal(clients.visitClient(desktopSafari,{platform:'MacIntel',touchPoints:'5'}).device,'desktop');
+});
+
+test('访问IP只取所配代理头，校验IPv4与IPv6，拒绝无效值及非可信回退',()=>{
+  const {visitIp}=loader()('lib/site-visit-clients.ts'),request=headers=>new Request('https://shop.example',{headers});
+  assert.equal(visitIp(request({'x-real-ip':'203.0.113.20','cf-connecting-ip':'198.51.100.1'})),'203.0.113.20');
+  assert.equal(visitIp(request({'cf-connecting-ip':'198.51.100.1'})),'');assert.equal(visitIp(request({'cf-connecting-ip':'198.51.100.1'}),'cf-connecting-ip'),'198.51.100.1');
+  assert.equal(visitIp(request({'x-forwarded-for':'1.2.3.4, 203.0.113.20'}),'x-forwarded-for'),'203.0.113.20');
+  assert.equal(visitIp(request({'x-real-ip':'2001:0db8:0:0:0:0:0:1'})),'2001:db8::1');assert.equal(visitIp(request({'x-real-ip':'::ffff:203.0.113.20'})),'203.0.113.20');
+  for(const value of ['not-an-ip','203.0.113.20, 1.2.3.4','203.0.113.20:443','999.1.2.3','[::1]:443'])assert.equal(visitIp(request({'x-real-ip':value})),value.startsWith('::ffff:')?'203.0.113.20':'');
+  assert.equal(visitIp(request({'x-real-ip':'203.0.113.20'}),'none'),'');
+});
+
+test('新访问记录真实IP与客户端并按站点汇总，重复事件不覆盖，历史及跨站数据不混入',async()=>{
+  const f=fixture(),token='a'.repeat(64),payload={id:'visit-client-event-01',session:'visit-client-session-01',page:'https://example.org/one',referrer:'',medium:'',ip:'1.2.3.4',client:{ip:'1.2.3.4'}};
+  const request=(ip,ua)=>new Request('https://shop.example/s/test',{headers:{origin:'https://example.org','x-real-ip':ip,'user-agent':ua}});
+  await f.tracking.recordSiteVisit(token,request('203.0.113.20','Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36 Edg/131.0'),payload);
+  await f.tracking.recordSiteVisit(token,request('203.0.113.99','Mozilla/5.0 (iPhone) Version/18.0 Mobile/15 Safari/604.1'),payload);
+  await f.tracking.recordSiteVisit(token,request('2001:db8::1','Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1.15'),{...payload,id:'visit-client-event-02',page:'https://example.org/two',client:{platform:'MacIntel',touchPoints:5}});
+  assert.equal(f.state().site_analysis_visits.length,2);assert.equal(f.state().site_analysis_visit_clients.length,2);assert.equal(f.state().site_analysis_visit_clients[0].client_ip,'203.0.113.20');assert.equal(f.state().site_analysis_visit_clients[0].browser_name,'Edge');assert.equal(f.state().site_analysis_visit_clients[1].device_type,'ipad');assert.ok(!JSON.stringify(f.state().site_analysis_visit_clients).includes('Mozilla'));assert.ok(!JSON.stringify(f.state().site_analysis_visit_clients).includes('1.2.3.4'));
+  const now=new Date().toISOString();f.state().site_analysis_visits.push({site_id:otherId,event_id:'old-format',session_key:'old',page_path:'/old',channel:'direct',created_at:now,country_code:''});
+  f.state().site_analysis_visits.push({site_id:otherId,event_id:'expired-client',session_key:'expired',page_path:'/expired-client',channel:'direct',created_at:new Date(Date.now()-31*86400000).toISOString()});f.state().site_analysis_visit_clients.push({site_id:otherId,event_id:'expired-client',client_ip:'198.51.100.100',device_type:'mobile',browser_name:'Firefox',browser_version:'132'});
+  f.state().site_analysis_visits.push({site_id:id,event_id:'foreign',session_key:'foreign',page_path:'/foreign',channel:'direct',created_at:now});f.state().site_analysis_visit_clients.push({site_id:id,event_id:'foreign',client_ip:'198.51.100.99',device_type:'mobile',browser_name:'Firefox',browser_version:'132'});
+  const stats=await f.management.siteStatistics(1,otherId);assert.equal(stats.uniqueIps,2);assert.equal(stats.visitorDetailsReady,true);assert.equal(stats.devices.reduce((sum,row)=>sum+row.pageviews,0),3);assert.ok(stats.devices.some(row=>row.device==='unknown'&&row.pageviews===1));assert.equal(stats.browsers.find(row=>row.browser==='Edge').share,33.3);assert.equal(stats.recentVisits.length,3);assert.ok(stats.recentVisits.some(row=>row.path==='/old'&&row.ip===''&&row.browser==='Unknown'));assert.ok(!JSON.stringify(stats).includes('/foreign'));
+  assert.equal((await f.route.GET(f.request({user:2,query:'?tool=50&statistics='+otherId}))).status,404);
+});
+
+test('未迁移客户端表时原访问统计继续工作，真实写入异常则回滚事件而不静默丢失',async()=>{
+  const payload={id:'visit-client-event-01',session:'visit-client-session-01',page:'https://example.org/one',referrer:'',medium:''},request=new Request('https://shop.example/s/test',{headers:{origin:'https://example.org','x-real-ip':'203.0.113.20','user-agent':'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36'}});
+  const old=fixture({clientsReady:false});await old.tracking.recordSiteVisit('a'.repeat(64),request,payload);const stats=await old.management.siteStatistics(1,otherId);assert.equal(stats.pageviews,1);assert.equal(stats.visitorDetailsReady,false);assert.deepEqual(clone(stats.recentVisits),[]);
+  const broken=fixture({failTable:'site_analysis_visit_clients'});await assert.rejects(broken.tracking.recordSiteVisit('a'.repeat(64),request,payload),/mock write failure/);assert.equal(broken.state().site_analysis_visits.length,0);
+  const schema=readFileSync(new URL('sql/18_site_visit_clients_20261202.sql',root),'utf8');assert.match(schema,/PRIMARY KEY\(site_id,event_id\)/);assert.doesNotMatch(schema,/DROP TABLE|TRUNCATE|ALTER TABLE|DELETE FROM|UPDATE users/i);
+});
+
+test('访问明细双语展示IP、终端与浏览器，筛选可组合，失败时不显示旧数据',()=>{
+  for(const locale of ['zh-CN','en']){
+    const slots=[],t=loader()('lib/i18n.ts').translator(locale);let cursor=0;
+    const react={...React,useState(initial){const index=cursor++;if(!(index in slots))slots[index]=initial;return[slots[index],value=>slots[index]=value];}};
+    const ui=loader({react,'./language-provider':{useI18n:()=>({locale,t})}})('components/site-visitor-statistics.tsx');
+    const statistics={connected:true,visitorDetailsReady:true,devices:[{device:'desktop',pageviews:2,share:66.7},{device:'ipad',pageviews:1,share:33.3}],browsers:[{browser:'Edge',pageviews:2,share:66.7},{browser:'Safari',pageviews:1,share:33.3}],recentVisits:[{id:'one',at:'2026-12-02T02:00:00Z',ip:'203.0.113.20',device:'desktop',browser:'Edge',browserVersion:'131.0',path:'/products',channel:'direct'},{id:'two',at:'2026-12-02T01:00:00Z',ip:'2001:db8::1',device:'ipad',browser:'Safari',browserVersion:'18.0',path:'/tools',channel:'search'},{id:'old',at:'2026-12-01T00:00:00Z',ip:'',device:'unknown',browser:'Unknown',browserVersion:'',path:'/old',channel:'direct'}]};
+    const props={statistics,date:value=>value},render=()=>{cursor=0;return ui.SiteRecentVisits(props);},markup=()=>require('cheerio').load(renderToStaticMarkup(render()));
+    let tree=render(),$=markup();assert.equal($('.seo-visitor-records tbody tr').length,3);assert.ok($.text().includes('203.0.113.20'));assert.ok($.text().includes('131.0'));assert.ok($.text().includes(t('未识别IP')));
+    uiElements(tree).find(node=>node.type==='select').props.onChange({target:{value:'ipad'}});$=markup();assert.equal($('.seo-visitor-records tbody tr').length,1);assert.ok($('.seo-visitor-records').text().includes('2001:db8::1'));assert.ok(!$('.seo-visitor-records').text().includes('203.0.113.20'));
+    tree=render();uiElements(tree).filter(node=>node.type==='select')[1].props.onChange({target:{value:'Edge'}});assert.ok(markup().text().includes(t('暂无匹配访问记录')));
+    slots[1]='all';slots[2]='all';tree=render();uiElements(tree).find(node=>node.type==='input').props.onChange({target:{value:'203.0.113'}});assert.equal(markup()('.seo-visitor-records tbody tr').length,1);
+    props.error='访问统计读取失败';assert.ok(!markup().text().includes('203.0.113.20'));
+    const distribution=renderToStaticMarkup(ui.SiteVisitorDistributions({statistics}));assert.ok(distribution.includes('66.7%'));assert.ok(distribution.includes(t('终端分布')));assert.ok(distribution.includes(t('浏览器分布')));
+    const missing=renderToStaticMarkup(ui.SiteVisitorDistributions({statistics:{...statistics,visitorDetailsReady:false,devices:[],browsers:[]}}));assert.ok(missing.includes(t('访客明细尚未初始化，请管理员执行18号增量SQL。')));
+    if(locale==='en')assert.doesNotMatch(distribution,/[\u3400-\u9fff]/u);
+  }
+});
+
 test('站长旧标识和运营名称可读取同一工作区，前后端识别一致且不改账户或积分', async()=>{
   const f=fixture();
   for(const identity of [{tool_slug:'yxstar-site-tool',name:'站长运营工具'},{tool_slug:'custom-site-service',name:'站长运营工具'},{tool_slug:'webmaster-tools',name:'站长分析工具'}]){
@@ -578,16 +654,18 @@ test('访问来源分类使用域名边界和明确medium，不把伪装搜索�
 
 test('实际浏览器脚本不读敏感数据，支持SPA去重、匿名会话、隐私、HTTPS及域名和后台范围排除',()=>{
   const script=fixture().tracking.siteTrackerScript('http://shop.example/api/site-tracker/'+ 'a'.repeat(64),otherId,'example.org');
-  function browser({dnt='0',deniedStorage=false,start='https://example.org/start?secret=private&utm_medium=email#token'}={}){
+  function browser({dnt='0',deniedStorage=false,start='https://example.org/start?secret=private&utm_medium=email#token',platform='',touchPoints=0}={}){
     const sent=[],events=new Map(),storage=new Map();let counter=0;
     const location=new URL(start),document={currentScript:{src:'https://shop.example/api/site-tracker/'+'a'.repeat(64),getAttribute:name=>name==='data-exclude-path'?'/admin':null},referrer:'https://mail.google.com/private?password=hidden'};
     Object.defineProperty(document,'cookie',{get(){throw Error('Cookies must not be read');}});
     const window={addEventListener(name,callback){if(!events.has(name))events.set(name,[]);events.get(name).push(callback);},dispatchEvent(event){for(const callback of events.get(event.type)||[])callback();}};
     const history={pushState(_state,_title,path){location.href=new URL(path,location).href;},replaceState(_state,_title,path){location.href=new URL(path,location).href;}};
     const context={window,document,location,history,navigator:{doNotTrack:dnt},URL,URLSearchParams,Event,Date,Math,Number,crypto:{randomUUID:()=>`00000000-0000-4000-8000-${String(++counter).padStart(12,'0')}`},sessionStorage:{getItem(key){if(deniedStorage)throw Error('Storage disabled');return storage.get(key);},setItem(key,value){if(deniedStorage)throw Error('Storage disabled');storage.set(key,value);}},fetch:async(endpoint,options)=>{sent.push({endpoint,options,body:JSON.parse(options.body)});return new Response(null,{status:204});}};
+    Object.assign(context.navigator,{platform,maxTouchPoints:touchPoints});
     vm.runInNewContext(script,context);return{sent,history,context};
   }
   const b=browser();assert.equal(b.sent.length,1);assert.ok(b.sent[0].endpoint.startsWith('https://'));assert.equal(b.sent[0].options.credentials,'omit');assert.equal(b.sent[0].body.page,'https://example.org/start');assert.equal(b.sent[0].body.referrer,'https://mail.google.com');assert.equal(b.sent[0].body.medium,'email');
+  assert.deepEqual(browser({platform:'MacIntel',touchPoints:5}).sent[0].body.client,{platform:'MacIntel',touchPoints:5});assert.equal(b.sent[0].body.ip,undefined);
   b.history.pushState({},'', '/next?secret=hidden#fragment');assert.equal(b.sent.length,2);assert.equal(b.sent[0].body.session,b.sent[1].body.session);assert.notEqual(b.sent[0].body.id,b.sent[1].body.id);assert.equal(b.sent[1].body.page,'https://example.org/next');
   b.history.replaceState({},'', '/next?other=query');assert.equal(b.sent.length,2);vm.runInNewContext(script,b.context);assert.equal(b.sent.length,2);
   assert.equal(browser({dnt:'1'}).sent.length,0);assert.equal(browser({deniedStorage:true}).sent.length,1);

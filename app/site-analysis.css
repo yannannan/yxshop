@@ -469,3 +469,30 @@
   .seo-report-panel>.seo-section-title>span,.seo-module-panel>.seo-section-title>span,
   .seo-module-planned-heading>.seo-data-state{color:#795333;background:#fff6ec;border-color:#e4d2c3}
 }
+/* Visitor information stays scoped to the public webmaster workspace. */
+.seo-workspace .seo-visitor-section{margin:28px 0}
+.seo-workspace .seo-visitor-distributions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.seo-workspace .seo-visitor-distributions>.seo-card{padding:22px;min-width:0;margin:0;background:linear-gradient(145deg,#fff,#f6faff);border-color:#d7e4f2}
+.seo-workspace .seo-visitor-distributions h3{font-size:17px;color:#173858;margin:0 0 16px}
+.seo-workspace .seo-visitor-distributions table{width:100%;min-width:300px}
+.seo-workspace .seo-visitor-share{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.seo-workspace .seo-visitor-share>span{display:block;width:65px;height:6px;border-radius:5px;background:#e1eaf6;overflow:hidden}
+.seo-workspace .seo-visitor-share i{display:block;height:100%;border-radius:5px;background:#3879dd}
+.seo-workspace .seo-visitor-filters{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:18px 0}
+.seo-workspace .seo-visitor-filters label{display:grid;gap:7px;font-size:13px;color:#46627f;min-width:140px}
+.seo-workspace .seo-visitor-filters label:first-child{flex:1;min-width:230px}
+.seo-workspace .seo-visitor-filters :is(input,select){width:100%;min-height:42px;padding:8px 12px;border:1px solid #cddcf0;border-radius:8px;background:#fff;color:#193c60;font-size:14px}
+.seo-workspace .seo-visitor-filters>span{font-size:12px;color:#607a96;padding-bottom:11px}
+.seo-workspace .seo-visitor-records{max-height:490px;overflow:auto;border:1px solid #dce6f2;border-radius:10px}
+.seo-workspace .seo-visitor-records table{width:100%;min-width:920px;margin:0}
+.seo-workspace .seo-visitor-records th{position:sticky;top:0;z-index:1;background:#edf4fc}
+.seo-workspace .seo-visitor-records td{vertical-align:top}
+.seo-workspace .seo-visitor-records :is(th,td){padding:13px 14px}
+.seo-workspace .seo-visitor-ip{font-family:ui-monospace,Consolas,monospace;max-width:205px;overflow-wrap:anywhere}
+.seo-workspace .seo-visitor-path{max-width:290px;overflow-wrap:anywhere}
+.seo-workspace .seo-visitor-device{display:inline-block;padding:3px 8px;border-radius:5px;background:#e9f2ff;color:#245b9a;white-space:nowrap}
+.seo-workspace .seo-visitor-empty{text-align:center;padding:30px 18px!important;color:#627a95}
+.seo-workspace .seo-module-metrics{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.seo-workspace .seo-module-metrics strong{overflow-wrap:anywhere}
+@media(max-width:850px){.seo-workspace .seo-visitor-distributions{grid-template-columns:1fr}.seo-workspace .seo-visitor-distributions>.seo-card{padding:17px}}
+@media(max-width:600px){.seo-workspace .seo-visitor-distributions table{min-width:0;table-layout:fixed}.seo-workspace .seo-visitor-distributions :is(th,td){padding:11px 8px;font-size:13px;overflow-wrap:anywhere;white-space:normal}.seo-workspace .seo-visitor-share>span{display:none}.seo-workspace .seo-visitor-filters>label:not(:first-child){flex:1;min-width:0}.seo-workspace .seo-module-metrics strong{font-size:20px}}

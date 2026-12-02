@@ -5,6 +5,7 @@ import { lockPointsUser } from './points-service';
 import { normalizeSite, siteRequest } from './site-analysis-network';
 import { SiteAnalysisError, visitChannels, type AnalysisSite, type SiteStatistics } from './site-analysis';
 import { siteScriptOrigin, siteScriptUrl } from './site-script';
+import { visitClientStatistics } from './site-visit-clients';
 
 type Database = Pick<typeof env.DB, 'prepare'>;
 export type ManagedSite = AnalysisSite & { scriptToken: string; verifiedAt: string; lastSeenAt: string; deletedAt: string };
@@ -100,5 +101,6 @@ export async function siteStatistics(userId: number, id: string): Promise<SiteSt
     env.DB.prepare('SELECT COUNT(DISTINCT session_key) AS activeSessions FROM site_analysis_visits WHERE site_id=? AND created_at>=?').bind(id,new Date(now-300000).toISOString()).first<{ activeSessions: number }>(),
   ]);
   const sessions = Number(totals?.sessions || 0), share = (visits: number) => sessions ? Math.round(visits / sessions * 1000) / 10 : 0;
-  return { siteId: id, connected: Boolean(site.verifiedAt || site.lastSeenAt || totals?.pageviews), active: !site.deletedAt, verified: Boolean(site.verifiedAt), lastSeenAt: site.lastSeenAt, since, pageviews: Number(totals?.pageviews || 0), sessions, channels: visitChannels.map(channel => { const visits = Number(rows.find(row => row.channel === channel)?.visits || 0); return { channel, visits, share: share(visits) }; }), countries: countries.map(row => ({ code: row.code || '', visits: Number(row.visits), share: share(Number(row.visits)) })).sort((a,b) => b.visits - a.visits), activeSessions: Number(activity?.activeSessions || 0), pages: pages.results.map(row => ({...row,pageviews:Number(row.pageviews),sessions:Number(row.sessions)})), daily: daily.results.map(row => ({...row,pageviews:Number(row.pageviews),sessions:Number(row.sessions)})) };
+  const clients = await visitClientStatistics(env.DB, id, since, Number(totals?.pageviews || 0));
+  return { ...clients, siteId: id, connected: Boolean(site.verifiedAt || site.lastSeenAt || totals?.pageviews), active: !site.deletedAt, verified: Boolean(site.verifiedAt), lastSeenAt: site.lastSeenAt, since, pageviews: Number(totals?.pageviews || 0), sessions, channels: visitChannels.map(channel => { const visits = Number(rows.find(row => row.channel === channel)?.visits || 0); return { channel, visits, share: share(visits) }; }), countries: countries.map(row => ({ code: row.code || '', visits: Number(row.visits), share: share(Number(row.visits)) })).sort((a,b) => b.visits - a.visits), activeSessions: Number(activity?.activeSessions || 0), pages: pages.results.map(row => ({...row,pageviews:Number(row.pageviews),sessions:Number(row.sessions)})), daily: daily.results.map(row => ({...row,pageviews:Number(row.pageviews),sessions:Number(row.sessions)})) };
 }
