@@ -1,0 +1,226 @@
+{
+  "source": "Actual local workspace captured via Codex browser",
+  "date": "2026-12-03",
+  "assets": [
+    {
+      "file": "customers-en.webp",
+      "scene": "customers",
+      "locale": "en",
+      "width": 1030,
+      "height": 630,
+      "bytes": 37962,
+      "sha256": "c3c21af73eb8d76a0f5f2c98675922c7e361f9e092d82879dfc0aba796dd63f7",
+      "sourceCrop": [
+        235,
+        0,
+        1265,
+        630
+      ]
+    },
+    {
+      "file": "customers-en-small.webp",
+      "scene": "customers",
+      "locale": "en",
+      "width": 720,
+      "height": 440,
+      "bytes": 23466,
+      "sha256": "bd734cf853236e3a654d3fb89967847514554c413349a1b73e7ff36fa2327e96",
+      "sourceCrop": [
+        235,
+        0,
+        1265,
+        630
+      ]
+    },
+    {
+      "file": "customers-zh.webp",
+      "scene": "customers",
+      "locale": "zh",
+      "width": 1030,
+      "height": 630,
+      "bytes": 31874,
+      "sha256": "b9f55b335832c8a32c88ba44320d3bd664377f5d5a51dc0ab38bbb73822dad40",
+      "sourceCrop": [
+        235,
+        0,
+        1265,
+        630
+      ]
+    },
+    {
+      "file": "customers-zh-small.webp",
+      "scene": "customers",
+      "locale": "zh",
+      "width": 720,
+      "height": 440,
+      "bytes": 19060,
+      "sha256": "ad40b6c2595a44c6f41c6e9d6cdfe7b9e479690420d8569d55e43e91ad9061d7",
+      "sourceCrop": [
+        235,
+        0,
+        1265,
+        630
+      ]
+    },
+    {
+      "file": "marketing-en.webp",
+      "scene": "marketing",
+      "locale": "en",
+      "width": 1030,
+      "height": 630,
+      "bytes": 62360,
+      "sha256": "c7bc74f6985a2e83d8a3fb4ba3bbd2e519acfa9741b0d8bed68f0fad1dd776c2",
+      "sourceCrop": null
+    },
+    {
+      "file": "marketing-en-small.webp",
+      "scene": "marketing",
+      "locale": "en",
+      "width": 720,
+      "height": 440,
+      "bytes": 35944,
+      "sha256": "b03c2812702c4732a260be3d30e9d0fdc83309cb139e9d3e47995307c7e016ca",
+      "sourceCrop": null
+    },
+    {
+      "file": "marketing-zh.webp",
+      "scene": "marketing",
+      "locale": "zh",
+      "width": 1030,
+      "height": 630,
+      "bytes": 60748,
+      "sha256": "3506473aab34ed52456df7b673d94bf2c3f499ef9fcf4dc9de1aaa06799a45f5",
+      "sourceCrop": null
+    },
+    {
+      "file": "marketing-zh-small.webp",
+      "scene": "marketing",
+      "locale": "zh",
+      "width": 720,
+      "height": 440,
+      "bytes": 33100,
+      "sha256": "dc06d482841bc08e015547eb24ae6dd4e01d86b2be3053a13ce41201e07d7dfd",
+      "sourceCrop": null
+    },
+    {
+      "file": "prospecting-en.webp",
+      "scene": "prospecting",
+      "locale": "en",
+      "width": 1030,
+      "height": 630,
+      "bytes": 63450,
+      "sha256": "97c8455b09e8295cb9812ba8d561622e0f77da636c50e9a6105276cfbd13c829",
+      "sourceCrop": null
+    },
+    {
+      "file": "prospecting-en-small.webp",
+      "scene": "prospecting",
+      "locale": "en",
+      "width": 720,
+      "height": 440,
+      "bytes": 35934,
+      "sha256": "5ff073cb069c38be6008a1bb370c5623545aaf11f5a1576dfbbbf7fbddd6b9c3",
+      "sourceCrop": null
+    },
+    {
+      "file": "prospecting-zh.webp",
+      "scene": "prospecting",
+      "locale": "zh",
+      "width": 1030,
+      "height": 630,
+      "bytes": 57566,
+      "sha256": "f80af968572ec0736fe58dde9136e2b0f13c0f7e20452448bafb7de5181f822e",
+      "sourceCrop": null
+    },
+    {
+      "file": "prospecting-zh-small.webp",
+      "scene": "prospecting",
+      "locale": "zh",
+      "width": 720,
+      "height": 440,
+      "bytes": 31226,
+      "sha256": "63d351c187c36f0b70d91af44b7c72d6520afa28592a8bce0972118d02af4f49",
+      "sourceCrop": null
+    },
+    {
+      "file": "social-en.webp",
+      "scene": "social",
+      "locale": "en",
+      "width": 1030,
+      "height": 630,
+      "bytes": 68348,
+      "sha256": "6ecb8f029b94cda3f93771f7c164124bb0d764ec86618ad4ccaf51ef04af3ecc",
+      "sourceCrop": null
+    },
+    {
+      "file": "social-en-small.webp",
+      "scene": "social",
+      "locale": "en",
+      "width": 720,
+      "height": 440,
+      "bytes": 39034,
+      "sha256": "565320837f5be66335dc71131305822825d2a852f6a3bb9494a8b9b679170c9b",
+      "sourceCrop": null
+    },
+    {
+      "file": "social-zh.webp",
+      "scene": "social",
+      "locale": "zh",
+      "width": 1030,
+      "height": 630,
+      "bytes": 71722,
+      "sha256": "81f6473d5d68f232820f74f36eddf92afd919495a75fc726f18c025953f6697b",
+      "sourceCrop": null
+    },
+    {
+      "file": "social-zh-small.webp",
+      "scene": "social",
+      "locale": "zh",
+      "width": 720,
+      "height": 440,
+      "bytes": 39638,
+      "sha256": "80ce052f0d78f3b5708f88617d1927546eb0486f037afcae1c47c056ff7cefe6",
+      "sourceCrop": null
+    },
+    {
+      "file": "website-en.webp",
+      "scene": "website",
+      "locale": "en",
+      "width": 1030,
+      "height": 630,
+      "bytes": 65190,
+      "sha256": "4cff915aa8e470bafec7fecbda9e887ddfc60a03ebc57318947bcff733c3badb",
+      "sourceCrop": null
+    },
+    {
+      "file": "website-en-small.webp",
+      "scene": "website",
+      "locale": "en",
+      "width": 720,
+      "height": 440,
+      "bytes": 36118,
+      "sha256": "0b0f0110c949fb7e4aefb1d8bf64c13045ba4e83b48d65714b9e98f878c8d646",
+      "sourceCrop": null
+    },
+    {
+      "file": "website-zh.webp",
+      "scene": "website",
+      "locale": "zh",
+      "width": 1030,
+      "height": 630,
+      "bytes": 66934,
+      "sha256": "3cd47f5967560e442deff00232f9a27c574d5266097362cabbaa4d13ba15098a",
+      "sourceCrop": null
+    },
+    {
+      "file": "website-zh-small.webp",
+      "scene": "website",
+      "locale": "zh",
+      "width": 720,
+      "height": 440,
+      "bytes": 36152,
+      "sha256": "b7c7ad8d69a2fd6fd287db9c74fa2c806a901ac85fd087150f3ab11592e6df8f",
+      "sourceCrop": null
+    }
+  ]
+}

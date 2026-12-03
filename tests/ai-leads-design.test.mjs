@@ -11,6 +11,7 @@ import * as design from '../lib/ai-leads-design.ts';
 import * as workspaceDesign from '../lib/ai-workspace-design.ts';
 import * as tools from '../lib/tool-services.ts';
 import * as homepage from '../lib/homepage-display.ts';
+import * as logos from '../lib/tool-logos.ts';
 
 const require = createRequire(import.meta.url);
 function load(file, mocks = {}, globals = {}) {
@@ -42,6 +43,7 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}) {
   const Component = exported[name === 'workspace' ? 'AiLeadsWorkspace' : 'AiLeadsLanding'];
   return { render() { cursor = 0; return Component(); }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; } };
 }
+const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
 const findButton = (tree, label) => elements(tree).find(node => node.type === 'button' && text(node) === label);
 const change = (tree, name, value) => elements(tree).find(node => node.type === 'input' && node.props.name === name).props.onChange({ target: { value } });
@@ -71,9 +73,9 @@ test('获客目录和导航共用同一个宣传入口，预览入口无真实�
 test('目录预览卡片提供原生导航及预览标识，不向真实工具统计上报虚拟商品', () => {
   const directory = load('../components/tool-directory.tsx', { '@/components/language-provider': { useI18n: () => ({ t: text => text }) },
     'next/image': props => { const attributes = { ...props }; delete attributes.unoptimized; return React.createElement('img', attributes); }, '../lib/tool-services': tools,
-    '../lib/homepage-display': homepage, './catalog-pagination': { CatalogPagination: () => null } });
+    '../lib/homepage-display': homepage, '../lib/tool-logos': logos, './site-style-context': { useSiteStyle: () => ({ style: 'classic' }) }, './catalog-pagination': { CatalogPagination: () => null } });
   const html = markup(React.createElement(directory.ToolDirectory, { tools: [tools.aiLeadsPreviewTool] }));
-  assert.ok(html.includes('href="/ai-leads"')); assert.ok(html.includes('界面预览')); assert.ok(html.includes('/tool-icons/ai-leads.svg'));
+  assert.ok(html.includes('href="/ai-leads/workspace"')); assert.ok(html.includes('界面预览')); assert.ok(html.includes('/tool-icons/ai-leads.svg'));
   assert.ok(!html.includes('data-tool-entry='));
 });
 
@@ -85,37 +87,33 @@ test('站长按名称识别的自定义旧入口也返回内置地址，不依�
   assert.equal(response.status, 200); assert.equal((await response.json()).entryUrl, '/tools/custom-site-service.html');
 });
 
-test('宣传页中英文提供明显开始入口，平台区域筛选可用，所有接入能力明确为规划', () => {
-  for (const locale of ['zh-CN', 'en']) {
-    const h = host('landing', locale); let tree = h.render(), html = markup(tree);
-    assert.ok(elements(tree).filter(node => node.type === 'a' && node.props.href === '/ai-leads/workspace').length >= 3);
-    for (const name of ['Facebook', 'YouTube', 'TikTok', 'WhatsApp']) assert.ok(html.includes(name));
-    assert.ok(html.includes(locale === 'en' ? 'Collection is not enabled' : '采集能力暂未开放'));
-    findButton(tree, locale === 'en' ? 'International' : '海外').props.onClick(); tree = h.render();
-    const list = elements(tree).find(node => node.props.className === 'al-platform-showcase');
-    assert.equal(elements(list).filter(node => node.type === 'article').length, 7);
-    assert.ok(!markup(list).includes(locale === 'en' ? 'Douyin' : '抖音'));
+test('宣传页中英文突出四类智能体、客户画像与三大市场，平台筛选含Instagram', () => {
+  for (const locale of ['zh-CN','en']) {
+    const h=host('landing',locale);let tree=h.render(),html=markup(tree);
+    for(const name of ['Facebook','LinkedIn','Instagram','YouTube','TikTok','WhatsApp','Email']) assert.ok(html.includes(name));
+    for(const key of ['social','marketing','website']) assert.ok(html.includes('/ai-leads/workspace?agent='+key));
+    assert.ok(elements(tree).filter(node=>node.type==='a'&&node.props.href==='/ai-leads/workspace').length>=3);
+    assert.ok(html.includes(locale==='en'?'AI calling':'AI电话'));
+    assert.ok(html.includes(locale==='en'?'not enabled':'尚未开放'));
+    findButton(tree,locale==='en'?'International':'海外').props.onClick();tree=h.render();
+    const list=elements(tree).find(node=>node.props.className==='al-platform-showcase');
+    assert.equal(elements(list).filter(node=>node.type==='article').length,8);
+    assert.ok(markup(list).includes('Instagram'));assert.ok(!markup(list).includes(locale==='en'?'Douyin':'抖音'));
   }
 });
 
-test('宣传页仅保留共用导航，检索、分析和管理板块使用对应功能位图且清楚标为示意', () => {
-  for (const locale of ['zh-CN', 'en']) {
-    const tree = host('landing', locale).render(), html = markup(tree);
-    assert.ok(html.includes('class="al-site al-landing"')); assert.ok(!html.includes('<svg'));
-    assert.equal(elements(tree).filter(node => node.type === 'nav').length, 0, 'no second product navigation');
-    assert.ok(!html.includes('al-product-nav'));
-    const images = html.match(/<img\b[^>]*>/g) || []; assert.equal(images.length, 5);
-    for (const tag of images) assert.match(tag, /src="\/media\/ai-leads\/[a-z-]+\.webp"/);
-    const hero = images.find(tag => tag.includes(imageFile('keyword-discovery', locale)));
-    assert.match(hero, /loading="eager"/); assert.match(hero, /fetchpriority="high"/i);
-    assert.ok(hero.includes(imageFile('keyword-discovery', locale).replace('.webp', '-small.webp') + ' 900w')); assert.equal(images.filter(tag => tag.includes('loading="lazy"')).length, 4);
-    assert.ok(html.includes('id="capabilities"')); assert.ok(html.includes(locale === 'en' ? 'Can I collect real prospects now?' : '现在可以直接采集真实客户吗？'));
-    assert.ok(html.includes(locale === 'en' ? 'AI-generated feature concepts' : 'AI生成的功能场景示意'));
-    for (const [id, image] of [['al-analysis-title', 'precision-analysis'], ['al-profiles-title', 'lead-profiles']]) {
-      const section = elements(tree).find(node => node.props['aria-labelledby'] === id);
-      assert.ok(markup(section).includes('/media/ai-leads/' + imageFile(image, locale)));
-    }
-    for (const name of ['hero-collaboration', 'global-trade', 'china-market-sky', 'customer-research', 'team-growth']) assert.ok(!html.includes(name));
+test('宣传页使用真实界面截图及本地品牌素材，不增加第二套导航或概念图', () => {
+  for(const locale of ['zh-CN','en']) {
+    const tree=host('landing',locale).render(),html=markup(tree);
+    assert.ok(html.includes('al-site al-landing al-growth-landing'));assert.ok(!html.includes('<svg'));
+    assert.equal(elements(tree).filter(node=>node.type==='nav').length,0);
+    const shots=(html.match(/<img\b[^>]*>/g)||[]).filter(tag=>tag.includes('/media/ai-leads/workspace/'));
+    assert.equal(shots.length,6);assert.ok(shots[0].includes(workspaceFile('prospecting',locale)));assert.equal(shots.filter(tag=>tag.includes('fetchPriority="low"')||tag.includes('fetchpriority="low"')).length,4);
+    assert.match(shots[0],/loading="eager"/);assert.match(shots[0],/fetchpriority="high"/i);assert.match(shots[0],/-small\.webp(?:\?v=\d+)? 720w/);
+    assert.ok(html.includes('id="capabilities"'));assert.ok(html.includes('/media/platform-brands/instagram.png'));
+    assert.ok(html.includes(locale==='en'?'Real interface':'实际界面截图'));
+    assert.ok(!html.includes('keyword-discovery'));assert.ok(!html.includes('AI-generated feature concepts'));
+    assert.ok(markup(elements(tree).find(node=>node.props['aria-labelledby']==='al-profiles-title')).includes(workspaceFile('customers',locale)));
   }
 });
 
@@ -143,36 +141,27 @@ test('三组中英文功能位图及响应式版本为真实WebP文件，生成�
   assert.ok(total < 2000000, 'both language sets and responsive versions together should stay below 2MB');
 });
 
-test('切换语言时轮播和下方配图整套切换src与srcSet，保留当前轮播位置', () => {
-  const h = host('landing');
-  let tree = h.render();
-  elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === '客户画像与线索管理').props.onClick();
-  for (const locale of ['zh-CN', 'en', 'zh-CN']) {
-    h.setLocale(locale); tree = h.render();
-    const images = markup(tree).match(/<img\b[^>]*>/g) || [];
-    assert.equal(images.length, 5);
-    for (const tag of images) {
-      if (locale === 'en') { assert.ok(!tag.includes('-zh')); assert.match(tag, /-small\.webp 900w/); }
-      else { assert.match(tag, /src="\/media\/ai-leads\/[a-z-]+-zh\.webp"/); assert.match(tag, /-zh-small\.webp 900w/); }
-    }
-    const current = elements(tree).find(node => node.type === 'figure' && node.props.hidden === false);
-    assert.ok(markup(current).includes(imageFile('lead-profiles', locale)));
+test('语言切换同步真实截图和srcSet，不重置用户当前浏览的功能页', () => {
+  const h=host('landing');let tree=h.render();
+  elements(tree).find(node=>node.type==='button'&&node.props['aria-label']==='完整客户画像与统一管理').props.onClick();
+  for(const locale of ['zh-CN','en','zh-CN']) {
+    h.setLocale(locale);tree=h.render();
+    const shots=(markup(tree).match(/<img\b[^>]*>/g)||[]).filter(tag=>tag.includes('/media/ai-leads/workspace/'));
+    assert.equal(shots.length,6);for(const shot of shots) {assert.ok(shot.includes('-'+(locale==='en'?'en':'zh')+'.webp'));assert.match(shot,/-small\.webp(?:\?v=\d+)? 720w/);}
+    const current=elements(tree).find(node=>node.type==='figure'&&node.props.hidden===false);
+    assert.ok(markup(current).includes(workspaceFile('customers',locale)));
   }
 });
 
-test('轮播支持手动切换、回绕与暂停，不自动打断手动浏览', () => {
-  for (const locale of ['zh-CN', 'en']) {
-    const h = host('landing', locale);
-    const current = tree => elements(tree).find(node => node.type === 'figure' && node.props.hidden === false);
-    const arrow = (tree, label) => elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === label);
-    let tree = h.render(); assert.ok(markup(current(tree)).includes(imageFile('keyword-discovery', locale)));
-    arrow(tree, locale === 'en' ? 'Previous scene' : '上一张').props.onClick(); tree = h.render();
-    assert.ok(markup(current(tree)).includes(imageFile('lead-profiles', locale)));
-    assert.ok(findButton(tree, locale === 'en' ? 'Play' : '播放'));
-    arrow(tree, locale === 'en' ? 'Next scene' : '下一张').props.onClick(); tree = h.render();
-    assert.ok(markup(current(tree)).includes(imageFile('keyword-discovery', locale)));
-    arrow(tree, locale === 'en' ? 'Analysis & precise filtering' : '数据分析与精度筛选').props.onClick(); tree = h.render();
-    assert.ok(markup(current(tree)).includes(imageFile('precision-analysis', locale)));
+test('五组实际界面可手动切换、回绕与暂停，不打断用户浏览', () => {
+  for(const locale of ['zh-CN','en']) {
+    const h=host('landing',locale),current=tree=>elements(tree).find(node=>node.type==='figure'&&node.props.hidden===false);
+    const arrow=(tree,label)=>elements(tree).find(node=>node.type==='button'&&node.props['aria-label']===label);
+    let tree=h.render();assert.ok(markup(current(tree)).includes(workspaceFile('prospecting',locale)));
+    arrow(tree,locale==='en'?'Previous scene':'上一张').props.onClick();tree=h.render();
+    assert.ok(markup(current(tree)).includes(workspaceFile('customers',locale)));assert.ok(findButton(tree,locale==='en'?'Play':'播放'));
+    arrow(tree,locale==='en'?'Next scene':'下一张').props.onClick();tree=h.render();assert.ok(markup(current(tree)).includes(workspaceFile('prospecting',locale)));
+    arrow(tree,locale==='en'?'AI marketing orchestration':'AI自动化营销编排').props.onClick();tree=h.render();assert.ok(markup(current(tree)).includes(workspaceFile('marketing',locale)));
   }
 });
 
@@ -185,7 +174,7 @@ test('自动轮播六秒切换，悬停、焦点、隐藏页面和减少动态�
     setInterval(fn, delay) { assert.equal(delay, 6000); const id = ++sequence; timers.set(id, fn); return id; }, clearInterval(id) { timers.delete(id); } });
   let tree = h.render(), cleanup = h.mountEffect(); assert.equal(timers.size, 1);
   [...timers.values()][0](); tree = h.render();
-  assert.ok(markup(elements(tree).find(node => node.type === 'figure' && node.props.hidden === false)).includes(imageFile('precision-analysis')));
+  assert.ok(markup(elements(tree).find(node => node.type === 'figure' && node.props.hidden === false)).includes(workspaceFile('social')));
   doc.hidden = true; listeners.visibilitychange(); assert.equal(timers.size, 0);
   doc.hidden = false; listeners.visibilitychange(); assert.equal(timers.size, 1);
   media.matches = true; motionListeners.change(); assert.equal(timers.size, 0);
@@ -236,4 +225,21 @@ test('英文营销预设和管理视图均显示英文，搜索词保留用户�
   assert.ok(markup(tree).includes('Ophthalmic equipment')); assert.ok(markup(tree).includes('眼科设备'));
   elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === 'Lead management').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('Lead list'));
   assert.ok(!markup(tree).includes('意向客户'));
+});
+
+
+test('十组中英文真实截图及二十个WebP交付变体完整入库，品牌图片来自对应网站', () => {
+ const manifest=JSON.parse(readFileSync(new URL('../public/media/ai-leads/workspace/assets.json',import.meta.url),'utf8'));
+ assert.equal(manifest.assets.length,20);assert.equal(new Set(manifest.assets.map(item=>item.scene)).size,5);
+ assert.deepEqual([...new Set(manifest.assets.map(item=>item.locale))].sort(),['en','zh']);
+ for(const item of manifest.assets) {const bytes=readFileSync(new URL('../public/media/ai-leads/workspace/'+item.file,import.meta.url));assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');assert.equal(createHash('sha256').update(bytes).digest('hex'),item.sha256);assert.equal(bytes.length,item.bytes);}
+ const sources=JSON.parse(readFileSync(new URL('../public/media/platform-brands/sources.json',import.meta.url),'utf8'));assert.equal(sources.length,12);
+ for(const item of sources) {assert.ok(item.source.startsWith('https://'));assert.ok(readFileSync(new URL('../public/media/platform-brands/'+item.file,import.meta.url)).length>100);}
+});
+
+
+test('宣传页客户数据入口直达数据板块，智能体深层入口继续使用原有账号工作台', async () => {
+ const Page=load('../app/ai-leads/workspace/page.tsx',{'@/lib/page-seo-server':{},'@/components/ai-leads-workspace':{AiLeadsWorkspace(){}}}).default;
+ for(const [query,view] of [[{view:'customers'},'customers'],[{view:'leads'},'leads'],[{agent:'social'},'social'],[{agent:'marketing'},'marketing'],[{agent:'website'},'website'],[{view:'unknown'},'collect']]) assert.equal((await Page({searchParams:Promise.resolve(query)})).props.initialView,view);
+ assert.ok(markup(host('landing').render()).includes('/ai-leads/workspace?view=customers'));
 });

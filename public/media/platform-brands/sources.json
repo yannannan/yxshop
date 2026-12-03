@@ -1,0 +1,87 @@
+[
+  {
+    "id": "facebook",
+    "file": "facebook.ico",
+    "source": "https://static.xx.fbcdn.net/rsrc.php/y1/r/ay1hV6OlegS.ico",
+    "site": "https://www.facebook.com",
+    "bytes": 20366
+  },
+  {
+    "id": "linkedin",
+    "file": "linkedin.ico",
+    "source": "https://www.linkedin.com/favicon.ico",
+    "site": "https://www.linkedin.com",
+    "bytes": 24838
+  },
+  {
+    "id": "instagram",
+    "file": "instagram.png",
+    "source": "https://static.cdninstagram.com/rsrc.php/y4/r/QaBlI0OZiks.ico",
+    "site": "https://www.instagram.com",
+    "bytes": 2214
+  },
+  {
+    "id": "youtube",
+    "file": "youtube.png",
+    "source": "https://www.youtube.com/s/desktop/9d7b913e/img/favicon_144x144.png",
+    "site": "https://www.youtube.com",
+    "bytes": 5020
+  },
+  {
+    "id": "tiktok",
+    "file": "tiktok.png",
+    "source": "https://www.tiktok.com/favicon.ico",
+    "site": "https://www.tiktok.com",
+    "bytes": 842
+  },
+  {
+    "id": "whatsapp",
+    "file": "whatsapp.webp",
+    "source": "https://www.whatsapp.com/favicon.ico",
+    "site": "https://www.whatsapp.com",
+    "bytes": 3648
+  },
+  {
+    "id": "alibaba",
+    "file": "alibaba.png",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.0.0/icons/alibabadotcom.svg",
+    "site": "https://www.alibaba.com",
+    "bytes": 2002,
+    "license": "CC0-1.0 (Simple Icons asset; trademark belongs to its owner)"
+  },
+  {
+    "id": "douyin",
+    "file": "douyin.ico",
+    "source": "https://lf1-cdn-tos.bytegoofy.com/goofy/ies/douyin_web/public/favicon.ico",
+    "site": "https://www.douyin.com",
+    "bytes": 4286
+  },
+  {
+    "id": "taobao",
+    "file": "taobao.png",
+    "source": "https://img.alicdn.com/tps/i3/T1OjaVFl4dXXa.JOZB-114-114.png",
+    "site": "https://www.taobao.com",
+    "bytes": 4540
+  },
+  {
+    "id": "jd",
+    "file": "jd.ico",
+    "source": "https://storage.360buyimg.com/retail-mall/mall-common-component/favicon.ico",
+    "site": "https://www.jd.com",
+    "bytes": 2817
+  },
+  {
+    "id": "1688",
+    "file": "1688.ico",
+    "source": "https://www.1688.com/favicon.ico",
+    "site": "https://www.1688.com",
+    "bytes": 9484
+  },
+  {
+    "id": "boss",
+    "file": "boss.ico",
+    "source": "https://static.zhipin.com/favicon.ico",
+    "site": "https://www.zhipin.com",
+    "bytes": 1150
+  }
+]
