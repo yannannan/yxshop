@@ -479,7 +479,7 @@ body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.tool-entry-card:hov
 body[data-site-style="tech"]:not(:has([data-admin-ui])) {
   --ui-primary:#2468e3; --ui-primary-hover:#1856c2; --ui-ink:#183353; --ui-muted:#586f8a;
   --ui-line:#c1d5ec; --ui-soft:#e8f1ffb8; --ui-surface:#ffffffb8;
-  --ui-nav-bg:#f0f6ffcf; --ui-nav-text:#294b70; --ui-nav-muted:#627d9c; --ui-nav-line:#c7d9ee; --ui-nav-hover:#e7f1ff; --ui-nav-active:#dfeeff;
+  --ui-nav-bg:linear-gradient(160deg,#284565f5,#193451f5); --ui-nav-text:#e4edf8; --ui-nav-muted:#b3c8e1; --ui-nav-line:#a9c6e538; --ui-nav-hover:#ffffff12; --ui-nav-active:#2b68bd;
   --ui-shadow:inset 0 1px 0 #ffffffea,0 12px 30px #2d5b8b0a;
   --ui-shadow-hover:inset 0 1px 0 #fff,0 18px 34px #315b8b1c;
   --ui-hero:linear-gradient(120deg,#ffffffba,#edf5ff88 70%,#e6f5fa77);
@@ -492,11 +492,11 @@ body[data-site-style="tech"]:not(:has([data-admin-ui])) .site-navigation :is(a,b
 body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-dropdown,.auth-modal,.service-panel,.technical-chat-modal,.technical-appointment-modal,.customer-address-modal,.technical-provider-application-modal,.technical-support-chat,.chat-dialog,.technician-modal) { background:#f8fbfff2; border-color:var(--ui-line); backdrop-filter:blur(22px); }
 body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-panel,.account-card,.account-hero,.account-overview-card,.account-profile-card,.points-hero,.points-panel,.points-package,.order-card,.order-detail-card,.checkout-panel,.checkout-card,.customer-address-list article,.technical-service-card,.technical-reference-card,.technical-provider-card,.technical-buy-panel,.technical-order-card,.technical-order-section,.seo-card,.seo-title-row,.seo-controls,.seo-site-onboarding,.seo-module-context,.ip-panel,.ip-operation-panel,.ip-preview-panel,.ds-panel,.ds-assets,.ds-placement-settings,.stamp-panel,.stamp-export-panel,.video-panel,.al-panel,.al-plan-body,.al-conditions-body,.ag-panel,.ag-preview-note,.ag-profile,.product-card,.product-detail,.help-banner,.talent-entry,.quick-benefits,.product-category-section,.technical-services-section,.storefront-banners,.technician-panel,.technician-card) { background:var(--ui-surface); border-color:var(--ui-line); box-shadow:var(--ui-shadow); backdrop-filter:blur(18px); }
 body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.refined-store .catalog-filter-area,.refined-store .tool-directory,.channel-switch>button,.channel-switch>button:first-child,.channel-switch>button:last-child,.refined-store .channel-switch>button,.refined-store .quick-benefits) { background:#ffffff9e; border-color:var(--ui-line); box-shadow:var(--ui-shadow); backdrop-filter:blur(18px); }
-body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-sidebar,.ds-sidebar,.ip-sidebar,.seo-sidebar,.seo-workspace-sidebar,.al-sidebar,.ag-sidebar,.technician-sidebar) { background:#f2f7ffcf; color:#294b70; border-color:#c7d9ee; backdrop-filter:blur(22px); box-shadow:inset -1px 0 #ffffff9e; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-sidebar,.ds-sidebar,.ip-sidebar,.seo-sidebar,.seo-workspace-sidebar,.al-sidebar,.ag-sidebar,.technician-sidebar) { --ui-ink:#f5f8ff; --ui-muted:#b6c9e0; --ui-line:#a9c6e538; background:var(--ui-nav-bg); color:var(--ui-nav-text); border-color:var(--ui-nav-line); backdrop-filter:blur(22px); box-shadow:inset -1px 0 #dcecff1a,8px 0 28px #17345212; }
 body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-sidebar,.ds-sidebar,.ip-sidebar,.seo-workspace-sidebar,.al-sidebar,.ag-sidebar,.technician-sidebar) :is(a,button,strong,b,small,span) { color:inherit; }
-body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-sidebar,.ds-sidebar,.ip-sidebar,.seo-workspace-sidebar,.al-sidebar,.ag-sidebar,.technician-sidebar) :is(a.active,button.active,[aria-current=page],[aria-pressed=true],.selected) { color:#1b59ba; background:#dfeeff; border-color:#a8c8f3; }
-body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card { background:#ffffff8f; border-color:#c7d9ee; box-shadow:inset 0 1px #fff; color:#294b70; }
-body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card[aria-current=page] { background:#e6f1ffdd; border-color:#7fa9e5; box-shadow:inset 3px 0 #4e86d9,inset 0 1px #fff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-sidebar,.ds-sidebar,.ip-sidebar,.seo-workspace-sidebar,.al-sidebar,.ag-sidebar,.technician-sidebar) :is(a.active,button.active,[aria-current=page],[aria-pressed=true],.selected) { color:#fff; background:var(--ui-nav-active); border-color:#8ebcff99; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card { background:#ffffff0a; border-color:#c6dbf038; box-shadow:inset 0 1px #ffffff0a,0 4px 12px #071d3310; color:#e4edf8; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card[aria-current=page] { background:linear-gradient(130deg,#326ebbe8,#265696ed); border-color:#89baffb3; box-shadow:inset 3px 0 #91c5ff,inset 0 1px #ffffff2b,0 6px 18px #0a1e3430; }
 body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.al-panel-header,.ag-panel-header,.ds-panel-header,.ip-panel-header,.seo-controls .seo-console-heading,.seo-controls .seo-domain-row,.seo-controls .seo-control-meta,.account-section-heading,.video-panel-heading) { background:#edf5ff9e; border-color:#d0dff0; }
 body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.al-landing,.al-hero,.al-market-card,.al-feature-card,.al-demo,.al-demo-slide,.cleaner-hero,.cleaner-showcase,.cleaner-panel,.cleaner-section,.cleaner-release,.cleaner-feature-card) { background:var(--ui-hero); border-color:var(--ui-line); backdrop-filter:blur(18px); }
 body[data-site-style="tech"]:not(:has([data-admin-ui])) .mobile-access-floating { background:#ffffffbc; border-color:#c4d6ed; box-shadow:0 12px 36px #315b8b14; backdrop-filter:blur(20px); }
@@ -535,18 +535,44 @@ body[data-site-style="tech"]:not(:has([data-admin-ui])) .tools-portal-footer sma
 @media(prefers-reduced-motion:reduce) { body[data-site-style="tech"]:not(:has([data-admin-ui])) .tool-entry-logo { transition:none; } body[data-site-style="tech"]:not(:has([data-admin-ui])) .tool-entry-card:hover .tool-entry-logo { transform:none; } }
 @media(prefers-reduced-transparency:reduce) { body[data-site-style="tech"]:not(:has([data-admin-ui])) { --ui-surface:#f8fbff; } body[data-site-style="tech"]:not(:has([data-admin-ui])) .tool-entry-logo { background:#f8fbff; } }
 
-/* Selected navigation needs dark foregrounds on the lighter glass sidebar. */
-body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-sidebar,.ip-sidebar,.account-sidebar,.seo-workspace-sidebar,.ag-sidebar,.al-sidebar,.technician-sidebar) :is(nav button[aria-pressed=true],nav button[aria-current],nav button.active,nav a.active) { background:#dfeeff; color:#1b59ba; border-color:#a8c8f3; }
-body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-sidebar,.ip-sidebar,.account-sidebar,.seo-workspace-sidebar,.ag-sidebar,.al-sidebar,.technician-sidebar) :is(nav button[aria-pressed=true],nav button[aria-current],nav button.active,nav a.active) :is(span,strong,b,small,svg) { color:#1b59ba; opacity:1; }
+/* Selected navigation remains readable on the separate blue-grey glass sidebar. */
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-sidebar,.ip-sidebar,.account-sidebar,.seo-workspace-sidebar,.ag-sidebar,.al-sidebar,.technician-sidebar) :is(nav button[aria-pressed=true],nav button[aria-current],nav button.active,nav a.active) { background:var(--ui-nav-active); color:#fff; border-color:#8ebcff99; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-sidebar,.ip-sidebar,.account-sidebar,.seo-workspace-sidebar,.ag-sidebar,.al-sidebar,.technician-sidebar) :is(nav button[aria-pressed=true],nav button[aria-current],nav button.active,nav a.active) :is(span,strong,b,small,svg) { color:#fff; opacity:1; }
 @media(min-width:1181px) {
   body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-workspace,.ip-workspace,.seo-workspace,.technician-shell) { width:calc(100% - 228px); max-width:calc(100% - 228px); margin-right:228px; }
 }
 
 /* The agent workspace already reserves its own QR gutter. Stack the plan before its form becomes narrow. */
-body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-sidebar :is(.ag-nav-heading,.ag-nav-heading small,.ag-workspace-brand small) { color:#526f91; }
-body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-workspace-brand strong { color:#183353; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-sidebar :is(.ag-nav-heading,.ag-nav-heading small,.ag-workspace-brand small) { color:var(--ui-nav-muted); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-workspace-brand strong { color:#fff; }
 body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-sidebar .ag-icon { filter:none; opacity:1; }
 @media(min-width:901px) and (max-width:1550px) {
   body[data-site-style="tech"]:not(:has([data-admin-ui])) .al-agent-workspace .al-conditions-layout { grid-template-columns:minmax(0,1fr); }
   body[data-site-style="tech"]:not(:has([data-admin-ui])) .al-agent-workspace .al-plan-summary { position:static; }
 }
+
+/* Sidebar hierarchy: a distinct rail, raised navigation surfaces and a clear current item. */
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.account-sidebar,.seo-sidebar,.seo-workspace-sidebar,.ds-sidebar,.ip-sidebar,.al-sidebar,.ag-sidebar,.technician-sidebar) :is(h1,h2,.ds-brand,.ip-brand) { color:#f5f8ff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-brand,.ip-brand,.ag-workspace-brand,.ag-data-nav,.ip-sidebar-end,.ag-sidebar-footer,.seo-return) { border-color:var(--ui-nav-line); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.seo-sidebar-heading>span,.seo-sidebar nav small,.seo-sidebar .seo-eyebrow,.ag-sidebar-footer>span) { color:var(--ui-nav-muted); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-sidebar,.ip-sidebar,.seo-sidebar,.seo-workspace-sidebar,.al-sidebar,.account-sidebar,.technician-sidebar) nav :is(button,a):not(.active):not([aria-current=page]):not([aria-pressed=true]) { color:var(--ui-nav-text); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-sidebar,.ip-sidebar,.seo-sidebar,.seo-workspace-sidebar,.al-sidebar,.account-sidebar,.technician-sidebar) nav :is(button,a):hover:not(:disabled):not(.active):not([aria-current=page]):not([aria-pressed=true]) { color:#fff; background:var(--ui-nav-hover); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.seo-return,.ds-back,.ip-return,.al-sidebar-back,.ag-sidebar-footer>a) { color:var(--ui-nav-muted); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .seo-workspace-sidebar .seo-menu-group.current>.seo-menu-toggle { background:#ffffff12; color:#f5f8ff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .seo-workspace-sidebar .seo-submenu { background:#102b452e; border-left-color:#88afd775; border-radius:0 8px 8px 0; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .seo-workspace-sidebar .seo-submenu button { color:#c6d7ed; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .seo-workspace-sidebar .seo-menu-dot { background:#a9c6e5; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .seo-workspace-sidebar .seo-submenu button.active .seo-menu-dot { background:#fff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card:hover:not([aria-current=page]) { background:#ffffff14; border-color:#aecbef73; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card :is(.ag-agent-card-copy small,.ag-agent-description) { color:#c2d3e8; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card .ag-agent-card-copy strong { color:#f5f8ff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-skills>span { background:#ffffff09; border-color:#d5e5ff24; color:#c7d9ed; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card[aria-current=page] :is(.ag-agent-card-copy small,.ag-agent-description,.ag-agent-skills>span) { color:#eff6ff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-agent-card[aria-current=page] .ag-agent-skills>span { background:#ffffff16; border-color:#d5e5ff38; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-data-nav>button { background:#ffffff09; border-color:var(--ui-nav-line); color:var(--ui-nav-text); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-data-nav>button:hover { background:var(--ui-nav-hover); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-data-nav>button[aria-current=page] { background:var(--ui-nav-active); border-color:#8ebcff99; color:#fff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-data-nav>button>small { background:#ffffff12; color:#dcecff; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-brand-icon { background:#ffffff0a; border-color:var(--ui-nav-line); }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) .ag-sidebar .ag-icon { filter:brightness(0) invert(1); opacity:.9; }
+body[data-site-style="tech"]:not(:has([data-admin-ui])) :is(.ds-sidebar,.ip-sidebar,.seo-sidebar,.seo-workspace-sidebar,.al-sidebar,.account-sidebar,.ag-sidebar,.technician-sidebar) :is(a,button):focus-visible { outline-color:#c2e0ff; outline-offset:3px; }
