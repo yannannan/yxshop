@@ -19,3 +19,9 @@ Premium enterprise app emblem, physically rendered sapphire/ice-blue transparent
 | background.jpg | Wide minimal midnight-navy background; a broad sapphire gradient from lower right to upper left, faint silver-blue sweep at bottom, calm top and center. No text, symbols, icons, robots, humans, spheres, grids, particles, stars, neon or UI. | exec-c90f1e73-8746-4076-b2e4-8bc567246296.png |
 
 Original outputs remain in the Codex generated-images directory. These files are application-owned bitmap assets, not screenshots of functional UI. Existing shared brand imagery, library-derived arrow/support icons and the real customer-service QR code are reused unchanged.
+
+## Delivery optimization — 2026-12-03
+
+The six entry icons also ship as 384×384 WebP copies. The homepage uses `picture` to select WebP, with the original PNG as fallback. Transparency and layout dimensions are retained. These are encoded copies of the approved artwork, with no new generated visual content. Combined transfer size: 959,251 → 124,828 bytes (87.0% smaller).
+
+Regenerate with `node scripts/optimize-home-assets.mjs` using the existing Next optional Sharp dependency (generated with Sharp 0.34.5, WebP quality 86, alpha quality 100). Encoding runs only when preparing assets; normal development, build and production requests use the committed files.

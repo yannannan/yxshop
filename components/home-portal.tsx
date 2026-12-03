@@ -38,7 +38,7 @@ export function HomePortal() {
       <section className="hp-services" aria-labelledby="hp-services-title">
         <header className="hp-section-heading"><div><span className="hp-eyebrow">YUXING · INTELLIGENT SERVICES</span><h1 id="hp-services-title">{tx('选择你的智能服务', 'Your intelligent service hub')}</h1></div><p>{tx('从业务增长到日常效率，一处直达。', 'Business growth. Everyday productivity. One place.')}</p></header>
         <div className="hp-entry-grid">{portalEntries.map(entry => <a className="hp-entry" key={entry.key} href={entry.href}>
-          <span className="hp-entry-tile"><img src={'/media/home-portal/' + entry.key + '.png'} alt="" width={384} height={384} decoding="async" /></span>
+          <span className="hp-entry-tile"><picture><source type="image/webp" srcSet={'/media/home-portal/' + entry.key + '.webp'} /><img src={'/media/home-portal/' + entry.key + '.png'} alt="" width={384} height={384} decoding="async" /></picture></span>
           <strong>{locale === 'en' ? entry.en : entry.zh}</strong><span className="hp-entry-detail">{locale === 'en' ? entry.detailEn : entry.detailZh}</span>
         </a>)}</div>
         <a className="hp-more" href="/tools">{tx('探索更多工具与服务', 'Explore more tools and services')}<img className="hp-arrow" src="/media/ai-workspace/icons/arrow.png" alt="" width={18} height={18} /></a>

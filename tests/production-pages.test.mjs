@@ -94,7 +94,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   const serviceDetail = path.startsWith('/service/') ? { text: $('.technical-provider-detail-layout').text(), images: $('img[src^="/technical-services/"]').map((_, image) => $(image).attr('src')).get() } : undefined;
   metadata.push({ path, serviceDetail, title: $('head title').text(), description: $('head meta[name="description"]').attr('content'), keywords: $('head meta[name="keywords"]').attr('content'), robots: $('head meta[name="robots"]').attr('content'), canonical: $('head link[rel="canonical"]').attr('href'), descriptionCount: $('head meta[name="description"]').length, keywordsCount: $('head meta[name="keywords"]').length, ogDescription: $('head meta[property="og:description"]').attr('content'), twitterDescription: $('head meta[name="twitter:description"]').attr('content') });
   const mobileAccessCount = (html.match(/data-mobile-access="true"/g) || []).length;
-  const portal = { isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), mainHeading: $('h1').first().text() };
+  const portal = { isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
   const stampSidebar = path.startsWith('/tools/stamp-maker.html') ? html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '' : '';
   const stampMenu = [...stampSidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)].map(match => match.slice(1));
   if (path === '/tools/document-signature.html' || path === '/tools/handprint-maker.html') {
@@ -129,6 +129,17 @@ test('生产双首页保留六个实际入口、独立预览和智能体深链�
   for (const name of ['background.jpg', ...['leads','webmaster','website','social','tools','account'].map(name => name + '.png')]) {
     assert.deepEqual(readFileSync(new URL('../dist/client/media/home-portal/' + name, import.meta.url)), readFileSync(new URL('../public/media/home-portal/' + name, import.meta.url)));
   }
+  const icons = ['leads','webmaster','website','social','tools','account'];
+  assert.deepEqual(result.pages[0].optimizedIcons, icons.map(name => '/media/home-portal/' + name + '.webp'));
+  let originalBytes = 0, optimizedBytes = 0;
+  for (const name of icons) {
+    const webp = readFileSync(new URL('../public/media/home-portal/' + name + '.webp', import.meta.url));
+    assert.equal(webp.toString('ascii', 0, 4), 'RIFF'); assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
+    assert.deepEqual(readFileSync(new URL('../dist/client/media/home-portal/' + name + '.webp', import.meta.url)), webp);
+    originalBytes += readFileSync(new URL('../public/media/home-portal/' + name + '.png', import.meta.url)).length;
+    optimizedBytes += webp.length;
+  }
+  assert.ok(optimizedBytes < originalBytes / 4, 'Homepage icon transfer should remain below one quarter of the original PNGs.');
 });
 
 test('生产首页及经典预览输出新标题、描述和真实随包发布的分享图', { skip: needsBuild }, async () => {

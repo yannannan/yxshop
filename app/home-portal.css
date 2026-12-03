@@ -34,7 +34,8 @@ body .home-portal .account-dropdown :is(nav a:hover,.account-menu-points,.accoun
 .hp-entry-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:24px; }
 .hp-entry { display:flex; flex-direction:column; align-items:center; min-width:0; text-align:center; text-decoration:none; }
 .hp-entry-tile { width:100%; aspect-ratio:1; display:grid; place-items:center; overflow:hidden; border:1px solid #b5cfea; border-radius:24px; background:linear-gradient(145deg,#ffffffad,#f5fbff50); backdrop-filter:blur(18px); box-shadow:inset 0 1px 0 #fff,inset 1px 0 0 #ffffff99,0 12px 30px #315b8b0c; transition:transform .2s,border-color .2s,background .2s,box-shadow .2s; }
-.hp-entry-tile>img { display:block; width:82%; height:82%; object-fit:contain; }
+.hp-entry-tile>picture { display:block; width:82%; height:82%; }
+.hp-entry-tile>picture>img { display:block; width:100%; height:100%; object-fit:contain; }
 .hp-entry:hover .hp-entry-tile { transform:translateY(-5px); background:#ffffffd9; border-color:#6499de; box-shadow:inset 0 1px 0 #fff,0 18px 34px #315b8b1c; }
 .hp-entry>strong { margin-top:21px; color:#183353; font-size:18px; line-height:1.5; font-weight:550; }
 .hp-entry-detail { color:#586f8a; font-size:12px; line-height:1.7; margin-top:7px; }
