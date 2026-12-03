@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-html-link-for-pages -- 保留原生跨页导航，兼容异常软路由。 */
 import { useI18n } from '@/components/language-provider';
 
 
@@ -645,32 +644,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
         </section>
       </div>
 
-      <footer className="store-footer">
-        <div>
-          <a className="brand" href="/">
-            <span className="brand-mark">
-              <Image
-                src="/yxstar_logo.png"
-                alt={t("宇星脉通 Logo")}
-                fill
-                sizes="34px"
-              />
-            </span>
-            <span>{homeCopy(home.footer.brand)}</span>
-          </a>
-          <p>{homeCopy(home.footer.tagline)}</p>
-        </div>
-        <div>
-          <b>{t("购买帮助")}</b>
-          {home.footer.links.map((link, index) => <a key={index} href={link.href}>{homeCopy(link.label)}</a>)}
-        </div>
-        <div>
-          <b>{t("商城信息")}</b>
-          <a href="/tools">{t("工具服务")}</a>
-          {isAdmin && <a href="/admin">{t("管理后台")}</a>}
-          <span>{homeCopy(home.footer.copyright)}</span>
-        </div>
-      </footer>
+
 
       {(technicalChatOpen || technicalChatVisited) && <TechnicalSupportChat
         activeService={technicalChatService}

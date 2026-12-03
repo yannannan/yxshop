@@ -1,13 +1,14 @@
 import { validHomepageContent, type HomepageContent } from './homepage-content';
+import { defaultSiteFooterSettings, validSiteFooterSettings, type SiteFooterSettings } from './site-footer';
 
 export type HomepageStyle = 'classic' | 'tech';
 export type HomepageSeoCopy = { title: string; description: string; keywords: string[] };
 export type HomepageSeo = { zh: HomepageSeoCopy; en: HomepageSeoCopy; image: string };
-export type HomepageDisplay = { mode: 'grouped' | 'flat'; sectionOrder: string[]; itemOrder: number[]; style?: HomepageStyle; seo?: HomepageSeo; content?: HomepageContent; techToolLogos?: Record<string, string> };
+export type HomepageDisplay = { mode: 'grouped' | 'flat'; sectionOrder: string[]; itemOrder: number[]; style?: HomepageStyle; seo?: HomepageSeo; content?: HomepageContent; techToolLogos?: Record<string, string>; footer?: SiteFooterSettings };
 export type HomepageItem = { id: number; name: string; category: string; product_type: string; status: string };
 export type HomepageSection = { key: string; name: string };
 export const defaultHomepageSeo = (): HomepageSeo => ({ zh: { title: '', description: '', keywords: [] }, en: { title: '', description: '', keywords: [] }, image: '' });
-export const defaultHomepageDisplay = (): HomepageDisplay => ({ mode: 'grouped', sectionOrder: ['tools'], itemOrder: [], style: 'tech', seo: defaultHomepageSeo() });
+export const defaultHomepageDisplay = (): HomepageDisplay => ({ mode: 'grouped', sectionOrder: ['tools'], itemOrder: [], style: 'tech', seo: defaultHomepageSeo(), footer: defaultSiteFooterSettings() });
 export const categorySectionKey = (name: string) => `category:${name}`;
 
 export function validHomepageShareImage(value: unknown): value is string {
@@ -33,7 +34,7 @@ export function validateHomepageDisplay(value: unknown): value is HomepageDispla
   const config = value as HomepageDisplay;
   const logos = config.techToolLogos;
   return (logos === undefined || !!logos && typeof logos === 'object' && !Array.isArray(logos) && Object.keys(logos).length <= 500 && Object.entries(logos).every(([slug, url]) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 100 && validHomepageShareImage(url))) &&
-    (config.style === undefined || ['classic', 'tech'].includes(config.style)) && (config.seo === undefined || validHomepageSeo(config.seo)) && (config.content === undefined || validHomepageContent(config.content)) &&
+    (config.footer === undefined || validSiteFooterSettings(config.footer)) && (config.style === undefined || ['classic', 'tech'].includes(config.style)) && (config.seo === undefined || validHomepageSeo(config.seo)) && (config.content === undefined || validHomepageContent(config.content)) &&
     ['grouped', 'flat'].includes(config.mode) && Array.isArray(config.sectionOrder) && config.sectionOrder.length <= 1000 &&
     config.sectionOrder.every(key => typeof key === 'string' && (key === 'tools' || key === 'products' || /^category:.{1,255}$/u.test(key))) &&
     new Set(config.sectionOrder).size === config.sectionOrder.length && Array.isArray(config.itemOrder) && config.itemOrder.length <= 10000 &&

@@ -47,7 +47,7 @@ test('服务器首屏就包含选中的全站版本，科技预览不改变经�
     const page = load('../app/layout.tsx', {
       '@/lib/i18n-server': { getI18n: async () => ({ locale: 'zh-CN' }) }, '@/lib/page-seo-server': { getPageMetadata: async () => ({}) },
       '@/components/language-provider': { LanguageProvider: passthrough }, '@/components/tool-activity': { ToolActivity: () => null }, '@/components/mobile-access': { MobileAccess: () => null },
-      '@/components/site-style-provider': { SiteStyleProvider: passthrough }, '@/lib/homepage-display-data': { getHomepageDisplay: async () => ({ ...display.defaultHomepageDisplay(), style: configured }) },
+      '@/components/site-style-provider': { SiteStyleProvider: passthrough }, '@/components/site-footer': { SiteFooter: () => null }, '@/lib/homepage-display-data': { getHomepageDisplay: async () => ({ ...display.defaultHomepageDisplay(), style: configured }) },
       '@/lib/site-style': styles, 'next/headers': { headers: async () => new Headers(preview ? { 'x-yx-style-preview': preview } : {}) },
     });
     const html = renderToStaticMarkup(await page.default({ children: React.createElement('main', null, 'page') }));

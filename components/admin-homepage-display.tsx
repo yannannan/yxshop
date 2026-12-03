@@ -7,6 +7,7 @@ import { CatalogPagination } from './catalog-pagination';
 import { defaultHomepageContent, homepageContent } from '../lib/homepage-content';
 import { effectiveHomepageSeo } from '../lib/homepage-seo';
 import { HomepageContentEditor, HomepageImageField } from './admin-homepage-content';
+import { defaultSiteFooterSettings } from '../lib/site-footer';
 
 export function HomepageDisplayManagement() {
   const [config, setConfig] = useState<HomepageDisplay>(defaultHomepageDisplay);
@@ -24,6 +25,7 @@ export function HomepageDisplayManagement() {
   const [seoLanguage, setSeoLanguage] = useState<'zh' | 'en'>('zh');
   const [keywordText, setKeywordText] = useState({ zh: '', en: '' });
   const seo = config.seo || defaultHomepageSeo();
+  const footer = config.footer || defaultSiteFooterSettings();
   const seoCopy = seo[seoLanguage];
   const preview = buildPageMetadata('home', { origin: 'https://www.yxstar.shop', locale: seoLanguage === 'en' ? 'en' : 'zh-CN', title: seoCopy.title.trim() || undefined, description: seoCopy.description.trim() || undefined, keywords: keywordText[seoLanguage].split(/[,，、\n]/).map(word => word.trim()).filter(Boolean), images: seo.image ? [seo.image] : undefined });
   const load = useCallback(async () => {
@@ -60,13 +62,13 @@ export function HomepageDisplayManagement() {
     if (uploads) { setNotice('请等待图片上传完成后再保存。'); return; }
     const split = (text: string) => [...new Set(text.split(/[,，、\n]/).map(word => word.trim()).filter(Boolean))];
     const next = { ...config, seo: { ...seo, image: seo.image.trim(), zh: { ...seo.zh, keywords: split(keywordText.zh) }, en: { ...seo.en, keywords: split(keywordText.en) } } };
-    if (!validateHomepageDisplay(next)) { setNotice('配置格式不正确：SEO标题最多180字、描述600字、关键词40个；首页文案每项最多1000字，链接使用站内路径或HTTPS地址，科技版至少显示一个入口。'); return; }
+    if (!validateHomepageDisplay(next)) { setNotice('配置格式不正确：请检查联系电话、邮箱和备案号；SEO标题最多180字、描述600字、关键词40个，链接使用站内路径或HTTPS地址，科技版至少显示一个入口。'); return; }
     setSaving(true); setNotice('');
     try {
       const response = await fetch('/api/admin/homepage-display', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
       const result = await response.json() as { message?: string };
       if (response.ok) setConfig(next);
-      setNotice(response.ok ? '首页版本、内容、SEO与目录设置已保存，刷新首页后生效。' : result.message || '保存失败');
+      setNotice(response.ok ? '首页版本、内容、SEO、全站页尾与目录设置已保存，刷新前台页面后生效。' : result.message || '保存失败');
     } catch { setNotice('保存失败，请稍后重试。'); }
     finally { setSaving(false); }
   }
@@ -80,6 +82,7 @@ export function HomepageDisplayManagement() {
       <p className="homepage-settings-help">“目录排序”继续管理经典版和数字服务频道的工具、商品展示顺序。</p>
     </section><section role="tabpanel" id="homepage-content-panel" aria-labelledby="homepage-content-tab" hidden={tab !== 'content'} className="homepage-settings-panel">
       <HomepageContentEditor content={config.content || defaultHomepageContent()} disabled={saving || uploads > 0} onChange={update => setConfig(previous => ({ ...previous, content: update(previous.content || defaultHomepageContent()) }))} onUpload={handleUpload} />
+      <fieldset disabled={saving} className="homepage-content-block"><legend>全站联系方式与ICP备案</legend><p className="homepage-settings-help">科技版、经典版及所有前台页面共用，保存后刷新前台页面生效。ICP备案号链接至工信部查询网站；留空不展示备案信息。</p><div className="homepage-content-fields"><label>联系电话<input value={footer.phone} maxLength={30} onChange={event => setConfig(previous => ({ ...previous, footer: { ...(previous.footer || defaultSiteFooterSettings()), phone: event.target.value } }))} /></label><label>联系邮箱<input type="email" value={footer.email} maxLength={254} onChange={event => setConfig(previous => ({ ...previous, footer: { ...(previous.footer || defaultSiteFooterSettings()), email: event.target.value } }))} /></label><label>ICP备案号<input value={footer.icpNumber} maxLength={80} onChange={event => setConfig(previous => ({ ...previous, footer: { ...(previous.footer || defaultSiteFooterSettings()), icpNumber: event.target.value } }))} /></label></div></fieldset>
     </section><section role="tabpanel" id="homepage-seo-panel" aria-labelledby="homepage-seo-tab" hidden={tab !== 'seo'} className="homepage-settings-panel">
       <h3>首页搜索展示</h3><p className="homepage-settings-help">经典版与科技版共用。下面已填入当前实际生效的内容（包括系统默认值），可以在此基础上直接修改。中英文分别维护，保存后生效；预览地址不参与收录。</p>
       <div className="homepage-seo-language" role="group" aria-label="SEO语言"><button type="button" aria-pressed={seoLanguage === 'zh'} onClick={() => setSeoLanguage('zh')}>简体中文</button><button type="button" aria-pressed={seoLanguage === 'en'} onClick={() => setSeoLanguage('en')}>English</button><button type="button" disabled={saving || uploads > 0} onClick={() => { const defaults = effectiveHomepageSeo(); setConfig(previous => ({ ...previous, seo: defaults })); setKeywordText({ zh: defaults.zh.keywords.join('、'), en: defaults.en.keywords.join(', ') }); }}>恢复默认SEO</button></div>

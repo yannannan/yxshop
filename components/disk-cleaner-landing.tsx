@@ -1,5 +1,4 @@
 /* eslint-disable @next/next/no-img-element -- Software images are uploaded by administrators. */
-/* eslint-disable @next/next/no-html-link-for-pages -- Product download navigation uses native links. */
 import { ArrowRightIcon, CheckIcon, ComputerDesktopIcon, MagnifyingGlassIcon, ShieldCheckIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import { getI18n } from '../lib/i18n-server';
 import { publicSoftware } from '../lib/software-release-service';
@@ -53,7 +52,7 @@ export async function DiskCleanerLanding({ tool }: { tool: ToolService }) {
       </div><div className="cleaner-download-mark" aria-hidden="true"><img src="/tool-logos/c-drive-cleaner-sky.svg" width="132" height="132" alt="" /></div></section>
       <section className="cleaner-section cleaner-faq"><div className="cleaner-section-heading"><h2>{t('你可能还想了解')}</h2></div>{[[t('下载需要登录或消耗积分吗？'), t('安装包免费提供，无需登录商城，也不消耗商城积分。软件内的账号与功能权益，以软件内说明为准。')], [t('支持哪些 Windows 系统？'), release?.systems || t('请以发布版本标注的支持系统为准。')], [t('网页可以直接清理电脑吗？'), t('这是桌面软件的介绍与下载页。需要下载并在 Windows 电脑上运行软件，网页不会直接清理你的电脑。')]].map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</section>
     </main>
-    <footer className="cleaner-footer"><a href="/">{t('宇星脉通')}</a><span>{t('免费C盘清理工具')}</span><a href="/tools">{t('返回工具服务')} ↗</a></footer>
+
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
   </div></>;
 }

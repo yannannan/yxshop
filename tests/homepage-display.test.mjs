@@ -20,6 +20,7 @@ import * as technicalImages from '../lib/technical-images.ts';
 import * as pageSeo from '../lib/page-seo.ts';
 import * as contentHelpers from '../lib/homepage-content.ts';
 import * as homepageSeo from '../lib/homepage-seo.ts';
+import * as footerHelpers from '../lib/site-footer.ts';
 
 const require = createRequire(import.meta.url);
 function load(file, mocks = {}, globals = {}) {
@@ -33,6 +34,7 @@ function load(file, mocks = {}, globals = {}) {
       if (name in mocks) return mocks[name]; if (name === '../lib/tool-logos') return logoHelpers; if (name === './site-style-context') return { useSiteStyle: () => ({ style: 'classic' }) };
       if (name === '../lib/homepage-content' || name === '@/lib/homepage-content') return contentHelpers;
       if (name === '../lib/homepage-seo') return homepageSeo;
+      if (name === '../lib/site-footer') return footerHelpers;
       if (name === './admin-homepage-content') return contentEditor; if (i18nMock(name)) return i18nMock(name); if (name === '../lib/account') return accountHelpers; if (name === '../lib/account-client') return { notifyAccountChanged() {} }; if (name === './account-menu') return { AccountMenu: () => null }; if (name === '../../../components/storefront-header') return { StorefrontHeader: () => null };
       if (['react', 'react/jsx-runtime'].includes(name)) return require(name);
       throw new Error(`Unexpected module: ${name}`);
@@ -50,9 +52,66 @@ const directoryMocks = { '../lib/tool-services': toolHelpers, '../lib/homepage-d
 const directory = load('../components/tool-directory.tsx', directoryMocks);
 const productCard = load('../components/store-product-card.tsx', { 'next/link': Link, 'next/image': Image, '../lib/catalog': catalogHelpers });
 const markup = element => renderToStaticMarkup(element);
+const footerMarkup = (branding, locale = 'zh-CN', pathname = '/', contact) => {
+  const footer = load('../components/site-footer.tsx', { 'next/navigation': { usePathname: () => pathname }, './language-provider': { useI18n: () => ({ locale }) } });
+  return markup(React.createElement(footer.SiteFooter, { branding, contact }));
+};
 const tools = Array.from({ length: 25 }, (_, index) => ({ id: index + 101, name: `工具${index + 1}`, slug: `tool-${index + 1}`, description: '工具介绍', logo: '', chargeType: 'free', entryConfigured: false, price: 0 }));
 const products = Array.from({ length: 30 }, (_, index) => ({ id: index + 1, name: `商品${index + 1}`, category: index < 15 ? '会员' : '短信', subcategory: '', desc: '介绍', price: 10, oldPrice: 20, tone: 'blue', initial: 'AI', attributesJson: '[]', billingCycle: 'once' }));
 const renderProduct = product => React.createElement('article', { key: product.id, 'data-product': product.id }, product.name);
+
+test('全站公共页尾统一中英文导航、可点击介绍、联系方式与真实ICP备案，管理端不渲染', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const first = footerMarkup(undefined, locale);
+    for (const pathname of ['/', '/tools', '/ai-leads', '/ai-leads/workspace', '/account', '/tools/stamp-maker.html', '/consultations']) assert.equal(footerMarkup(undefined, locale, pathname), first);
+    assert.match(first, /class="site-footer-tagline" href="\/ai-leads"/);
+    assert.ok(first.includes(locale === 'en' ? 'AI-automated trade' : 'AI自动化无人贸易'));
+    assert.ok(first.includes('href="tel:15921780027"')); assert.ok(first.includes('href="mailto:sendkey@163.com"'));
+    assert.match(first, /href="https:\/\/beian\.miit\.gov\.cn\/" target="_blank" rel="noopener noreferrer"/);
+    assert.ok(first.includes('沪ICP备16000333号-3')); assert.ok(first.includes('/media/ai-workspace/icons/document.png'));
+    const nav = /<nav[^>]*>([\s\S]*?)<\/nav>/.exec(first)[1];
+    assert.ok(nav.indexOf('href="/"') < nav.indexOf('href="/ai-leads"'));
+    assert.ok(first.indexOf('class="site-footer-brand"') < first.indexOf('<address'));
+    assert.ok(first.indexOf('<address') < first.indexOf('<nav'));
+    assert.ok(!first.includes('site-footer-bottom'));
+  }
+  for (const pathname of ['/admin', '/admin/login', '/admin/homepage-display']) assert.equal(footerMarkup(undefined, 'zh-CN', pathname), '');
+  const withoutFiling = footerMarkup(undefined, 'en', '/', { ...footerHelpers.defaultSiteFooterSettings(), icpNumber: '' });
+  assert.ok(!withoutFiling.includes('beian.miit.gov.cn')); assert.ok(withoutFiling.includes('sendkey@163.com'));
+});
+
+test('公共布局仅挂载一个页尾，原有页面移除旧页尾且嵌入工具卡片操作不受影响', () => {
+  const root = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
+  assert.equal((root.match(/<SiteFooter\b/g) || []).length, 1);
+  for (const [file, oldClass] of [['components/home-portal.tsx', 'hp-footer'], ['components/storefront-page.tsx', 'store-footer'], ['components/ai-leads-landing.tsx', 'al-launch-footer'], ['components/disk-cleaner-landing.tsx', 'cleaner-footer'], ['app/tools/page.tsx', 'tools-portal-footer']]) {
+    assert.ok(!readFileSync(new URL('../' + file, import.meta.url), 'utf8').includes('<footer className="' + oldClass));
+  }
+});
+
+test('联系方式与备案配置可持久保存，旧配置使用默认值，拒绝非法邮件及注入字符', async () => {
+  const footer = { phone: '+86 15921780027', email: 'office@example.com', icpNumber: '沪ICP备16000333号-3' };
+  const config = { ...helpers.defaultHomepageDisplay(), footer }, setup = admin();
+  assert.equal((await setup.save(config)).status, 200); assert.deepEqual(JSON.parse(setup.writes[0].values[0]).footer, footer);
+  assert.deepEqual(footerHelpers.siteFooterSettings(), footerHelpers.defaultSiteFooterSettings());
+  for (const patch of [{ phone: 'javascript:alert(1)' }, { email: 'x@example.com?body=other' }, { email: 'x\n@example.com' }, { icpNumber: '<script>' }]) {
+    assert.equal(helpers.validateHomepageDisplay({ ...config, footer: { ...footer, ...patch } }), false);
+  }
+});
+
+test('后台页尾字段可编辑与保存，输入暂时为空不重置其他字段', async () => {
+  let saved = helpers.defaultHomepageDisplay();
+  const host = hookHost('../components/admin-homepage-display.tsx', 'HomepageDisplayManagement', { '../lib/homepage-display': helpers, '../lib/page-seo': pageSeo, './catalog-pagination': pagination }, {
+    window: { setTimeout(fn) { queueMicrotask(fn); return 1; }, clearTimeout() {} },
+    async fetch(_, options) { if (options?.method === 'POST') { saved = JSON.parse(options.body); return Response.json({ ok: true }); } return Response.json({ config: saved, items: [] }); },
+  });
+  host.render(); host.mountEffects(); await new Promise(resolve => setImmediate(resolve)); let tree = host.render();
+  elements(tree).find(e => e.type === 'input' && e.props.maxLength === 30).props.onChange({ target: { value: '' } });
+  tree = host.render(); assert.equal(elements(tree).find(e => e.type === 'input' && e.props.maxLength === 30).props.value, '');
+  elements(tree).find(e => e.type === 'input' && e.props.type === 'email').props.onChange({ target: { value: 'contact@example.com' } });
+  tree = host.render(); elements(tree).find(e => e.type === 'input' && e.props.maxLength === 30).props.onChange({ target: { value: '15921780027' } });
+  tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === '保存首页设置').props.onClick();
+  await new Promise(resolve => setImmediate(resolve)); assert.equal(saved.footer.email, 'contact@example.com'); assert.equal(saved.footer.icpNumber, '沪ICP备16000333号-3');
+});
 
 test('首页配置拒绝错误模式、重复条目、非法 ID 和异常模块键，旧配置安全回退', () => {
   const valid = { mode: 'flat', sectionOrder: ['products', 'tools', 'category:会员'], itemOrder: [12, 1] };
@@ -480,17 +539,17 @@ test('首页页脚的工具入口不依赖客户端路由，工具分类仍可�
     return React.createElement(Link, props);
   } });
   let tree = host.render();
-  assert.match(markup(tree), /<a href="\/tools">工具服务<\/a>/);
+  assert.match(footerMarkup(), /<a href="\/tools">工具服务<\/a>/);
   elements(tree).find(node => node.type === 'button' && textOf(node) === '工具服务').props.onClick();
   tree = host.render();
   assert.ok(elements(tree).some(node => node.type === 'button' && textOf(node) === '工具服务' && node.props['aria-pressed'] === true));
   assert.ok(elements(tree).some(node => node.type === directory.ToolDirectory));
 });
 
-test('首页有有效管理员 Cookie 保留角色和页脚管理入口；全部同时保留工具和普通商品',async()=>{
+test('首页有有效管理员Cookie保留账户菜单中的管理角色；全部同时保留工具和普通商品',async()=>{
   const host=storefrontHost({window:{localStorage:{getItem:()=>null},location:{search:'',hash:''}},fetch:async url=>Response.json(url==='/api/auth/session'?{authenticated:true,phone:'13800000000',isAdmin:true,isTechnician:false}:url==='/api/products'?products:url==='/api/tools'?tools:url==='/api/homepage-display'?{mode:'grouped',sectionOrder:['tools'],itemOrder:[]}:[])});
   host.render();host.mountEffects();await new Promise(resolve=>setImmediate(resolve));host.render();host.mountEffects();await new Promise(resolve=>setImmediate(resolve));const html=markup(host.render());
-  assert.ok(html.includes('管理后台'));assert.equal(elements(host.render()).find(node => node.type === storefrontHeader.StorefrontHeader).props.isAdmin,true);assert.equal((html.match(/class="product-card refined-card"/g)||[]).length,24);assert.equal((html.match(/class="tool-entry-card"/g)||[]).length, 8);
+  assert.equal(elements(host.render()).find(node => node.type === storefrontHeader.StorefrontHeader).props.isAdmin,true);assert.equal((html.match(/class="product-card refined-card"/g)||[]).length,24);assert.equal((html.match(/class="tool-entry-card"/g)||[]).length, 8);
 });
 
 test('首页不再重复渲染手机二维码，独立的客服面板仍可打开和关闭', () => {
@@ -668,11 +727,11 @@ test('科技版和经典版前台渲染已保存内容，自定义图片不误�
   content.tech.footer.tagline.zh = '新的页脚介绍';
   const portal = load('../components/home-portal.tsx', { './storefront-header': { StorefrontHeader: () => null }, './language-provider': { useI18n: () => ({ locale: 'zh-CN' }) } });
   const html = markup(React.createElement(portal.HomePortal, { content: content.tech }));
-  assert.ok(html.includes('智能服务导航')); assert.ok(html.includes('新的获客服务')); assert.ok(html.includes('href="/custom-leads"')); assert.ok(html.includes('src="/custom-leads.png"')); assert.ok(!html.includes('leads.webp')); assert.ok(html.includes('website.webp')); assert.ok(!html.includes('AI站长工具')); assert.ok(html.includes('新的页脚介绍'));
+  assert.ok(html.includes('智能服务导航')); assert.ok(html.includes('新的获客服务')); assert.ok(html.includes('href="/custom-leads"')); assert.ok(html.includes('src="/custom-leads.png"')); assert.ok(!html.includes('leads.webp')); assert.ok(html.includes('website.webp')); assert.ok(!html.includes('AI站长工具')); assert.ok(footerMarkup(content.tech.footer).includes('新的页脚介绍'));
   content.classic.channels[0].title.zh = '经典数字商城'; content.classic.benefits[0].title.zh = '极速交付';
   content.classic.footer.tagline.zh = '经典版服务介绍';
   const tree = storefrontHost().render({ initialConfig: { ...helpers.defaultHomepageDisplay(), content } });
-  const classic = markup(tree); assert.ok(classic.includes('经典数字商城')); assert.ok(classic.includes('极速交付')); assert.ok(classic.includes('经典版服务介绍'));
+  const classic = markup(tree); assert.ok(classic.includes('经典数字商城')); assert.ok(classic.includes('极速交付')); assert.ok(!classic.includes('经典版服务介绍')); assert.ok(footerMarkup(content.tech.footer).includes('新的页脚介绍'));
   content.classic.banners[0].title.zh = '经典版宣传标题'; content.classic.banners[0].image = '/classic-banner.webp'; content.classic.banners[0].link.label.zh = '进入数字服务';
   const banners = load('../components/storefront-banners.tsx');
   const bannerHtml = markup(React.createElement(banners.StorefrontBanners, { banners: content.classic.banners }));

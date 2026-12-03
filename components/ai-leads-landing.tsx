@@ -1,5 +1,4 @@
 'use client';
-/* eslint-disable @next/next/no-html-link-for-pages -- Product entries use native navigation. */
 /* eslint-disable @next/next/no-img-element -- Real screenshots and brand assets ship locally. */
 import { useEffect, useState } from 'react';
 import { useI18n } from './language-provider';
@@ -105,5 +104,5 @@ export function AiLeadsLanding() {
       [tx('国内、海外与代理商业务是否共用账户？', 'Do local, international and channel teams share an account?'), tx('是。沿用宇星脉通账户体系，按市场和平台配置不同方案。当前体验不扣积分，示例资料与草稿仅保留在本次页面会话，刷新后清除。', 'Yes. The platform shares your Yuxing Maitong account. Configure workflows by market and platform. The preview uses no points; sample data and drafts stay in the current session and clear on reload.')],
     ].map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">＋</span></summary><p>{answer}</p></details>)}</div></section>
     <section className="al-launch-final"><div className="al-container"><span className="al-launch-kicker">{tx('连接获客、运营、营销与建站', 'CONNECT LEADS, CONTENT, OUTREACH AND WEBSITES')}</span><h2>{tx('AI自动化无人贸易运营，从找到客户开始。', 'AI-automated trade operations start with the right customer.')}</h2><a className="al-primary" href="/ai-leads/workspace">{tx('体验AI贸易运营工作台', 'Explore AI trade operations')}<span aria-hidden="true">→</span></a><small>{tx('客户挖掘 → 内容运营 → 营销触达 → 网站承接 → 客户跟进', 'Discover leads → Create content → Reach prospects → Capture demand → Follow up')}</small></div></section>
-  </main><footer className="al-launch-footer al-container"><a href="/">{tx('宇星脉通', 'Yuxing Maitong')}</a><span>{tx('AI智能获客 · AI贸易获客 · AI外贸获客', 'AI prospecting · Trade lead generation · International customer growth')}</span><a href="/ai-leads/workspace">{tx('进入增长工作台', 'Open the growth workspace')} →</a></footer></div>;
+  </main></div>;
 }

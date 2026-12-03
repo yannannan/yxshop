@@ -19,7 +19,7 @@ function SupportDialog({ close, support, locale }: { close: () => void; support:
 export function HomePortal({ content = defaultHomepageContent().tech }: { content?: HomepageContent['tech'] } = {}) {
   const { locale } = useI18n(), [supportOpen, setSupportOpen] = useState(false);
   const tx = (zh: string, en: string) => locale === 'en' ? en : zh;
-  const { footer, support } = content;
+  const { support } = content;
   return <div className="home-portal">
     <StorefrontHeader />
     <main className="hp-main hp-wrap">
@@ -38,7 +38,7 @@ export function HomePortal({ content = defaultHomepageContent().tech }: { conten
         <a className="hp-more" href={content.more.href}>{homeText(content.more.label, locale)}<img className="hp-arrow" src="/media/ai-workspace/icons/arrow.png" alt="" width={18} height={18} /></a>
       </section>
     </main>
-    <footer className="hp-footer"><div className="hp-wrap hp-footer-inner"><div className="hp-footer-brand"><strong>{homeText(footer.brand, locale)}</strong><p>{homeText(footer.tagline, locale)}</p><small>{homeText(footer.copyright, locale)}</small></div><nav aria-label={tx('页脚导航', 'Footer navigation')}>{footer.links.map((link, index) => <a href={link.href} key={index}>{homeText(link.label, locale)}</a>)}<button type="button" onClick={() => setSupportOpen(true)}>{tx('联系客服', 'Contact support')}</button></nav></div></footer>
+
     <button className="hp-support-button" type="button" aria-haspopup="dialog" onClick={() => setSupportOpen(true)}><img src="/media/ai-workspace/icons/marketing.png" alt="" width={22} height={22} /><span>{homeText(support.buttonLabel, locale)}<small>{homeText(support.buttonHint, locale)}</small></span></button>
     {supportOpen && <SupportDialog close={() => setSupportOpen(false)} support={support} locale={locale} />}
   </div>;
