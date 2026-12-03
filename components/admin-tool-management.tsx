@@ -8,14 +8,17 @@ import { ToolPaymentConfig } from './admin-tool-payment';
 import { ToolPointsEditor } from './tool-points-editor';
 import { ToolStatistics } from './admin-tool-statistics';
 import { SoftwarePublishing } from './admin-software-publishing';
+import { useSiteStyle } from './site-style-context';
+import { toolLogoSource } from '../lib/tool-logos';
 
 type Row = Record<string, string | number | null>;
-type Form = { id?: number; name: string; slug: string; description: string; detail: string; logo: string; entryUrl: string; chargeType: ToolChargeType; price: string; pointsCost: string; plans: { cycle: ToolBillingCycle; price: string; key?: string; name?: string }[]; seoTitle: string; seoDescription: string; status: string };
+type Form = { id?: number; name: string; slug: string; description: string; detail: string; logo: string; techLogo: string; entryUrl: string; chargeType: ToolChargeType; price: string; pointsCost: string; plans: { cycle: ToolBillingCycle; price: string; key?: string; name?: string }[]; seoTitle: string; seoDescription: string; status: string };
 export type ToolDraft = Partial<Pick<Form, 'name' | 'description' | 'detail' | 'logo' | 'price'>>;
-const emptyForm = (): Form => ({ name: '', slug: '', description: '', detail: '', logo: '', entryUrl: '', chargeType: 'pending', price: '0', pointsCost: '10', plans: [{ key: 'standard-times', name: '', cycle: 'times', price: '' }], seoTitle: '', seoDescription: '', status: 'inactive' });
+const emptyForm = (): Form => ({ name: '', slug: '', description: '', detail: '', logo: '', techLogo: '', entryUrl: '', chargeType: 'pending', price: '0', pointsCost: '10', plans: [{ key: 'standard-times', name: '', cycle: 'times', price: '' }], seoTitle: '', seoDescription: '', status: 'inactive' });
 const value = (input: unknown) => String(input ?? '');
 
 export function ToolManagement({ autoCreate = false, initialDraft, onCreateClose }: { autoCreate?: boolean; initialDraft?: ToolDraft; onCreateClose: () => void }) {
+  const { style, techToolLogos } = useSiteStyle();
   const [tools, setTools] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
@@ -33,6 +36,7 @@ export function ToolManagement({ autoCreate = false, initialDraft, onCreateClose
   const [sorting, setSorting] = useState(false);
   const [sortingReady, setSortingReady] = useState(true);
   const [softwareId, setSoftwareId] = useState(0);
+  const [savedTechLogo, setSavedTechLogo] = useState('');
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -45,12 +49,13 @@ export function ToolManagement({ autoCreate = false, initialDraft, onCreateClose
     finally { setLoading(false); }
   }, []);
   useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load]);
-  function close() { setForm(null); setError(''); setFormMessage(''); onCreateClose(); }
+  function close() { setSavedTechLogo(''); setForm(null); setError(''); setFormMessage(''); onCreateClose(); }
   function edit(tool: Row) {
+    setSavedTechLogo(techToolLogos?.[value(tool.tool_slug)] || '');
     setError(''); setFormMessage('');
     const plans = readToolPlans(tool.tool_plans_json, Number(tool.price), value(tool.billing_cycle)).map(plan => ({ ...plan, price: String(plan.price) }));
     setSavedPlans(JSON.stringify(plans));
-    setForm({ id: Number(tool.id), name: value(tool.name), slug: value(tool.tool_slug), description: value(tool.description), detail: value(tool.detail), logo: value(tool.cover_image), entryUrl: builtInToolEntry(value(tool.tool_slug)) || value(tool.tool_url), chargeType: (value(tool.tool_charge_type) || 'pending') as ToolChargeType, price: value(tool.price || 0), pointsCost: value(tool.tool_points_cost || 10), plans: plans.length ? plans : [{ cycle: 'times', price: '' }], seoTitle: value(tool.seo_title), seoDescription: value(tool.seo_description), status: value(tool.status) });
+    setForm({ id: Number(tool.id), name: value(tool.name), slug: value(tool.tool_slug), description: value(tool.description), detail: value(tool.detail), logo: value(tool.cover_image), techLogo: techToolLogos?.[value(tool.tool_slug)] || '', entryUrl: builtInToolEntry(value(tool.tool_slug)) || value(tool.tool_url), chargeType: (value(tool.tool_charge_type) || 'pending') as ToolChargeType, price: value(tool.price || 0), pointsCost: value(tool.tool_points_cost || 10), plans: plans.length ? plans : [{ cycle: 'times', price: '' }], seoTitle: value(tool.seo_title), seoDescription: value(tool.seo_description), status: value(tool.status) });
   }
   async function save(keepOpen = false) {
     if (!form || saving) return;
@@ -59,6 +64,12 @@ export function ToolManagement({ autoCreate = false, initialDraft, onCreateClose
       const response = await fetch('/api/admin/tools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'save', ...form }) });
       const result = await response.json().catch(() => null) as { message?: string; id?: number } | null;
       if (!response.ok || !result || typeof result !== 'object') { setError(result?.message || (response.ok ? '服务端返回异常，请稍后重试' : `保存失败（HTTP ${response.status}）`)); return; }
+      if (style === 'tech' && result.id && form.techLogo !== savedTechLogo) {
+        const logoResponse = await fetch('/api/admin/tool-logos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: form.slug, logo: form.techLogo }) });
+        if (!logoResponse.ok) { const failure = await logoResponse.json() as { message?: string }; setForm({ ...form, id: result.id }); setError(failure.message || '工具已保存，科技版Logo保存失败，请重试。'); return; }
+        setSavedTechLogo(form.techLogo);
+        window.dispatchEvent(new Event('yx-site-settings-changed'));
+      }
       if (keepOpen && result.id) { setForm({ ...form, id: result.id }); setSavedPlans(JSON.stringify(form.plans)); setFormMessage('工具与套餐已保存，可在下方配置微信 / 支付宝收款码。'); }
       else close();
       setNotice('工具已保存。可在编辑面板中配置各套餐的支付二维码。'); await load();
@@ -75,7 +86,7 @@ export function ToolManagement({ autoCreate = false, initialDraft, onCreateClose
       const response = await fetch('/api/product-images', { method: 'POST', body });
       const result = await response.json() as { url?: string; message?: string };
       if (!response.ok || !result.url) { setError(result.message || 'Logo 上传失败'); return; }
-      setForm(current => current ? { ...current, logo: result.url! } : current);
+      setForm(current => current ? { ...current, [style === 'tech' ? 'techLogo' : 'logo']: result.url! } : current);
     } catch { setError('Logo 上传失败，请稍后重试'); }
     finally { setUploading(false); }
   }
@@ -98,14 +109,14 @@ export function ToolManagement({ autoCreate = false, initialDraft, onCreateClose
   }
   return <div className="tool-management">
     {notice && <div className="admin-message" role="status">{notice}</div>}
-    <div className="panel-title"><div><h2>工具服务</h2><p>维护工具入口、展示顺序、积分配置与使用统计</p></div>{tab === 'tools' && <div className="panel-title-actions"><button className="refresh-list-button" type="button" onClick={() => void load()} disabled={loading}>↻ 刷新列表</button><button type="button" onClick={() => { setError(''); setForm(emptyForm()); }}>＋ 添加工具</button></div>}</div>
+    <div className="panel-title"><div><h2>工具服务</h2><p>维护工具入口、展示顺序、积分配置与使用统计</p></div>{tab === 'tools' && <div className="panel-title-actions"><button className="refresh-list-button" type="button" onClick={() => void load()} disabled={loading}>↻ 刷新列表</button><button type="button" onClick={() => { setError(''); setSavedTechLogo(''); setForm(emptyForm()); }}>＋ 添加工具</button></div>}</div>
     <div className="order-tabs tool-admin-tabs" role="tablist" aria-label="工具服务管理"><button type="button" role="tab" id="tools-list-tab" className={tab === 'tools' ? 'active' : ''} aria-selected={tab === 'tools'} aria-controls="tools-list-panel" onClick={() => setTab('tools')}>工具管理 <span>{tools.length}</span></button><button type="button" role="tab" id="tools-stats-tab" className={tab === 'statistics' ? 'active' : ''} aria-selected={tab === 'statistics'} aria-controls="tools-stats-panel" onClick={() => setTab('statistics')}>使用统计</button></div>
     <section id="tools-list-panel" role="tabpanel" aria-labelledby="tools-list-tab" hidden={tab !== 'tools'}>
     <div className="product-filter tool-admin-filter"><b>筛选条件</b><input aria-label="查找工具" value={keyword} onChange={event => setKeyword(event.target.value)} placeholder="工具名称、描述、页面标识" /><small>共 {visible.length} 个工具</small><button type="button" disabled={sorting || loading || !Object.keys(sorts).length || !sortingReady} onClick={() => void saveSort()}>{sorting ? '正在保存…' : '保存排序'}</button></div>
     {!sortingReady && <p className="tool-stat-notes">执行15号增量SQL后可保存排序和目录入口状态。工具使用仍可继续。</p>}
     <div className="table-wrap tool-admin-table-wrap"><table className="tool-admin-table"><colgroup><col className="tool-col-sort" /><col className="tool-col-name" /><col className="tool-col-page" /><col className="tool-col-pricing" /><col className="tool-col-entry" /><col className="tool-col-status" /><col className="tool-col-actions" /></colgroup><thead><tr><th>排序</th><th>工具</th><th>独立页面</th><th>收费方式 / 套餐</th><th>入口配置</th><th>状态</th><th>操作</th></tr></thead><tbody>{visible.map(tool => <tr key={value(tool.tool_slug)}>
       <td><div className="tool-sort-control"><input aria-label={`${value(tool.name)}排序`} type="number" min="0" max="1000000" step="1" disabled={sorting || !sortingReady} value={sorts[value(tool.tool_slug)] ?? value(tool.entry_sort)} onChange={event => setSorts(previous => ({ ...previous, [value(tool.tool_slug)]: event.target.value }))} /><div><button type="button" aria-label={`上移${value(tool.name)}`} disabled={sorting || !sortingReady || Boolean(keyword.trim()) || ordered[0] === tool} onClick={() => move(value(tool.tool_slug), -1)}>↑</button><button type="button" aria-label={`下移${value(tool.name)}`} disabled={sorting || !sortingReady || Boolean(keyword.trim()) || ordered.at(-1) === tool} onClick={() => move(value(tool.tool_slug), 1)}>↓</button></div></div></td>
-      <td><div className="admin-product-cell">{tool.cover_image ? <Image unoptimized src={value(tool.cover_image)} alt="" width={44} height={44} /> : <span>工</span>}<div><b title={value(tool.name)}>{value(tool.name)}</b>{tool.module_key === 'handprint' && <small className="tool-module-label">文件在线签名子功能</small>}{tool.preview_entry === 1 && <small className="tool-module-label">内置界面预览</small>}<small title={value(tool.description)}>{value(tool.description)}</small></div></div></td>
+      <td><div className="admin-product-cell"><Image unoptimized src={toolLogoSource({ slug: value(tool.tool_slug), name: value(tool.name), logo: value(tool.cover_image) }, style, techToolLogos)} alt="" width={44} height={44} /><div><b title={value(tool.name)}>{value(tool.name)}</b>{tool.module_key === 'handprint' && <small className="tool-module-label">文件在线签名子功能</small>}{tool.preview_entry === 1 && <small className="tool-module-label">内置界面预览</small>}<small title={value(tool.description)}>{value(tool.description)}</small></div></div></td>
       <td><Link className="tool-page-link" title={toolPagePath(value(tool.tool_slug))} href={toolPagePath(value(tool.tool_slug))} target="_blank">{toolPagePath(value(tool.tool_slug))}</Link></td>
       <td>{tool.preview_entry === 1 ? '免费预览' : toolChargeLabels[value(tool.tool_charge_type) as ToolChargeType] || '收费待确认'}{tool.preview_entry === 1 && <small>尚未接入采集与扣费</small>}{tool.tool_charge_type === 'points' && <small>{value(tool.tool_points_cost)} 积分 / 次</small>}{tool.tool_charge_type === 'paid' && readToolPlans(tool.tool_plans_json, Number(tool.price), value(tool.billing_cycle)).map(plan => <small key={toolPlanKey(plan)}>{toolPlanLabel(plan)} · {toolPlanPrice(plan)}</small>)}</td>
       <td>{builtInToolEntry(value(tool.tool_slug)) ? '内置功能' : tool.tool_url ? '已配置' : '待配置'}</td>
@@ -120,7 +131,7 @@ export function ToolManagement({ autoCreate = false, initialDraft, onCreateClose
     {form && <div className="admin-modal-mask"><section className="admin-modal tool-editor-modal product-editor-modal" role="dialog" aria-modal="true" aria-labelledby="tool-editor-title"><div className="editor-head"><div><span className="section-kicker">TOOL SERVICE</span><b id="tool-editor-title">{form.id ? '编辑工具' : '添加工具'}</b></div><button className="modal-close" disabled={saving || uploading} onClick={close} aria-label="关闭工具编辑">×</button></div>
       <div className="tool-editor-section"><h3>入口展示</h3><div className="tool-editor-grid">
         <label>工具名称<input autoFocus value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
-        <label>工具 Logo<div className="tool-logo-upload">{form.logo && <Image unoptimized src={form.logo} alt="Logo 预览" width={52} height={52} />}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={event => void upload(event.target.files?.[0])} /></div></label>
+        <label>工具 Logo<div className="tool-logo-upload"><Image unoptimized src={toolLogoSource({ slug: form.slug, name: form.name, logo: form.logo }, style, { ...techToolLogos, [form.slug]: form.techLogo })} alt="Logo 预览" width={52} height={52} /><input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={event => void upload(event.target.files?.[0])} /></div><small>当前编辑{style === 'tech' ? '科技版' : '经典版'}Logo，前后台同步；两个版本的Logo分别保存。</small></label><button type="button" className="text-action" disabled={uploading || saving} onClick={() => setForm({ ...form, [style === 'tech' ? 'techLogo' : 'logo']: '' })}>恢复默认Logo</button>
         <label className="wide-field">工具描述<textarea value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} placeholder="工具列表中的简短介绍" /></label>
         <label className="wide-field">工具入口链接<input value={builtInToolEntry(form.slug) || form.entryUrl} readOnly={Boolean(builtInToolEntry(form.slug))} onChange={event => setForm({ ...form, entryUrl: event.target.value })} placeholder="https://… 或 /站内工具路径，可暂时留空" /></label>{builtInToolEntry(form.slug) && <p className="tool-editor-hint wide-field">此工具已有独立操作页面，无需填写外部入口。免费、积分、会员和按次价格在下面单独配置。</p>}
         <label>展示状态<select value={form.status} onChange={event => setForm({ ...form, status: event.target.value })}><option value="inactive">暂不展示</option><option value="active">启用展示</option></select></label>

@@ -94,13 +94,13 @@ for (const spec of ${JSON.stringify(paths)}) {
   const serviceDetail = path.startsWith('/service/') ? { text: $('.technical-provider-detail-layout').text(), images: $('img[src^="/technical-services/"]').map((_, image) => $(image).attr('src')).get() } : undefined;
   metadata.push({ path, serviceDetail, title: $('head title').text(), description: $('head meta[name="description"]').attr('content'), keywords: $('head meta[name="keywords"]').attr('content'), robots: $('head meta[name="robots"]').attr('content'), canonical: $('head link[rel="canonical"]').attr('href'), descriptionCount: $('head meta[name="description"]').length, keywordsCount: $('head meta[name="keywords"]').length, ogDescription: $('head meta[property="og:description"]').attr('content'), twitterDescription: $('head meta[name="twitter:description"]').attr('content') });
   const mobileAccessCount = (html.match(/data-mobile-access="true"/g) || []).length;
-  const portal = { siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
+  const portal = { siteStyle: $('body').attr('data-site-style'), directoryBreadcrumb: $('.tool-directory-breadcrumb').length > 0, toolLogos: $('.tool-entry-logo img').map((_,img) => $(img).attr('src')).get(), siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
   const stampSidebar = path.startsWith('/tools/stamp-maker.html') ? html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '' : '';
   const stampMenu = [...stampSidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)].map(match => match.slice(1));
   if (path === '/tools/document-signature.html' || path === '/tools/handprint-maker.html') {
     const sidebar = html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '';
     const menu = [...sidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)];
-    pages.push({ path, mobileAccessCount, status: response.status, menu: menu.map(match => match.slice(1)), sidebarBeforeMain: !!sidebar && html.indexOf(sidebar) < html.indexOf('<main class="ds-main"'), hasCanvas: html.includes('id="ds-draw-heading"'), stampInactive: html.includes('id="ds-stamp-maker" hidden=""') });
+    pages.push({ path, mobileAccessCount, ...portal, status: response.status, menu: menu.map(match => match.slice(1)), sidebarBeforeMain: !!sidebar && html.indexOf(sidebar) < html.indexOf('<main class="ds-main"'), hasCanvas: html.includes('id="ds-draw-heading"'), stampInactive: html.includes('id="ds-stamp-maker" hidden=""') });
     continue;
   }
   const trackerSource = 'https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA';
@@ -394,4 +394,21 @@ test('制作记录删除生产接口拒绝匿名，工具使用和积分流水�
   ]);
   assert.deepEqual(result.pages.map(page => page.status), [401, 401, 401, 401, 405, 405, 405, 405]);
   assert.deepEqual(result.errors, []); assert.equal(result.queries, 0);
+});
+
+
+test('发布包全站跟随版本选择，预览深页与两版工具目录互相隔离', { skip: needsBuild }, async () => {
+  const paths = ['/tools', '/account', '/points', '/ai-leads/workspace', '/tools/document-signature.html', '/tools/image-processor.html', '/admin'];
+  for (const style of ['classic','tech']) {
+    const config = { mode:'grouped',sectionOrder:['tools'],itemOrder:[],style };
+    const result = await renderPages(paths, '', config);
+    assert.deepEqual(result.errors, []); assert.ok(result.pages.every(page => page.status === 200));
+    for (const page of result.pages) assert.equal(page.siteStyle, style, page.path);
+    assert.equal(result.pages[0].directoryBreadcrumb, style === 'tech');
+    assert.ok(result.pages[0].toolLogos.some(src => style === 'tech' ? src.includes('/media/tool-logos/tech/') : src.includes('/tool-icons/')));
+  }
+  const preview = await renderPages(['/tools?homeVersion=tech', '/tools/document-signature.html?homeVersion=tech', '/home/tech', '/admin?homeVersion=tech'], '', { mode:'grouped',sectionOrder:['tools'],itemOrder:[],style:'classic' });
+  assert.deepEqual(preview.errors, []);
+  for (const page of preview.pages.slice(0,3)) assert.equal(page.siteStyle,'tech',page.path);
+  assert.equal(preview.pages[3].siteStyle,'classic');
 });

@@ -37,7 +37,7 @@ export function defaultHomepageContent(): HomepageContent {
         { key: 'webmaster', title: text('AI站长工具', 'AI webmaster'), description: text('洞察网站，优化运营', 'Analyze and grow your site'), href: '/ai-operations' },
         { key: 'website', title: text('AI智能建站', 'AI website builder'), description: text('构建你的品牌数字空间', 'Build your brand presence'), href: '/ai-leads/workspace?agent=website' },
         { key: 'social', title: text('AI新媒体运营', 'AI social media'), description: text('从内容灵感到运营计划', 'From ideas to content plans'), href: '/ai-leads/workspace?agent=social' },
-        { key: 'tools', title: text('数字服务工具', 'Digital tools'), description: text('让日常工作更高效', 'Make everyday work easier'), href: '/tools' },
+        { key: 'tools', title: text('AI数字软件工具', 'AI digital tools'), description: text('让日常工作更高效', 'Make everyday work easier'), href: '/tools' },
         { key: 'account', title: text('个人中心', 'Account center'), description: text('统一管理账户与服务', 'Your account and services'), href: '/account' },
       ].map(entry => ({ ...entry, image: `/media/home-portal/${entry.key}.png`, enabled: true })),
       more: link('探索更多工具与服务', 'Explore more tools and services', '/tools'),

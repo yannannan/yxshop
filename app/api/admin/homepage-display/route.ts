@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     if (!validateHomepageDisplay(config)) return Response.json({ message: '首页版本、内容、SEO或排序数据格式不正确：请检查文案长度、图片与跳转地址，并至少保留一个科技版入口。' }, { status: 400 });
     const ids = new Set((await items()).map(item => Number(item.id)));
     if (config.itemOrder.some(id => !ids.has(id))) return Response.json({ message: '部分商品已删除或作废，请刷新列表后重新排序。' }, { status: 400 });
-    await env.DB.prepare('INSERT INTO homepage_display_settings (id,config_json,updated_at) VALUES (1,?,?) ON DUPLICATE KEY UPDATE config_json=VALUES(config_json),updated_at=VALUES(updated_at)')
+    await env.DB.prepare("INSERT INTO homepage_display_settings (id,config_json,updated_at) VALUES (1,?,?) ON DUPLICATE KEY UPDATE config_json=IF(JSON_CONTAINS_PATH(config_json,'one','$.techToolLogos'),JSON_SET(VALUES(config_json),'$.techToolLogos',JSON_EXTRACT(config_json,'$.techToolLogos')),VALUES(config_json)),updated_at=VALUES(updated_at)")
       .bind(JSON.stringify(config), new Date().toISOString()).run();
     return Response.json({ ok: true });
   } catch (error) {

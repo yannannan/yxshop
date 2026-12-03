@@ -5,6 +5,12 @@ import { softwareEnglish } from './software-en.mjs';
 import { consultationEnglish } from './consultation-en.mjs';
 // Interface copy only. User-authored business content is preserved.
 export const english: Record<string, string> = {
+  '当前位置': 'Current location',
+  '个工具': 'tools',
+  '切换到第': 'Go to slide',
+  '站长工具暂不可用': 'Website analysis is temporarily unavailable',
+  '请稍后重试，或到工具服务中查看已开放的工具。': 'Try again later, or browse the available tools in the tool directory.',
+  '重新加载': 'Reload',
   '清理、提取、签名与制作，从这里找到需要的工具。': 'Find tools for cleaning, extraction, signing and creation.',
   '工具列表读取超时，请重试': 'The tool list request timed out. Please try again.',
   '服务暂不可用，请稍后重试': 'This service is temporarily unavailable. Please try again later.',

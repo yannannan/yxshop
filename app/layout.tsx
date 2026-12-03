@@ -3,6 +3,10 @@ import { getPageMetadata } from '@/lib/page-seo-server';
 import { LanguageProvider } from '@/components/language-provider';
 import { ToolActivity } from '@/components/tool-activity';
 import { MobileAccess } from '@/components/mobile-access';
+import { SiteStyleProvider } from '@/components/site-style-provider';
+import { getHomepageDisplay } from '@/lib/homepage-display-data';
+import { parseSiteStyle } from '@/lib/site-style';
+import { headers } from 'next/headers';
 import './globals.css';
 import './extra.css';
 import './refined.css';
@@ -31,8 +35,11 @@ import './public-theme.css';
 import './ai-workspace-design.css';
 import './home-portal.css';
 import './homepage-settings-admin.css';
+import './tech-theme.css';
 export async function generateMetadata() { return getPageMetadata('home'); }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { locale } = await getI18n();
-  return <html lang={locale}><head><meta name="360-site-verification" content="b6dd3d317ec534cc6cb550f99f5158dc" /><script async src="https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA" data-exclude-path="/admin" /></head><body><LanguageProvider locale={locale}><ToolActivity />{children}<MobileAccess /></LanguageProvider></body></html>;
+  const [{ locale }, requestHeaders, settings] = await Promise.all([getI18n(), headers(), getHomepageDisplay()]);
+  const preview = parseSiteStyle(requestHeaders.get('x-yx-style-preview'));
+  const style = preview || settings.style || 'tech';
+  return <html lang={locale}><head><meta name="360-site-verification" content="b6dd3d317ec534cc6cb550f99f5158dc" /><script async src="https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA" data-exclude-path="/admin" /></head><body data-site-style={style}><SiteStyleProvider initialStyle={style} initialTechLogos={settings.techToolLogos} preview={preview}><LanguageProvider locale={locale}><ToolActivity />{children}<MobileAccess /></LanguageProvider></SiteStyleProvider></body></html>;
 }

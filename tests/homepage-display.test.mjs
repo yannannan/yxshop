@@ -1,3 +1,4 @@
+import * as logoHelpers from '../lib/tool-logos.ts';
 import { i18nMock } from './helpers/i18n.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,8 +30,8 @@ function load(file, mocks = {}, globals = {}) {
   vm.runInNewContext(code, {
     exports, Response, URL, URLSearchParams, AbortController, structuredClone, setTimeout, clearTimeout, console: { error() {} }, ...globals,
     require(name) {
-      if (name in mocks) return mocks[name];
-      if (name === '../lib/homepage-content') return contentHelpers;
+      if (name in mocks) return mocks[name]; if (name === '../lib/tool-logos') return logoHelpers; if (name === './site-style-context') return { useSiteStyle: () => ({ style: 'classic' }) };
+      if (name === '../lib/homepage-content' || name === '@/lib/homepage-content') return contentHelpers;
       if (name === '../lib/homepage-seo') return homepageSeo;
       if (name === './admin-homepage-content') return contentEditor; if (i18nMock(name)) return i18nMock(name); if (name === '../lib/account') return accountHelpers; if (name === '../lib/account-client') return { notifyAccountChanged() {} }; if (name === './account-menu') return { AccountMenu: () => null }; if (name === '../../../components/storefront-header') return { StorefrontHeader: () => null };
       if (['react', 'react/jsx-runtime'].includes(name)) return require(name);

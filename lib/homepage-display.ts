@@ -3,7 +3,7 @@ import { validHomepageContent, type HomepageContent } from './homepage-content';
 export type HomepageStyle = 'classic' | 'tech';
 export type HomepageSeoCopy = { title: string; description: string; keywords: string[] };
 export type HomepageSeo = { zh: HomepageSeoCopy; en: HomepageSeoCopy; image: string };
-export type HomepageDisplay = { mode: 'grouped' | 'flat'; sectionOrder: string[]; itemOrder: number[]; style?: HomepageStyle; seo?: HomepageSeo; content?: HomepageContent };
+export type HomepageDisplay = { mode: 'grouped' | 'flat'; sectionOrder: string[]; itemOrder: number[]; style?: HomepageStyle; seo?: HomepageSeo; content?: HomepageContent; techToolLogos?: Record<string, string> };
 export type HomepageItem = { id: number; name: string; category: string; product_type: string; status: string };
 export type HomepageSection = { key: string; name: string };
 export const defaultHomepageSeo = (): HomepageSeo => ({ zh: { title: '', description: '', keywords: [] }, en: { title: '', description: '', keywords: [] }, image: '' });
@@ -31,7 +31,9 @@ export function homepageStyleFor(config: HomepageDisplay, params: Record<string,
 export function validateHomepageDisplay(value: unknown): value is HomepageDisplay {
   if (!value || typeof value !== 'object') return false;
   const config = value as HomepageDisplay;
-  return (config.style === undefined || ['classic', 'tech'].includes(config.style)) && (config.seo === undefined || validHomepageSeo(config.seo)) && (config.content === undefined || validHomepageContent(config.content)) &&
+  const logos = config.techToolLogos;
+  return (logos === undefined || !!logos && typeof logos === 'object' && !Array.isArray(logos) && Object.keys(logos).length <= 500 && Object.entries(logos).every(([slug, url]) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 100 && validHomepageShareImage(url))) &&
+    (config.style === undefined || ['classic', 'tech'].includes(config.style)) && (config.seo === undefined || validHomepageSeo(config.seo)) && (config.content === undefined || validHomepageContent(config.content)) &&
     ['grouped', 'flat'].includes(config.mode) && Array.isArray(config.sectionOrder) && config.sectionOrder.length <= 1000 &&
     config.sectionOrder.every(key => typeof key === 'string' && (key === 'tools' || key === 'products' || /^category:.{1,255}$/u.test(key))) &&
     new Set(config.sectionOrder).size === config.sectionOrder.length && Array.isArray(config.itemOrder) && config.itemOrder.length <= 10000 &&
