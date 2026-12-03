@@ -34,5 +34,5 @@ import './homepage-settings-admin.css';
 export async function generateMetadata() { return getPageMetadata('home'); }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { locale } = await getI18n();
-  return <html lang={locale}><head><script async src="https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA" data-exclude-path="/admin" /></head><body><LanguageProvider locale={locale}><ToolActivity />{children}<MobileAccess /></LanguageProvider></body></html>;
+  return <html lang={locale}><head><meta name="360-site-verification" content="b6dd3d317ec534cc6cb550f99f5158dc" /><script async src="https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA" data-exclude-path="/admin" /></head><body><LanguageProvider locale={locale}><ToolActivity />{children}<MobileAccess /></LanguageProvider></body></html>;
 }
