@@ -12,6 +12,8 @@ export const acquisitionPlatforms = [
   { id: 'boss', zh: 'BOSS直聘', en: 'BOSS Zhipin', region: 'china', mark: 'B', color: '#6dd9cb', logo: '/media/platform-brands/boss.ico' },
   { id: 'linkedin', zh: '领英 LinkedIn', en: 'LinkedIn', region: 'global', mark: 'in', color: '#8ac7fa', logo: '/media/platform-brands/linkedin.ico' },
   { id: 'website', zh: '企业官网与代理商', en: 'Business sites & distributors', region: 'both', mark: '↗', color: '#b6acff', logo: '/media/ai-workspace/icons/website.png' },
+  { id: 'amazon', zh: '亚马逊 Amazon', en: 'Amazon', region: 'global', mark: 'a', color: '#ff9900', logo: '/media/platform-brands/amazon.png' },
+  { id: 'ebay', zh: 'eBay', en: 'eBay', region: 'global', mark: 'e', color: '#3669cb', logo: '/media/platform-brands/ebay.png' },
 ] as const;
 export const acquisitionFields = [
   { id: 'avatar', zh: '头像', en: 'Avatar' }, { id: 'name', zh: '账号名称', en: 'Account name' },

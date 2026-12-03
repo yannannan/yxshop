@@ -6,7 +6,7 @@
 
 - 文案和模块入口：`components/ai-leads-landing.tsx`，`tx(中文,英文)`成对维护。
 - 宣传页布局：`app/ai-leads-landing.css`，新增样式使用`al-growth-landing`范围。全站经典/科技材质继续分别由各主题控制。
-- 平台元数据：`lib/ai-leads-design.ts`；Instagram及LinkedIn等标签由该列表共用。工作台的展示平台图标也使用本地素材。
+- 平台元数据：`lib/ai-leads-design.ts`；“全部”展示15个平台，含Amazon、eBay、Instagram及LinkedIn。宣传页与工作台共用该列表、区域归类和本地品牌图标。
 - 品牌素材：`public/media/platform-brands/`；来源、格式和许可记录见该目录`ASSETS.md`和`sources.json`。标识只表示业务场景及接入规划，不表示官方合作。
 - 实际界面截图：`public/media/ai-leads/workspace/`；5个场景×中英文×两种尺寸，原始截图保存在`sources/`，哈希和裁切记录在`assets.json`。这些来自匿名状态和示例数据。更换截图时同步两种语言，并增加组件中的图像版本参数。
 - 获客主入口：`/ai-leads/workspace`；新媒体/营销/建站通过`?agent=social`、`?agent=marketing`、`?agent=website`直达；客户管理通过`?view=customers`直达，线索管理可用`?view=leads`。

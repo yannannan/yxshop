@@ -629,6 +629,36 @@ test('旧配置自动显示两版原有内容，新内容持久保存且不互�
   }
 });
 
+test('首页数字服务卡片兼容旧个人中心配置，中英文入口、后台配置与图标同步且保留自定义内容', () => {
+  const defaults = contentHelpers.defaultHomepageContent();
+  const digital = defaults.tech.entries.find(entry => entry.key === 'account');
+  assert.equal(digital.title.zh, 'AI数字服务'); assert.equal(digital.title.en, 'AI digital services');
+  assert.equal(digital.href, '/?channel=mall#channel-content'); assert.equal(digital.image, '/media/home-portal/digital.png');
+  const legacy = structuredClone(defaults);
+  Object.assign(legacy.tech.entries.find(entry => entry.key === 'account'), {
+    title: { zh: '个人中心', en: 'Account center' }, description: { zh: '统一管理账户与服务', en: 'Your account and services' },
+    href: '/account', image: '/media/home-portal/account.png',
+  });
+  legacy.tech.entries.reverse();
+  const before = structuredClone(legacy), normalized = contentHelpers.homepageContent(legacy);
+  assert.deepEqual(legacy, before); assert.deepEqual(normalized.tech.entries.map(entry => entry.key), legacy.tech.entries.map(entry => entry.key));
+  assert.deepEqual(normalized.tech.entries.find(entry => entry.key === 'account'), digital);
+  for (const locale of ['zh-CN', 'en']) {
+    const portal = load('../components/home-portal.tsx', { './storefront-header': { StorefrontHeader: () => null }, './language-provider': { useI18n: () => ({ locale }) } });
+    const html = markup(React.createElement(portal.HomePortal, { content: legacy.tech }));
+    const card = [...html.matchAll(/<a class="hp-entry" href="([^"]+)">([\s\S]*?)<\/a>/g)].find(match => match[2].includes('digital.png'));
+    assert.ok(card); assert.equal(card[1], '/?channel=mall#channel-content');
+    assert.ok(card[2].includes(locale === 'en' ? 'AI digital services' : 'AI数字服务')); assert.ok(card[2].includes('digital.webp'));
+  }
+  const custom = { ...legacy.tech.entries[0], image: '/custom-digital.png', description: { zh: '自己的介绍', en: 'Our own description' }, enabled: false };
+  const upgraded = contentHelpers.normalizeHomepageEntry(custom);
+  assert.equal(upgraded.image, custom.image); assert.deepEqual(upgraded.description, custom.description); assert.equal(upgraded.enabled, false);
+  for (const entry of [{ ...custom, href: '/custom-account' }, { ...custom, title: { zh: '团队入口', en: 'Team hub' } }]) {
+    assert.deepEqual(contentHelpers.normalizeHomepageEntry(entry), entry);
+  }
+  assert.deepEqual(normalized.classic, legacy.classic); assert.equal(normalized.tech.footer.links.at(-1).href, '/account');
+});
+
 test('科技版和经典版前台渲染已保存内容，自定义图片不误用默认WebP', () => {
   const content = contentHelpers.defaultHomepageContent();
   content.tech.title.zh = '智能服务导航';
@@ -744,7 +774,7 @@ test('编辑链接的暂时空值保留草稿与其他修改，保存拦截非�
 
 test('首页六个功能入口直达功能，已保存的获客旧入口兼容且自定义链接保留', () => {
   const content = contentHelpers.defaultHomepageContent();
-  assert.deepEqual(content.tech.entries.map(entry => entry.href), ['/ai-leads/workspace', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/account']);
+  assert.deepEqual(content.tech.entries.map(entry => entry.href), ['/ai-leads/workspace', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/?channel=mall#channel-content']);
   content.tech.entries[0].href = '/ai-leads?source=home#start';
   const original = structuredClone(content);
   assert.equal(contentHelpers.homepageContent(content).tech.entries[0].href, '/ai-leads/workspace?source=home#start');

@@ -23,6 +23,17 @@ export function homepageEntryHref(entry: Pick<HomeEntry, 'key' | 'href'>): strin
   return entry.href;
 }
 
+export function normalizeHomepageEntry(entry: HomeEntry): HomeEntry {
+  // Upgrade only the untouched built-in account card. Keep admin-defined destinations and copy.
+  if (entry.key === 'account' && entry.href === '/account' && entry.title.zh === '个人中心' && entry.title.en === 'Account center') {
+    return { ...entry, title: text('AI数字服务', 'AI digital services'), href: '/?channel=mall#channel-content',
+      description: { zh: entry.description.zh === '统一管理账户与服务' ? 'AI会员、账号与数字商品，一站选购' : entry.description.zh,
+        en: entry.description.en === 'Your account and services' ? 'Shop AI memberships, accounts and digital products' : entry.description.en },
+      image: ['', '/media/home-portal/account.png', '/media/home-portal/account.webp'].includes(entry.image) ? '/media/home-portal/digital.png' : entry.image };
+  }
+  return { ...entry, href: homepageEntryHref(entry) };
+}
+
 export function defaultHomepageContent(): HomepageContent {
   const channels = [
     { title: text('AI数字服务', 'AI digital services'), description: text('会员、账号与实用工具，一站直达', 'Memberships, accounts and practical tools'), href: '/?channel=mall#channel-content' },
@@ -38,8 +49,8 @@ export function defaultHomepageContent(): HomepageContent {
         { key: 'website', title: text('AI智能建站', 'AI website builder'), description: text('构建你的品牌数字空间', 'Build your brand presence'), href: '/ai-leads/workspace?agent=website' },
         { key: 'social', title: text('AI新媒体运营', 'AI social media'), description: text('从内容灵感到运营计划', 'From ideas to content plans'), href: '/ai-leads/workspace?agent=social' },
         { key: 'tools', title: text('AI数字软件工具', 'AI digital tools'), description: text('让日常工作更高效', 'Make everyday work easier'), href: '/tools' },
-        { key: 'account', title: text('个人中心', 'Account center'), description: text('统一管理账户与服务', 'Your account and services'), href: '/account' },
-      ].map(entry => ({ ...entry, image: `/media/home-portal/${entry.key}.png`, enabled: true })),
+        { key: 'account', title: text('AI数字服务', 'AI digital services'), description: text('AI会员、账号与数字商品，一站选购', 'Shop AI memberships, accounts and digital products'), href: '/?channel=mall#channel-content' },
+      ].map(entry => ({ ...entry, image: `/media/home-portal/${entry.key === 'account' ? 'digital' : entry.key}.png`, enabled: true })),
       more: link('探索更多工具与服务', 'Explore more tools and services', '/tools'),
       footer: { brand: text('宇星脉通', 'Yuxing Maitong'), tagline: text('连接智能服务，让每一步更高效。', 'Intelligent services for the way you work.'), copyright: text('© 2026 宇星脉通 · www.yxstar.shop', '© 2026 Yuxing Maitong · www.yxstar.shop'), links: [link('AI智能获客', 'AI prospecting', '/ai-leads'), link('工具服务', 'Digital tools', '/tools'), link('个人中心', 'Account center', '/account')] }, support,
     },
@@ -96,5 +107,5 @@ export function validHomepageContent(value: unknown): value is HomepageContent {
 
 export function homepageContent(value?: HomepageContent): HomepageContent {
   if (!value || !validHomepageContent(value)) return defaultHomepageContent();
-  return { ...value, tech: { ...value.tech, entries: value.tech.entries.map(entry => ({ ...entry, href: homepageEntryHref(entry) })) } };
+  return { ...value, tech: { ...value.tech, entries: value.tech.entries.map(normalizeHomepageEntry) } };
 }

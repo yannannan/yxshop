@@ -16,3 +16,5 @@ Brand site icons were downloaded from the corresponding websites on 2026-12-03 a
 | jd | jd.ico | https://storage.360buyimg.com/retail-mall/mall-common-component/favicon.ico |
 | 1688 | 1688.ico | https://www.1688.com/favicon.ico |
 | boss | boss.ico | https://static.zhipin.com/favicon.ico |
+| amazon | amazon.png | https://www.aboutamazon.com/_next/static/media/apple-touch-icon.706b1b87.png |
+| ebay | ebay.png | https://ir.ebaystatic.com/pictures/aw/pics/buy/welcome/ebay.png |

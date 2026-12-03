@@ -87,18 +87,26 @@ test('站长按名称识别的自定义旧入口也返回内置地址，不依�
   assert.equal(response.status, 200); assert.equal((await response.json()).entryUrl, '/tools/custom-site-service.html');
 });
 
-test('宣传页中英文突出四类智能体、客户画像与三大市场，平台筛选含Instagram', () => {
+test('宣传页中英文展示15个平台，海外筛选包含Amazon、eBay及Instagram', () => {
   for (const locale of ['zh-CN','en']) {
     const h=host('landing',locale);let tree=h.render(),html=markup(tree);
-    for(const name of ['Facebook','LinkedIn','Instagram','YouTube','TikTok','WhatsApp','Email']) assert.ok(html.includes(name));
+    for(const name of ['Facebook','LinkedIn','Instagram','YouTube','TikTok','WhatsApp','Amazon','eBay','Email']) assert.ok(html.includes(name));
+    const allPlatforms=elements(tree).find(node=>node.props.className==='al-platform-showcase');
+    assert.equal(elements(allPlatforms).filter(node=>node.type==='article').length,15);
     for(const key of ['social','marketing','website']) assert.ok(html.includes('/ai-leads/workspace?agent='+key));
     assert.ok(elements(tree).filter(node=>node.type==='a'&&node.props.href==='/ai-leads/workspace').length>=3);
     assert.ok(html.includes(locale==='en'?'AI calling':'AI电话'));
     assert.ok(html.includes(locale==='en'?'not enabled':'尚未开放'));
     findButton(tree,locale==='en'?'International':'海外').props.onClick();tree=h.render();
     const list=elements(tree).find(node=>node.props.className==='al-platform-showcase');
-    assert.equal(elements(list).filter(node=>node.type==='article').length,8);
-    assert.ok(markup(list).includes('Instagram'));assert.ok(!markup(list).includes(locale==='en'?'Douyin':'抖音'));
+    assert.equal(elements(list).filter(node=>node.type==='article').length,10);
+    for(const name of ['Instagram','Amazon','eBay']) assert.ok(markup(list).includes(name));
+    assert.ok(!markup(list).includes(locale==='en'?'Douyin':'抖音'));
+    findButton(tree,locale==='en'?'China':'国内').props.onClick();tree=h.render();
+    const domestic=markup(elements(tree).find(node=>node.props.className==='al-platform-showcase'));
+    assert.ok(!domestic.includes('Amazon'));assert.ok(!domestic.includes('eBay'));
+    findButton(tree,locale==='en'?'All':'全部').props.onClick();tree=h.render();
+    assert.equal(elements(elements(tree).find(node=>node.props.className==='al-platform-showcase')).filter(node=>node.type==='article').length,15);
   }
 });
 
@@ -233,7 +241,7 @@ test('十组中英文真实截图及二十个WebP交付变体完整入库，品�
  assert.equal(manifest.assets.length,20);assert.equal(new Set(manifest.assets.map(item=>item.scene)).size,5);
  assert.deepEqual([...new Set(manifest.assets.map(item=>item.locale))].sort(),['en','zh']);
  for(const item of manifest.assets) {const bytes=readFileSync(new URL('../public/media/ai-leads/workspace/'+item.file,import.meta.url));assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');assert.equal(createHash('sha256').update(bytes).digest('hex'),item.sha256);assert.equal(bytes.length,item.bytes);}
- const sources=JSON.parse(readFileSync(new URL('../public/media/platform-brands/sources.json',import.meta.url),'utf8'));assert.equal(sources.length,12);
+ const sources=JSON.parse(readFileSync(new URL('../public/media/platform-brands/sources.json',import.meta.url),'utf8'));assert.equal(sources.length,14);
  for(const item of sources) {assert.ok(item.source.startsWith('https://'));assert.ok(readFileSync(new URL('../public/media/platform-brands/'+item.file,import.meta.url)).length>100);}
 });
 

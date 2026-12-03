@@ -83,5 +83,19 @@
     "source": "https://static.zhipin.com/favicon.ico",
     "site": "https://www.zhipin.com",
     "bytes": 1150
+  },
+  {
+    "id": "amazon",
+    "file": "amazon.png",
+    "source": "https://www.aboutamazon.com/_next/static/media/apple-touch-icon.706b1b87.png",
+    "site": "https://www.amazon.com",
+    "bytes": 4366
+  },
+  {
+    "id": "ebay",
+    "file": "ebay.png",
+    "source": "https://ir.ebaystatic.com/pictures/aw/pics/buy/welcome/ebay.png",
+    "site": "https://www.ebay.com",
+    "bytes": 2308
   }
 ]
