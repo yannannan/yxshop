@@ -35,7 +35,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     }), { tools: null, error: '工具列表读取超时，请重试' }) : Promise.resolve({ tools: null as ToolService[] | null, error: '' });
   const earlyTools = homepageStyleFor(defaultHomepageDisplay(), params) === 'classic' ? loadTools() : null;
   const config = await configRequest;
-  if (homepageStyleFor(config, params) === 'tech') return <HomePortal />;
+  if (homepageStyleFor(config, params) === 'tech') return <HomePortal content={config.content?.tech} />;
   const toolResult = await (earlyTools || loadTools());
   return <StorePage initialTools={toolResult.tools} initialToolsError={toolResult.error} initialConfig={config} initialChannel={channel} />;
 }

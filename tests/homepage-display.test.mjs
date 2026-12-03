@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
+import * as nodePath from 'node:path';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import ts from 'typescript';
 import React from 'react';
@@ -15,6 +17,8 @@ import * as catalogHelpers from '../lib/catalog.ts';
 import * as technicalHelpers from '../lib/technical-services.ts';
 import * as technicalImages from '../lib/technical-images.ts';
 import * as pageSeo from '../lib/page-seo.ts';
+import * as contentHelpers from '../lib/homepage-content.ts';
+import * as homepageSeo from '../lib/homepage-seo.ts';
 
 const require = createRequire(import.meta.url);
 function load(file, mocks = {}, globals = {}) {
@@ -23,9 +27,12 @@ function load(file, mocks = {}, globals = {}) {
   }).outputText;
   const exports = {};
   vm.runInNewContext(code, {
-    exports, Response, URL, URLSearchParams, AbortController, setTimeout, clearTimeout, console: { error() {} }, ...globals,
+    exports, Response, URL, URLSearchParams, AbortController, structuredClone, setTimeout, clearTimeout, console: { error() {} }, ...globals,
     require(name) {
-      if (name in mocks) return mocks[name]; if (i18nMock(name)) return i18nMock(name); if (name === '../lib/account') return accountHelpers; if (name === '../lib/account-client') return { notifyAccountChanged() {} }; if (name === './account-menu') return { AccountMenu: () => null }; if (name === '../../../components/storefront-header') return { StorefrontHeader: () => null };
+      if (name in mocks) return mocks[name];
+      if (name === '../lib/homepage-content') return contentHelpers;
+      if (name === '../lib/homepage-seo') return homepageSeo;
+      if (name === './admin-homepage-content') return contentEditor; if (i18nMock(name)) return i18nMock(name); if (name === '../lib/account') return accountHelpers; if (name === '../lib/account-client') return { notifyAccountChanged() {} }; if (name === './account-menu') return { AccountMenu: () => null }; if (name === '../../../components/storefront-header') return { StorefrontHeader: () => null };
       if (['react', 'react/jsx-runtime'].includes(name)) return require(name);
       throw new Error(`Unexpected module: ${name}`);
     },
@@ -33,6 +40,7 @@ function load(file, mocks = {}, globals = {}) {
   return exports;
 }
 
+const contentEditor = load('../components/admin-homepage-content.tsx');
 const Link = ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children);
 const Image = ({ src, alt }) => React.createElement('img', { src, alt });
 const storefrontHeader = load('../components/storefront-header.tsx', { 'next/link': Link, 'next/image': Image });
@@ -597,4 +605,137 @@ test('后台版本切换、双语SEO编辑及刷新保留目录顺序，预览�
   assert.equal(saved.style, 'tech'); assert.equal(saved.seo.zh.title, '新的中文首页标题'); assert.equal(saved.seo.en.title, 'New English homepage'); assert.deepEqual(saved.seo.zh.keywords, ['获客', '建站']); assert.deepEqual(saved.itemOrder, [1]);
   tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === '刷新配置').props.onClick(); await new Promise(resolve => setImmediate(resolve));
   tree = host.render(); assert.equal(elements(tree).find(e => e.type === 'input' && e.props.value === 'tech').props.checked, true); assert.equal(writes, 1);
+});
+
+
+test('旧配置自动显示两版原有内容，新内容持久保存且不互相覆盖', async () => {
+  const content = contentHelpers.defaultHomepageContent();
+  content.tech.entries[0].title.zh = '我们的获客入口';
+  content.tech.entries[0].image = '/custom-leads.png';
+  content.tech.entries.reverse();
+  content.classic.banners[0].title.zh = '经典版新宣传';
+  const config = { ...helpers.defaultHomepageDisplay(), content };
+  assert.equal(helpers.validateHomepageDisplay(config), true);
+  const setup = admin({ config });
+  assert.equal((await setup.save(config)).status, 200);
+  const saved = JSON.parse(setup.writes[0].values[0]);
+  const reloaded = (await (await admin({ config: saved }).route.GET(new Request('http://localhost'))).json()).config;
+  assert.deepEqual(reloaded.content, content);
+  assert.equal(contentHelpers.homepageContent().tech.entries.length, 6);
+  for (const mutate of [c => { c.tech.entries[0].href = 'javascript:alert(1)'; }, c => { c.classic.banners[1].image = '//other.example/image.png'; }, c => { c.tech.entries[1].key = c.tech.entries[0].key; }, c => { c.tech.entries.forEach(e => e.enabled = false); }, c => { c.tech.title.zh = 'x'.repeat(1001); }]) {
+    const bad = structuredClone(config); mutate(bad.content);
+    const blocked = admin(); assert.equal((await blocked.save(bad)).status, 400); assert.equal(blocked.writes.length, 0);
+  }
+});
+
+test('科技版和经典版前台渲染已保存内容，自定义图片不误用默认WebP', () => {
+  const content = contentHelpers.defaultHomepageContent();
+  content.tech.title.zh = '智能服务导航';
+  content.tech.entries[0].title.zh = '新的获客服务';
+  content.tech.entries[0].image = '/custom-leads.png'; content.tech.entries[0].href = '/custom-leads';
+  content.tech.entries[1].enabled = false;
+  content.tech.footer.tagline.zh = '新的页脚介绍';
+  const portal = load('../components/home-portal.tsx', { './storefront-header': { StorefrontHeader: () => null }, './language-provider': { useI18n: () => ({ locale: 'zh-CN' }) } });
+  const html = markup(React.createElement(portal.HomePortal, { content: content.tech }));
+  assert.ok(html.includes('智能服务导航')); assert.ok(html.includes('新的获客服务')); assert.ok(html.includes('href="/custom-leads"')); assert.ok(html.includes('src="/custom-leads.png"')); assert.ok(!html.includes('leads.webp')); assert.ok(html.includes('website.webp')); assert.ok(!html.includes('AI站长工具')); assert.ok(html.includes('新的页脚介绍'));
+  content.classic.channels[0].title.zh = '经典数字商城'; content.classic.benefits[0].title.zh = '极速交付';
+  content.classic.footer.tagline.zh = '经典版服务介绍';
+  const tree = storefrontHost().render({ initialConfig: { ...helpers.defaultHomepageDisplay(), content } });
+  const classic = markup(tree); assert.ok(classic.includes('经典数字商城')); assert.ok(classic.includes('极速交付')); assert.ok(classic.includes('经典版服务介绍'));
+  content.classic.banners[0].title.zh = '经典版宣传标题'; content.classic.banners[0].image = '/classic-banner.webp'; content.classic.banners[0].link.label.zh = '进入数字服务';
+  const banners = load('../components/storefront-banners.tsx');
+  const bannerHtml = markup(React.createElement(banners.StorefrontBanners, { banners: content.classic.banners }));
+  assert.ok(bannerHtml.includes('经典版宣传标题')); assert.ok(bannerHtml.includes('src="/classic-banner.webp"')); assert.ok(bannerHtml.includes('进入数字服务'));
+});
+
+test('首页内容编辑器分别编辑两版与两种语言，排序和隐藏保留其他版本资料', () => {
+  let content = contentHelpers.defaultHomepageContent();
+  const host = hookHost('../components/admin-homepage-content.tsx', 'HomepageContentEditor', {});
+  const props = () => ({ content, disabled: false, onUpload() {}, onChange(update) { content = update(content); } });
+  let tree = host.render(props());
+  elements(tree).find(e => e.type === 'input' && e.props.value === 'AI智能获客').props.onChange({ target: { value: '业务获客' } });
+  tree = host.render(props());
+  const card = elements(tree).find(e => e.props.className === 'homepage-content-card' && textOf(e).includes('业务获客'));
+  elements(card).find(e => e.type === 'input' && e.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+  elements(card).find(e => e.type === 'button' && textOf(e) === '下移').props.onClick();
+  assert.equal(content.tech.entries[1].key, 'leads'); assert.equal(content.tech.entries[1].enabled, false);
+  tree = host.render(props()); elements(tree).find(e => e.type === 'button' && textOf(e) === '经典版内容').props.onClick();
+  tree = host.render(props()); elements(tree).find(e => e.type === 'input' && e.props.value === 'AI 会员与实用工具').props.onChange({ target: { value: '会员与数字服务' } });
+  tree = host.render(props()); elements(tree).find(e => e.type === 'button' && textOf(e) === 'English content').props.onClick();
+  tree = host.render(props()); elements(tree).find(e => e.type === 'input' && e.props.value === 'AI memberships and practical tools').props.onChange({ target: { value: 'Our digital services' } });
+  assert.equal(content.classic.banners[0].title.zh, '会员与数字服务'); assert.equal(content.classic.banners[0].title.en, 'Our digital services'); assert.equal(content.tech.entries[1].title.zh, '业务获客');
+});
+
+test('SEO空配置显示当前生效值，可直接修改、保存、刷新并恢复默认', async () => {
+  let saved = helpers.defaultHomepageDisplay();
+  const host = hookHost('../components/admin-homepage-display.tsx', 'HomepageDisplayManagement', { '../lib/homepage-display': helpers, '../lib/page-seo': pageSeo, './catalog-pagination': pagination }, {
+    window: { setTimeout(fn) { queueMicrotask(fn); return 1; }, clearTimeout() {} },
+    async fetch(_, options) { if (options?.method === 'POST') { saved = JSON.parse(options.body); return Response.json({ ok: true }); } return Response.json({ config: saved, items: [] }); },
+  });
+  host.render(); host.mountEffects(); await new Promise(resolve => setImmediate(resolve));
+  let tree = host.render();
+  const defaults = homepageSeo.effectiveHomepageSeo();
+  assert.equal(elements(tree).find(e => e.type === 'input' && e.props.maxLength === 180).props.value, String(pageSeo.buildPageMetadata('home').title));
+  assert.equal(elements(tree).find(e => e.type === 'textarea' && e.props.rows === 4).props.value, pageSeo.buildPageMetadata('home').description);
+  assert.equal(elements(tree).find(e => e.type === contentEditor.HomepageImageField).props.value, pageSeo.defaultSeoImage);
+  elements(tree).find(e => e.type === 'input' && e.props.maxLength === 180).props.onChange({ target: { value: '在原有基础上修改的标题' } });
+  tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === '保存首页设置').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(saved.seo.zh.title, '在原有基础上修改的标题'); assert.equal(saved.seo.en.title, defaults.en.title);
+  tree = host.render(); elements(tree).find(e => e.type === 'button' && textOf(e) === '刷新配置').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  tree = host.render(); assert.equal(elements(tree).find(e => e.type === 'input' && e.props.maxLength === 180).props.value, saved.seo.zh.title);
+  elements(tree).find(e => e.type === 'button' && textOf(e) === '恢复默认SEO').props.onClick();
+  tree = host.render(); assert.equal(elements(tree).find(e => e.type === 'input' && e.props.maxLength === 180).props.value, defaults.zh.title);
+});
+
+
+test('首页图片上传沿用权限与持久目录，仅首页权限限制5MB，非法类型与未授权不写文件', async () => {
+  async function upload(permissions, mime = 'image/webp', size = 16) {
+    const writes = [];
+    const route = load('../app/api/product-images/route.ts', {
+      'node:fs/promises': { async mkdir() {}, async writeFile(path, body) { writes.push({ path, bytes: body.length }); }, async readFile() { throw Error('Unexpected read'); } },
+      'node:path': nodePath,
+      '../../../lib/admin-auth': { getAdminContext: async () => permissions === null ? null : {}, hasAdminPermission: (_, permission) => permissions.includes(permission), adminDenied: () => Response.json({}, { status: 403 }) },
+    }, { process: { env: { UPLOAD_DIR: 'test-uploads' } }, File, Buffer, crypto: { randomUUID } });
+    const body = new FormData(); body.set('file', new File([new Uint8Array(size)], 'homepage.webp', { type: mime }));
+    const response = await route.POST(new Request('http://localhost/api/product-images', { method: 'POST', body }));
+    return { response, writes };
+  }
+  for (const permissions of [null, [], ['orders']]) {
+    const result = await upload(permissions); assert.equal(result.response.status, 403); assert.equal(result.writes.length, 0);
+  }
+  const result = await upload(['homepage-display']); assert.equal(result.response.status, 200); assert.equal(result.writes.length, 1);
+  assert.match((await result.response.json()).url, /^\/api\/product-images\?key=products%2F/); assert.ok(result.writes[0].path.startsWith(nodePath.join('test-uploads', 'products')));
+  const oversized = await upload(['homepage-display'], 'image/webp', 5 * 1024 * 1024 + 1); assert.equal(oversized.response.status, 400); assert.equal(oversized.writes.length, 0);
+  const svg = await upload(['homepage-display'], 'image/svg+xml'); assert.equal(svg.response.status, 400); assert.equal(svg.writes.length, 0);
+  const existing = await upload(['products'], 'image/png', 5 * 1024 * 1024 + 1); assert.equal(existing.response.status, 200);
+});
+
+test('已有40个自定义SEO关键词仍可加载和保存，默认关键词由前台继续合并', () => {
+  const seo = { ...helpers.defaultHomepageSeo(), zh: { title: '已有标题', description: '已有描述', keywords: Array.from({ length: 40 }, (_, i) => `业务词${i}`) } };
+  const effective = homepageSeo.effectiveHomepageSeo(seo);
+  assert.equal(effective.zh.keywords.length, 40);
+  assert.equal(helpers.validHomepageSeo(effective), true);
+  const actual = pageSeo.buildPageMetadata('home', { keywords: effective.zh.keywords });
+  for (const word of pageSeo.requiredSeoKeywords) assert.ok(actual.keywords.includes(word));
+});
+
+
+test('编辑链接的暂时空值保留草稿与其他修改，保存拦截非法地址而不重置表单', async () => {
+  let writes = 0;
+  const host = hookHost('../components/admin-homepage-display.tsx', 'HomepageDisplayManagement', { '../lib/homepage-display': helpers, '../lib/page-seo': pageSeo, './catalog-pagination': pagination }, {
+    window: { setTimeout(fn) { queueMicrotask(fn); return 1; }, clearTimeout() {} },
+    async fetch(_, options) { if (options?.method === 'POST') { writes++; return Response.json({ ok: true }); } return Response.json({ config: helpers.defaultHomepageDisplay(), items: [] }); },
+  });
+  host.render(); host.mountEffects(); await new Promise(resolve => setImmediate(resolve));
+  let tree = host.render();
+  elements(tree).find(e => e.type === contentEditor.HomepageContentEditor).props.onChange(current => { const next = structuredClone(current); next.tech.title.zh = '保留的草稿标题'; next.tech.entries[0].href = ''; return next; });
+  tree = host.render();
+  let editor = elements(tree).find(e => e.type === contentEditor.HomepageContentEditor);
+  assert.equal(editor.props.content.tech.title.zh, '保留的草稿标题'); assert.equal(editor.props.content.tech.entries[0].href, '');
+  elements(tree).find(e => e.type === 'button' && textOf(e) === '保存首页设置').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writes, 0);
+  tree = host.render(); editor = elements(tree).find(e => e.type === contentEditor.HomepageContentEditor);
+  editor.props.onChange(current => { const next = structuredClone(current); next.tech.entries[0].href = '/ai-leads'; return next; });
+  tree = host.render(); assert.equal(elements(tree).find(e => e.type === contentEditor.HomepageContentEditor).props.content.tech.title.zh, '保留的草稿标题');
+  elements(tree).find(e => e.type === 'button' && textOf(e) === '保存首页设置').props.onClick(); await new Promise(resolve => setImmediate(resolve)); assert.equal(writes, 1);
 });

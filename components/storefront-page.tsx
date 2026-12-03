@@ -18,6 +18,7 @@ import { HomepageCatalog } from "../components/homepage-catalog";
 import { CatalogPagination } from "../components/catalog-pagination";
 import { defaultHomepageDisplay, readHomepageDisplay, orderItems, paginate } from "../lib/homepage-display";
 import type { ToolService } from "../lib/tool-services";
+import { homepageContent, homeText, defaultHomepageContent } from "../lib/homepage-content";
 import {
   catalog,
   type CatalogProduct,
@@ -40,7 +41,7 @@ const pageSize = 12;
 export default function StorePage({ initialTools = null, initialToolsError = '', initialConfig = null, initialChannel = 'mall' }: {
   initialTools?: ToolService[] | null; initialToolsError?: string; initialConfig?: ReturnType<typeof defaultHomepageDisplay> | null; initialChannel?: 'mall' | 'technical';
 } = {}) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [category, setCategory] = useState("全部商品");
   const [subcategory, setSubcategory] = useState("全部");
   const [thirdCategory, setThirdCategory] = useState("全部");
@@ -53,6 +54,13 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
   const [toolsError, setToolsError] = useState(initialToolsError);
   const [productsError, setProductsError] = useState('');
   const [homepageDisplay, setHomepageDisplay] = useState(initialConfig || defaultHomepageDisplay);
+  const home = homepageContent(homepageDisplay.content).classic;
+  const homeCopy = (copy: { zh: string; en: string }) => homeText(copy, locale);
+  function navigateHomeChannel(index: number) {
+    const href = home.channels[index].href;
+    if (href === defaultHomepageContent().classic.channels[index].href) switchChannel(index === 0 ? "mall" : "technical");
+    else window.location.assign(href);
+  }
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [authOpen, setAuthOpen] = useState(false);
@@ -454,19 +462,19 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
 
       <div className="store-layout refined-layout no-sidebar-layout">
         <section className="content refined-content">
-          <StorefrontBanners />
+          <StorefrontBanners banners={home.banners} brand={homeCopy(home.footer.brand)} />
 
           <section className="channel-switch" id="channel-content" aria-label={t("服务频道")}>
             <button
               type="button"
               className={channel === "mall" ? "active" : ""}
               aria-pressed={channel === "mall"}
-              onClick={() => switchChannel("mall")}
+              onClick={() => navigateHomeChannel(0)}
             >
               <span className="channel-icon">⌘</span>
               <span>
-                <b>{t("AI数字服务")}</b>
-                <small>{t("会员、账号、工具与 AI 教程，即买即用")}</small>
+                <b>{homeCopy(home.channels[0].title)}</b>
+                <small>{homeCopy(home.channels[0].description)}</small>
               </span>
               <em>{t(channel === "mall" ? "当前频道" : "切换频道")}</em>
             </button>
@@ -474,12 +482,12 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
               type="button"
               className={channel === "technical" ? "active" : ""}
               aria-pressed={channel === "technical"}
-              onClick={() => switchChannel("technical")}
+              onClick={() => navigateHomeChannel(1)}
             >
               <span className="channel-icon">⌖</span>
               <span>
-                <b>{t("上门技术服务")}</b>
-                <small>{t("在线咨询最快 1–5 分钟，到场最快 20 分钟")}</small>
+                <b>{homeCopy(home.channels[1].title)}</b>
+                <small>{homeCopy(home.channels[1].description)}</small>
               </span>
               <em>{t(channel === "technical" ? "当前频道" : "切换频道")}</em>
             </button>
@@ -488,18 +496,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
           <div className="channel-content">
           {channel === "mall" && <>
           {!isToolsCategory && <div className="quick-benefits" id="services">
-            <span>
-              <b>{t("自动发货")}</b>
-              <small>{t("支付核验后自动账号 / 卡密推送至邮箱")}</small>
-            </span>
-            <span>
-              <b>{t("7 × 24 小时客服人工在线")}</b>
-              <small>{t("客服真人在线，让你安心购买")}</small>
-            </span>
-            <span>
-              <b>{t("保质保量")}</b>
-              <small>{t("官方渠道保质保量，无效退款")}</small>
-            </span>
+            {home.benefits.map((benefit, index) => <span key={index}><b>{homeCopy(benefit.title)}</b><small>{homeCopy(benefit.description)}</small></span>)}
           </div>
 
           }
@@ -659,20 +656,19 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
                 sizes="34px"
               />
             </span>
-            <span>{t("宇星脉通")}</span>
+            <span>{homeCopy(home.footer.brand)}</span>
           </a>
-          <p>{t("简单、透明、可靠的数字商品购买体验。")}</p>
+          <p>{homeCopy(home.footer.tagline)}</p>
         </div>
         <div>
           <b>{t("购买帮助")}</b>
-          <a href="#services">{t("发货说明")}</a>
-          <a href="#services">{t("售后保障")}</a>
+          {home.footer.links.map((link, index) => <a key={index} href={link.href}>{homeCopy(link.label)}</a>)}
         </div>
         <div>
           <b>{t("商城信息")}</b>
           <a href="/tools">{t("工具服务")}</a>
           {isAdmin && <a href="/admin">{t("管理后台")}</a>}
-          <span>{t("© 2026 宇星脉通")}</span>
+          <span>{homeCopy(home.footer.copyright)}</span>
         </div>
       </footer>
 
@@ -703,18 +699,18 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
               ×
             </button>
             <span className="service-panel-kicker">ONLINE SERVICE</span>
-            <b>{t("在线微信客服")}</b>
-            <p>{t("扫码联系 7 × 24 小时人工客服")}</p>
+            <b>{homeCopy(home.support.title)}</b>
+            <p>{homeCopy(home.support.description)}</p>
             <div className="service-qr service-qr-image">
               <Image
                 unoptimized
-                src="/customer-service-wechat.png"
+                src={home.support.image || "/customer-service-wechat.png"}
                 alt={t("在线微信客服二维码")}
                 width={190}
                 height={242}
               />
             </div>
-            <small>{t("扫码添加客服后，请说明订单号")}</small>
+            <small>{homeCopy(home.support.hint)}</small>
           </section>
         )}
         <button
@@ -738,8 +734,8 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
               <circle cx="16" cy="13.3" r=".8" fill="#22b96d" />
             </svg>
           </span>
-          <b>{t("在线微信客服")}</b>
-          <small>{t("微信扫码联系")}</small>
+          <b>{homeCopy(home.support.buttonLabel)}</b>
+          <small>{homeCopy(home.support.buttonHint)}</small>
         </button>
       </div>
 

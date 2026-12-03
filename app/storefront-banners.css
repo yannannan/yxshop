@@ -41,6 +41,7 @@
 .storefront-banner-service .storefront-banner-features>span { color: #4d688b; }
 .storefront-banner-service .storefront-banner-features svg { color: #5882b7; }
 .storefront-banner-art { display: block; width: 100%; max-width: 470px; height: auto; justify-self: end; overflow: visible; }
+.storefront-banner-action { display:inline-flex; margin-top:20px; padding:9px 17px; border:1px solid #a9c6eb; border-radius:8px; color:#215dae; text-decoration:none; background:#ffffffb8; font-size:14px; }
 .banner-art-floating { filter: drop-shadow(0 6px 7px #5067810b); }
 .storefront-banner-dots { position: absolute; bottom: 10px; left: 50%; display: flex; gap: 2px; transform: translateX(-50%); }
 .storefront-banner-dots button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; }

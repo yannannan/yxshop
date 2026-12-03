@@ -10,11 +10,13 @@ const contentTypes: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'i
 export async function POST(request: Request) {
   const admin = await getAdminContext(request);
   if (!admin) return adminDenied();
-  if (!hasAdminPermission(admin, 'products') && !hasAdminPermission(admin, 'tools')) return adminDenied('无商品或工具管理权限');
+  const catalogEditor = hasAdminPermission(admin, 'products') || hasAdminPermission(admin, 'tools');
+  if (!catalogEditor && !hasAdminPermission(admin, 'homepage-display')) return adminDenied('无商品、工具或首页管理权限');
   const form = await request.formData();
   const file = form.get('file');
   if (!(file instanceof File)) return Response.json({ message: '请选择图片文件' }, { status: 400 });
   if (!acceptedTypes.has(file.type)) return Response.json({ message: '仅支持 JPG、PNG、WebP 图片' }, { status: 400 });
+  if (!catalogEditor && file.size > 5 * 1024 * 1024) return Response.json({ message: '首页图片不能超过 5MB' }, { status: 400 });
   if (file.size > maxImageSize) return Response.json({ message: '图片不能超过 500MB' }, { status: 400 });
   const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
   const key = `products/${Date.now()}-${crypto.randomUUID()}.${extension}`;
