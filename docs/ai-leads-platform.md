@@ -2,6 +2,8 @@
 
 入口为 `/ai-leads`，继续共用站点导航、账户与语言切换；不增加第二套导航。当前页面采用“总览 → 四类智能体 → 三大市场 → 客户画像 → 协同流程”的纵向结构。
 
+首屏与底部引导以“AI自动化无人贸易”为产品方向，说明客户挖掘、内容运营、Email与电话营销、智能建站和客户跟进的衔接；英文对应使用“AI-automated trade”。当前能力范围仍由页面体验说明及FAQ明确标示。
+
 - 文案和模块入口：`components/ai-leads-landing.tsx`，`tx(中文,英文)`成对维护。
 - 宣传页布局：`app/ai-leads-landing.css`，新增样式使用`al-growth-landing`范围。全站经典/科技材质继续分别由各主题控制。
 - 平台元数据：`lib/ai-leads-design.ts`；Instagram及LinkedIn等标签由该列表共用。工作台的展示平台图标也使用本地素材。
