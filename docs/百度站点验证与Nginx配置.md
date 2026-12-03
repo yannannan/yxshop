@@ -1,4 +1,4 @@
-# 域名根目录绑定与百度站点文件验证
+# 域名根目录绑定与搜索平台文件验证
 
 验证站点：`https://www.yxstar.shop`。
 
@@ -78,6 +78,27 @@ location ~ ^/[A-Za-z0-9_-]+\.html$ {
 域名的百度验证通过后，可提交此站点下的其他页面。现有工具页由应用自动加入站点地图；额外上传的静态 HTML 不会仅因配置 Nginx 就自动出现在应用的站点地图中，需要另行添加链接 / 地图记录。抓取条件不代表保证收录。
 
 ## 3. 检查配置并平滑重载
+
+### 360 TXT验证文件（2026年12月3日）
+
+用户已将 `b6dd3d317ec534cc6cb550f99f5158dc.txt` 放在 `/home/www/`，与截图中的 `root /home/www;` 一致，位置正确，不需要移动到项目源码目录 `/home/www/yxshop/yxshopdev/`。
+
+本次只读检查：百度文件 `/baidu_verify_codeva-bPirEIb0oU.html` 返回200及32字节原文；360 TXT和 `/urls.txt` 返回应用的HTML 404；`/robots.txt` 由应用正常返回200。当前HTML规则不匹配TXT，因此360验证请求落入 `location /` 的反向代理，而不是读取磁盘文件。
+
+在现有HTTPS `server { ... }` 内，与已有HTML规则及 `location /` 同级加入以下精确匹配；继续保留服务器现有域名、证书及代理配置，不要直接用项目参考文件覆盖整份站点配置：
+
+```nginx
+location = /b6dd3d317ec534cc6cb550f99f5158dc.txt {
+    default_type text/plain;
+    try_files $uri =404;
+}
+```
+
+该规则继承server层的 `root /home/www;`，读取 `/home/www/b6dd3d317ec534cc6cb550f99f5158dc.txt`。保留下载文件的原始文件名与内容，不根据meta标签自行改写文件内容。
+
+不要把所有TXT都套用磁盘规则：本项目的 `/robots.txt` 由应用动态生成，应继续走代理。`urls.txt` 不属于本次360验证必需文件，未在本轮自动开放；需要公开时单独配置对应路径。
+
+应用规则后使用下方命令检查并重载Nginx，无需重建或重启Node应用，再访问 [360验证文件](https://www.yxstar.shop/b6dd3d317ec534cc6cb550f99f5158dc.txt)。应返回HTTP 200及下载文件原文，而不是商城页面、重定向或404。项目内参考配置已补齐规则；本次没有修改或重载线上Nginx。
 
 在服务器执行：
 
