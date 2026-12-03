@@ -739,3 +739,37 @@ test('编辑链接的暂时空值保留草稿与其他修改，保存拦截非�
   tree = host.render(); assert.equal(elements(tree).find(e => e.type === contentEditor.HomepageContentEditor).props.content.tech.title.zh, '保留的草稿标题');
   elements(tree).find(e => e.type === 'button' && textOf(e) === '保存首页设置').props.onClick(); await new Promise(resolve => setImmediate(resolve)); assert.equal(writes, 1);
 });
+
+
+test('首页六个功能入口直达功能，已保存的获客旧入口兼容且自定义链接保留', () => {
+  const content = contentHelpers.defaultHomepageContent();
+  assert.deepEqual(content.tech.entries.map(entry => entry.href), ['/ai-leads/workspace', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/account']);
+  content.tech.entries[0].href = '/ai-leads?source=home#start';
+  const original = structuredClone(content);
+  assert.equal(contentHelpers.homepageContent(content).tech.entries[0].href, '/ai-leads/workspace?source=home#start');
+  assert.deepEqual(content, original);
+  const portal = load('../components/home-portal.tsx', { './storefront-header': { StorefrontHeader: () => null }, './language-provider': { useI18n: () => ({ locale: 'zh-CN' }) } });
+  const html = markup(React.createElement(portal.HomePortal, { content: content.tech }));
+  assert.ok(html.includes('href="/ai-leads/workspace?source=home#start"'));
+  for (const href of ['/custom-leads', '/ai-leads/workspace?agent=marketing', 'https://example.org/ai-leads']) assert.equal(contentHelpers.homepageEntryHref({ key: 'leads', href }), href);
+  assert.equal(contentHelpers.homepageEntryHref({ key: 'tools', href: '/ai-leads' }), '/ai-leads');
+});
+
+test('站长入口直接渲染实际发布工具看板，不出现进入功能的第二层按钮', async () => {
+  const dashboard = () => null, tool = { ...toolHelpers.aiLeadsPreviewTool, id: 90, name: '站长分析工具', slug: 'yxstar-site-tool', chargeType: 'points', pointsCost: 10 };
+  let calls = 0;
+  const page = load('../app/ai-operations/page.tsx', {
+    '@/components/storefront-header': { StorefrontHeader: () => null }, '@/components/site-analysis-dashboard': { SiteAnalysisDashboard: dashboard },
+    '@/lib/tool-service-data': { async getPublishedTools() { calls++; return [toolHelpers.aiLeadsPreviewTool, tool]; } }, '@/lib/tool-services': toolHelpers,
+  });
+  const tree = await page.default();
+  assert.equal(elements(tree).find(node => node.type === dashboard).props.tool, tool);
+  assert.equal(calls, 1); assert.ok(!textOf(tree).includes('进入综合看板'));
+  for (const fail of [false, true]) {
+    const unavailable = load('../app/ai-operations/page.tsx', {
+      '@/components/storefront-header': { StorefrontHeader: () => null }, '@/components/site-analysis-dashboard': { SiteAnalysisDashboard: dashboard },
+      '@/lib/tool-service-data': { async getPublishedTools() { if (fail) throw Error('private database error'); return []; } }, '@/lib/tool-services': toolHelpers,
+    });
+    const state = await unavailable.default(); assert.ok(textOf(state).includes('站长工具暂不可用')); assert.ok(!textOf(state).includes('private database')); assert.ok(!elements(state).some(node => node.type === dashboard));
+  }
+});

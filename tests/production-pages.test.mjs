@@ -94,7 +94,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   const serviceDetail = path.startsWith('/service/') ? { text: $('.technical-provider-detail-layout').text(), images: $('img[src^="/technical-services/"]').map((_, image) => $(image).attr('src')).get() } : undefined;
   metadata.push({ path, serviceDetail, title: $('head title').text(), description: $('head meta[name="description"]').attr('content'), keywords: $('head meta[name="keywords"]').attr('content'), robots: $('head meta[name="robots"]').attr('content'), canonical: $('head link[rel="canonical"]').attr('href'), descriptionCount: $('head meta[name="description"]').length, keywordsCount: $('head meta[name="keywords"]').length, ogDescription: $('head meta[property="og:description"]').attr('content'), twitterDescription: $('head meta[name="twitter:description"]').attr('content') });
   const mobileAccessCount = (html.match(/data-mobile-access="true"/g) || []).length;
-  const portal = { isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
+  const portal = { siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
   const stampSidebar = path.startsWith('/tools/stamp-maker.html') ? html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '' : '';
   const stampMenu = [...stampSidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)].map(match => match.slice(1));
   if (path === '/tools/document-signature.html' || path === '/tools/handprint-maker.html') {
@@ -122,7 +122,7 @@ test('生产双首页保留六个实际入口、独立预览和智能体深链�
   const result = await renderPages([{ path: '/', userAgent: 'Googlebot' }, { path: '/home/classic', userAgent: 'Googlebot' }, { path: '/home/tech', userAgent: 'Googlebot' }, { path: '/home/tech', locale: 'en', userAgent: 'Googlebot' }, '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social']);
   assert.deepEqual(result.errors, []); assert.ok(result.pages.every(page => page.status === 200));
   assert.equal(result.pages[0].isPortal, true); assert.equal(result.pages[1].isPortal, false); assert.equal(result.pages[2].isPortal, true);
-  assert.deepEqual(result.pages[0].entryHrefs, ['/ai-leads', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/account']);
+  assert.deepEqual(result.pages[0].entryHrefs, ['/ai-leads/workspace', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/account']);
   assert.equal(result.pages[4].mainHeading, 'AI智能建站'); assert.equal(result.pages[5].mainHeading, 'AI新媒体运营');
   for (const meta of result.metadata.slice(1, 4)) { assert.match(meta.robots, /noindex/); assert.equal(new URL(meta.canonical).href, 'https://www.yxstar.shop/'); }
   assert.doesNotMatch(result.metadata[0].robots, /noindex/);
@@ -250,6 +250,15 @@ test('获客宣传功能位图随生产包发布，素材与生成来源不依�
   const manifest = JSON.parse(readFileSync(new URL('../public/media/ai-leads/assets.json', import.meta.url), 'utf8'));
   for (const asset of manifest.assets) assert.deepEqual(readFileSync(new URL('../dist/client/media/ai-leads/' + asset.file, import.meta.url)), readFileSync(new URL('../public/media/ai-leads/' + asset.file, import.meta.url)));
   for (const file of ['assets.json', 'ASSETS.md']) assert.deepEqual(readFileSync(new URL('../dist/client/media/ai-leads/' + file, import.meta.url)), readFileSync(new URL('../public/media/ai-leads/' + file, import.meta.url)));
+});
+
+test('生产站长稳定入口直接展示已发布工具看板，首页获客入口一步到工作台', { skip: needsBuild }, async () => {
+  const result = await renderPages(['/', '/ai-operations', '/ai-leads/workspace', { path: '/ai-operations', locale: 'en' }]);
+  assert.deepEqual(result.errors, []); assert.ok(result.pages.every(page => page.status === 200));
+  assert.equal(result.pages[0].entryHrefs[0], '/ai-leads/workspace');
+  assert.equal(result.pages[1].siteWorkspace, true); assert.equal(result.pages[1].hasOperationsGate, false);
+  assert.equal(result.pages[3].siteWorkspace, true); assert.equal(result.pages[3].hasOperationsGate, false);
+  assert.equal(result.pages[2].mainHeading, '获客工作台');
 });
 
 test('8张软件原图随生产包静态资源发布，部署无需临时文件夹或手动上传截图', { skip: needsBuild }, () => {

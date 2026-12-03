@@ -32,7 +32,7 @@
 
 预览不会修改后台配置。两个预览地址禁止搜索收录，canonical 都指向正式根地址 `/`。根地址使用保存的版本；尚未设置版本时默认科技版。登录返回、商品购买以及显式 `channel=mall` / `channel=technical` 入口继续进入经典版业务页面。
 
-AI数字服务导航和频道面板打开 `/?channel=mall#channel-content`；上门技术服务打开 `/?channel=technical#channel-content`。站长工具使用已有稳定入口 `/ai-operations`。建站/新媒体按钮进入对应智能体预览，无真实采集或发布功能。
+AI数字服务导航和频道面板打开 `/?channel=mall#channel-content`；上门技术服务打开 `/?channel=technical#channel-content`。首页“AI智能获客”直接打开 `/ai-leads/workspace`；后台已保存的旧内置 `/ai-leads` 入口也自动兼容为工作台，自定义的其他地址保留。站长工具沿用 `/ai-operations`，该地址直接展示已发布站长工具的综合看板，无需二次点击。建站/新媒体按钮直接进入对应智能体预览，无真实采集或发布功能。导航中的 `/ai-leads` 宣传介绍页仍可访问。
 
 ## 保存与发布
 

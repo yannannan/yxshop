@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { StorefrontHeader } from './storefront-header';
 import { useI18n } from './language-provider';
-import { defaultHomepageContent, homeText, type HomepageContent, type HomeSupport } from '../lib/homepage-content';
+import { defaultHomepageContent, homepageEntryHref, homeText, type HomepageContent, type HomeSupport } from '../lib/homepage-content';
 
 function SupportDialog({ close, support, locale }: { close: () => void; support: HomeSupport; locale: string }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
@@ -30,7 +30,7 @@ export function HomePortal({ content = defaultHomepageContent().tech }: { conten
         <header className="hp-section-heading"><div><span className="hp-eyebrow">{content.eyebrow}</span><h1 id="hp-services-title">{homeText(content.title, locale)}</h1></div><p>{homeText(content.description, locale)}</p></header>
         <div className="hp-entry-grid">{content.entries.filter(entry => entry.enabled).map(entry => {
           const image = entry.image || `/media/home-portal/${entry.key}.png`;
-          return <a className="hp-entry" key={entry.key} href={entry.href}>
+          return <a className="hp-entry" key={entry.key} href={homepageEntryHref(entry)}>
             <span className="hp-entry-tile"><picture>{image === `/media/home-portal/${entry.key}.png` && <source type="image/webp" srcSet={`/media/home-portal/${entry.key}.webp`} />}<img src={image} alt="" width={384} height={384} decoding="async" /></picture></span>
             <strong>{homeText(entry.title, locale)}</strong><span className="hp-entry-detail">{homeText(entry.description, locale)}</span>
           </a>;

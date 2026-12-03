@@ -14,6 +14,15 @@ const text = (zh: string, en: string): HomeText => ({ zh, en });
 const link = (zh: string, en: string, href: string): HomeLink => ({ label: text(zh, en), href });
 export const homeText = (copy: HomeText, locale: string) => locale === 'en' ? copy.en || copy.zh : copy.zh || copy.en;
 
+export function homepageEntryHref(entry: Pick<HomeEntry, 'key' | 'href'>): string {
+  // Upgrade the old built-in landing link without overriding administrator-defined destinations.
+  if (entry.key === 'leads' && entry.href.startsWith('/') && !entry.href.startsWith('//')) {
+    const url = new URL(entry.href, 'https://homepage.invalid');
+    if (url.pathname === '/ai-leads' || url.pathname === '/ai-leads/') return `/ai-leads/workspace${url.search}${url.hash}`;
+  }
+  return entry.href;
+}
+
 export function defaultHomepageContent(): HomepageContent {
   const channels = [
     { title: text('AI数字服务', 'AI digital services'), description: text('会员、账号与实用工具，一站直达', 'Memberships, accounts and practical tools'), href: '/?channel=mall#channel-content' },
@@ -24,7 +33,7 @@ export function defaultHomepageContent(): HomepageContent {
     tech: {
       eyebrow: 'YUXING · INTELLIGENT SERVICES', title: text('选择你的智能服务', 'Your intelligent service hub'), description: text('从业务增长到日常效率，一处直达。', 'Business growth. Everyday productivity. One place.'), channels,
       entries: [
-        { key: 'leads', title: text('AI智能获客', 'AI prospecting'), description: text('连接国内与海外商机', 'Discover your next market'), href: '/ai-leads' },
+        { key: 'leads', title: text('AI智能获客', 'AI prospecting'), description: text('连接国内与海外商机', 'Discover your next market'), href: '/ai-leads/workspace' },
         { key: 'webmaster', title: text('AI站长工具', 'AI webmaster'), description: text('洞察网站，优化运营', 'Analyze and grow your site'), href: '/ai-operations' },
         { key: 'website', title: text('AI智能建站', 'AI website builder'), description: text('构建你的品牌数字空间', 'Build your brand presence'), href: '/ai-leads/workspace?agent=website' },
         { key: 'social', title: text('AI新媒体运营', 'AI social media'), description: text('从内容灵感到运营计划', 'From ideas to content plans'), href: '/ai-leads/workspace?agent=social' },
@@ -86,5 +95,6 @@ export function validHomepageContent(value: unknown): value is HomepageContent {
 }
 
 export function homepageContent(value?: HomepageContent): HomepageContent {
-  return value && validHomepageContent(value) ? value : defaultHomepageContent();
+  if (!value || !validHomepageContent(value)) return defaultHomepageContent();
+  return { ...value, tech: { ...value.tech, entries: value.tech.entries.map(entry => ({ ...entry, href: homepageEntryHref(entry) })) } };
 }
