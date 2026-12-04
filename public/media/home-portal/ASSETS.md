@@ -38,7 +38,7 @@ Generation prompt:
 
 ## Eight-entry homepage — 2026-12-04
 
-The homepage now shows eight entries in four desktop columns and two rows, centered within an 872px grid with 24px horizontal spacing; phones use two columns. Personal center is the last entry. Existing six-entry configurations retain their order, names, images, destinations and visibility; missing `personal` and `technical` entries are appended. The historical `account` key continues to identify AI digital services for compatibility. The new `personal` entry reuses `account.png`/`account.webp` and links directly to `/account`; `technical` links directly to the technical service channel. Both entries remain editable in the homepage manager.
+The homepage now shows eight entries in six entries per desktop row with 24px horizontal spacing; incomplete rows are centered. With eight entries, the final two align exactly below the middle two entries in the first row. Tablets use three entries per row and phones use two. Personal center is the last entry. Existing six-entry configurations retain their order, names, images, destinations and visibility; missing `personal` and `technical` entries are appended. The historical `account` key continues to identify AI digital services for compatibility. The new `personal` entry reuses `account.png`/`account.webp` and links directly to `/account`; `technical` links directly to the technical service channel. Both entries remain editable in the homepage manager.
 
 Built-in `image_gen` created the technical support icon. `technical.png` and `technical.webp` are 384×384 delivery copies with transparency. Prompt:
 
