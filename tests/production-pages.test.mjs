@@ -127,10 +127,10 @@ test('生产双首页保留八个实际入口、独立预览和智能体深链�
   for (const meta of result.metadata.slice(1, 4)) { assert.match(meta.robots, /noindex/); assert.equal(new URL(meta.canonical).href, 'https://www.yxstar.shop/'); }
   assert.doesNotMatch(result.metadata[0].robots, /noindex/);
   for (const meta of result.metadata.slice(0, 4)) { assert.equal(meta.verification360, 'b6dd3d317ec534cc6cb550f99f5158dc'); assert.equal(meta.verification360Count, 1); }
-  for (const name of ['background.jpg', ...['leads','webmaster','website','social','tools','digital','technical','account'].map(name => name + '.png')]) {
+  for (const name of ['background.jpg', ...['leads-agent','webmaster','website','social','tools','digital','technical','account'].map(name => name + '.png')]) {
     assert.deepEqual(readFileSync(new URL('../dist/client/media/home-portal/' + name, import.meta.url)), readFileSync(new URL('../public/media/home-portal/' + name, import.meta.url)));
   }
-  const icons = ['leads','webmaster','website','social','tools','digital','technical','account'];
+  const icons = ['leads-agent','webmaster','website','social','tools','digital','technical','account'];
   assert.deepEqual(result.pages[0].optimizedIcons, icons.map(name => '/media/home-portal/' + name + '.webp'));
   let originalBytes = 0, optimizedBytes = 0;
   for (const name of icons) {

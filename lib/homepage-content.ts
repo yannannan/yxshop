@@ -31,7 +31,8 @@ export function normalizeHomepageEntry(entry: HomeEntry): HomeEntry {
         en: entry.description.en === 'Your account and services' ? 'Shop AI memberships, accounts and digital products' : entry.description.en },
       image: ['', '/media/home-portal/account.png', '/media/home-portal/account.webp'].includes(entry.image) ? '/media/home-portal/digital.png' : entry.image };
   }
-  return { ...entry, href: homepageEntryHref(entry) };
+  return { ...entry, href: homepageEntryHref(entry),
+    image: entry.key === 'leads' && ['/media/home-portal/leads.png', '/media/home-portal/leads.webp'].includes(entry.image) ? '/media/home-portal/leads-agent.png' : entry.image };
 }
 
 export function homepageEntries(entries: HomeEntry[]): HomeEntry[] {
@@ -59,7 +60,7 @@ export function defaultHomepageContent(): HomepageContent {
         { key: 'account', title: text('AI数字服务', 'AI digital services'), description: text('AI会员、账号与数字商品，一站选购', 'Shop AI memberships, accounts and digital products'), href: '/?channel=mall#channel-content' },
         { key: 'technical', title: text('在线／上门技术服务', 'Remote & on-site support'), description: text('在线咨询与上门支持，专业解决技术问题', 'Expert technical help, remotely and on site'), href: '/?channel=technical#channel-content' },
         { key: 'personal', title: text('个人中心', 'Account center'), description: text('统一管理账户、订单与服务', 'Manage your account, orders and services'), href: '/account' },
-      ].map(entry => ({ ...entry, image: `/media/home-portal/${entry.key === 'account' ? 'digital' : entry.key === 'personal' ? 'account' : entry.key}.png`, enabled: true })),
+      ].map(entry => ({ ...entry, image: `/media/home-portal/${entry.key === 'leads' ? 'leads-agent' : entry.key === 'account' ? 'digital' : entry.key === 'personal' ? 'account' : entry.key}.png`, enabled: true })),
       more: link('探索更多工具与服务', 'Explore more tools and services', '/tools'),
       footer: { brand: text('宇星脉通', 'Yuxing Maitong'), tagline: text('AI自动化无人贸易', 'AI-automated trade'), copyright: text('© 2026 宇星脉通 · www.yxstar.shop', '© 2026 Yuxing Maitong · www.yxstar.shop'), links: [link('AI智能获客', 'AI prospecting', '/ai-leads'), link('工具服务', 'Digital tools', '/tools'), link('个人中心', 'Account center', '/account')] }, support,
     },
