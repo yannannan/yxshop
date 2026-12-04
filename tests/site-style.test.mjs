@@ -77,7 +77,7 @@ test('内置科技Logo与经典上传Logo独立，新上传的科技Logo按slug�
     for (const suffix of ['png','webp']) assert.ok(existsSync(new URL(`../public/media/tool-logos/tech/${slug}.${suffix}`, import.meta.url)));
   }
   assert.equal(logos.toolLogoSource({ slug: 'yxstar-site-tool' }, 'tech'), '/media/home-portal/webmaster.webp');
-  assert.equal(logos.toolLogoSource({ slug: 'ai-leads' }, 'tech'), '/media/home-portal/leads-crawler-ai.webp');
+  assert.equal(logos.toolLogoSource({ slug: 'ai-leads' }, 'tech'), '/media/home-portal/leads-spider-ai.webp');
   assert.equal(display.validateHomepageDisplay({ ...display.defaultHomepageDisplay(), techToolLogos: { 'stamp-maker': customTech } }), true);
   assert.equal(display.validateHomepageDisplay({ ...display.defaultHomepageDisplay(), techToolLogos: { 'stamp-maker': 'javascript:alert(1)' } }), false);
 });
