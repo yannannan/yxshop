@@ -31,7 +31,7 @@ export function HomePortal({ content = defaultHomepageContent().tech }: { conten
         <div className="hp-entry-grid">{homepageEntries(content.entries).filter(entry => entry.enabled).map(entry => {
           const image = entry.image || defaultHomepageContent().tech.entries.find(item => item.key === entry.key)?.image || '/media/home-portal/tools.png';
           return <a className="hp-entry" key={entry.key} href={homepageEntryHref(entry)}>
-            <span className="hp-entry-tile"><picture>{(image === `/media/home-portal/${entry.key}.png` || image === '/media/home-portal/leads-agent.png' || image === '/media/home-portal/digital.png' || image === '/media/home-portal/account.png') && <source type="image/webp" srcSet={image.replace(/\.png$/, '.webp')} />}<img src={image} alt="" width={384} height={384} decoding="async" /></picture></span>
+            <span className="hp-entry-tile"><picture>{(image === `/media/home-portal/${entry.key}.png` || image === '/media/home-portal/leads-crawler.png' || image === '/media/home-portal/digital.png' || image === '/media/home-portal/account.png') && <source type="image/webp" srcSet={image.replace(/\.png$/, '.webp')} />}<img src={image} alt="" width={384} height={384} decoding="async" /></picture></span>
             <strong>{homeText(entry.title, locale)}</strong><span className="hp-entry-detail">{homeText(entry.description, locale)}</span>
           </a>;
         })}</div>

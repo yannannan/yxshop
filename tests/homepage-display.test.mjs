@@ -682,11 +682,11 @@ test('旧配置自动显示两版原有内容，新内容持久保存且不互�
   const reloaded = (await (await admin({ config: saved }).route.GET(new Request('http://localhost'))).json()).config;
   assert.deepEqual(reloaded.content, content);
   assert.equal(contentHelpers.homepageContent().tech.entries.length, 8);
-  for (const image of ['/media/home-portal/leads.png', '/media/home-portal/leads.webp']) {
+  for (const image of ['/media/home-portal/leads.png', '/media/home-portal/leads.webp', '/media/home-portal/leads-agent.png', '/media/home-portal/leads-agent.webp']) {
     const legacy = structuredClone(content), lead = legacy.tech.entries.find(entry => entry.key === 'leads');
     lead.image = image;
     const updated = contentHelpers.homepageContent(legacy).tech.entries.find(entry => entry.key === 'leads');
-    assert.equal(updated.image, '/media/home-portal/leads-agent.png');
+    assert.equal(updated.image, '/media/home-portal/leads-crawler.png');
     assert.deepEqual({ ...updated, image }, lead); assert.equal(lead.image, image);
   }
   for (const mutate of [c => { c.tech.entries[0].href = 'javascript:alert(1)'; }, c => { c.classic.banners[1].image = '//other.example/image.png'; }, c => { c.tech.entries[1].key = c.tech.entries[0].key; }, c => { c.tech.entries.forEach(e => e.enabled = false); }, c => { c.tech.title.zh = 'x'.repeat(1001); }]) {
@@ -736,7 +736,7 @@ test('科技版和经典版前台渲染已保存内容，自定义图片不误�
   content.tech.footer.tagline.zh = '新的页脚介绍';
   const portal = load('../components/home-portal.tsx', { './storefront-header': { StorefrontHeader: () => null }, './language-provider': { useI18n: () => ({ locale: 'zh-CN' }) } });
   const html = markup(React.createElement(portal.HomePortal, { content: content.tech }));
-  assert.ok(html.includes('智能服务导航')); assert.ok(html.includes('新的获客服务')); assert.ok(html.includes('href="/custom-leads"')); assert.ok(html.includes('src="/custom-leads.png"')); assert.ok(!html.includes('leads-agent.webp')); assert.ok(html.includes('website.webp')); assert.ok(!html.includes('AI站长工具')); assert.ok(footerMarkup(content.tech.footer).includes('新的页脚介绍'));
+  assert.ok(html.includes('智能服务导航')); assert.ok(html.includes('新的获客服务')); assert.ok(html.includes('href="/custom-leads"')); assert.ok(html.includes('src="/custom-leads.png"')); assert.ok(!html.includes('leads-crawler.webp')); assert.ok(html.includes('website.webp')); assert.ok(!html.includes('AI站长工具')); assert.ok(footerMarkup(content.tech.footer).includes('新的页脚介绍'));
   content.classic.channels[0].title.zh = '经典数字商城'; content.classic.benefits[0].title.zh = '极速交付';
   content.classic.footer.tagline.zh = '经典版服务介绍';
   const tree = storefrontHost().render({ initialConfig: { ...helpers.defaultHomepageDisplay(), content } });

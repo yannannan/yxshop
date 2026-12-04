@@ -8,7 +8,7 @@ export function toolLogoSource(tool: LogoTool, style: SiteStyle, techOverrides: 
   const custom = tool.logo?.trim();
   if (style === 'classic') return custom && !/^\/(?:tool-icons|tool-logos)\//.test(custom) ? custom : slug ? `/tool-icons/${slug}.svg` : custom || '/tool-icons/tool.svg';
   if (tool.slug && techOverrides[tool.slug]) return techOverrides[tool.slug];
-  if (slug === 'ai-leads') return '/media/home-portal/leads-agent.webp';
+  if (slug === 'ai-leads') return '/media/home-portal/leads-crawler.webp';
   if (slug === 'webmaster-tools') return '/media/home-portal/webmaster.webp';
   return slug ? `/media/tool-logos/tech/${slug}.webp` : custom || '/media/home-portal/tools.webp';
 }
