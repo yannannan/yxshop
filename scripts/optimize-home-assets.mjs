@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const sharp = createRequire(require.resolve('next/package.json'))('sharp');
 const root = new URL('../public/media/home-portal/', import.meta.url);
 let originalBytes = 0, webpBytes = 0;
-for (const name of ['leads', 'leads-agent', 'leads-crawler', 'webmaster', 'website', 'social', 'tools', 'account', 'digital', 'technical']) {
+for (const name of ['leads', 'leads-agent', 'leads-crawler', 'leads-crawler-ai', 'webmaster', 'website', 'social', 'tools', 'account', 'digital', 'technical']) {
   const source = await readFile(new URL(name + '.png', root));
   const output = await sharp(source).webp({ quality: 86, alphaQuality: 100, effort: 6 }).toBuffer();
   await writeFile(new URL(name + '.webp', root), output);

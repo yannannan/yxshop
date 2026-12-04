@@ -1,5 +1,7 @@
 # Homepage raster assets
 
+The current AI prospecting emblem is `leads-crawler-ai.png` / `leads-crawler-ai.webp`: the selected spider design with a central AI mark and downward-bending articulated feet. See [the final edit prompts and delivery details](leads-crawler-ai.md). Earlier concepts below are retained as provenance.
+
 Created with the built-in Image Gen tool for this project. Six original transparent PNG emblems are delivered at 384 × 384. The generated background is a 1672 × 941 JPEG (quality 88). No external hotlinks or user Temp files are required at runtime.
 
 The current homepage places these blue glass emblems on the site's blue/white translucent surfaces. The original navy wallpaper is softened beneath a pale-blue overlay to match the other public pages.
@@ -12,7 +14,8 @@ Premium enterprise app emblem, physically rendered sapphire/ice-blue transparent
 | --- | --- | --- |
 | leads.png | Magnifying lens with three connected nodes, representing lead discovery. | exec-4a4e24e6-90a3-4b29-8fe3-ea8df3359bae.png |
 | leads-agent.png | Glass AI processor connected to a customer profile with a qualification check; replaces the magnifying lens for AI prospecting. Style reference: leads.png. | exec-4c53a925-43e3-4d97-8626-0e32a1ffa62c.png |
-| leads-crawler.png | Neural-brain software agent with eight collection branches, web-page nodes and customer nodes; current AI prospecting icon. Style reference: tools.png. | exec-a72571be-a32d-4cef-a8da-e6e74ddd693e.png |
+| leads-crawler.png | Earlier neural-brain software agent with eight radial collection branches, web-page nodes and customer nodes. Style reference: tools.png. | exec-a72571be-a32d-4cef-a8da-e6e74ddd693e.png |
+| leads-crawler-ai.png | Selected final AI prospecting spider with a bold central AI mark, articulated downward-bending legs and customer/web-page data pads. | exec-e4b5cdb7-6290-4526-8f77-d0f55fd377e1.png |
 | webmaster.png | Small thin silver desktop monitor with exactly three blue translucent bar-chart columns; clean transparent silhouette. | exec-4d818ddb-37ec-435f-9bed-d6f99a34786b.png |
 | website.png | Two overlapping blue glass browser windows with a banner and three blocks, thin silver rims. | exec-2f0e5897-e70e-475c-9046-703e4c537793.png |
 | social.png | Blue glass camera/play lens with a slim content card. Style reference: leads.png. | exec-fde09a90-1d9e-4fed-95db-28f31e30ba6a.png |
