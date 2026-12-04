@@ -34,6 +34,13 @@ export function normalizeHomepageEntry(entry: HomeEntry): HomeEntry {
   return { ...entry, href: homepageEntryHref(entry) };
 }
 
+export function homepageEntries(entries: HomeEntry[]): HomeEntry[] {
+  const keys = new Set(entries.map(entry => entry.key));
+  const result = [...entries.map(normalizeHomepageEntry), ...defaultHomepageContent().tech.entries.filter(entry => !keys.has(entry.key))];
+  if (result.at(-2)?.key === 'personal' && result.at(-1)?.key === 'technical') [result[result.length - 2], result[result.length - 1]] = [result[result.length - 1], result[result.length - 2]];
+  return result;
+}
+
 export function defaultHomepageContent(): HomepageContent {
   const channels = [
     { title: text('AI数字服务', 'AI digital services'), description: text('会员、账号与实用工具，一站直达', 'Memberships, accounts and practical tools'), href: '/?channel=mall#channel-content' },
@@ -50,7 +57,9 @@ export function defaultHomepageContent(): HomepageContent {
         { key: 'social', title: text('AI新媒体运营', 'AI social media'), description: text('从内容灵感到运营计划', 'From ideas to content plans'), href: '/ai-leads/workspace?agent=social' },
         { key: 'tools', title: text('AI数字软件工具', 'AI digital tools'), description: text('让日常工作更高效', 'Make everyday work easier'), href: '/tools' },
         { key: 'account', title: text('AI数字服务', 'AI digital services'), description: text('AI会员、账号与数字商品，一站选购', 'Shop AI memberships, accounts and digital products'), href: '/?channel=mall#channel-content' },
-      ].map(entry => ({ ...entry, image: `/media/home-portal/${entry.key === 'account' ? 'digital' : entry.key}.png`, enabled: true })),
+        { key: 'technical', title: text('在线／上门技术服务', 'Remote & on-site support'), description: text('在线咨询与上门支持，专业解决技术问题', 'Expert technical help, remotely and on site'), href: '/?channel=technical#channel-content' },
+        { key: 'personal', title: text('个人中心', 'Account center'), description: text('统一管理账户、订单与服务', 'Manage your account, orders and services'), href: '/account' },
+      ].map(entry => ({ ...entry, image: `/media/home-portal/${entry.key === 'account' ? 'digital' : entry.key === 'personal' ? 'account' : entry.key}.png`, enabled: true })),
       more: link('探索更多工具与服务', 'Explore more tools and services', '/tools'),
       footer: { brand: text('宇星脉通', 'Yuxing Maitong'), tagline: text('AI自动化无人贸易', 'AI-automated trade'), copyright: text('© 2026 宇星脉通 · www.yxstar.shop', '© 2026 Yuxing Maitong · www.yxstar.shop'), links: [link('AI智能获客', 'AI prospecting', '/ai-leads'), link('工具服务', 'Digital tools', '/tools'), link('个人中心', 'Account center', '/account')] }, support,
     },
@@ -93,12 +102,15 @@ export function validHomepageContent(value: unknown): value is HomepageContent {
     }
     if (typeof shape === 'boolean') return typeof input === 'boolean';
     if (Array.isArray(shape)) {
-      if (!Array.isArray(input) || input.length !== shape.length) return false;
-      if (shape[0]?.key) {
-        const keys = shape.map(item => item.key);
-        return new Set(input.map(item => item?.key)).size === keys.length && input.every(item => keys.includes(item?.key) && matches(item, shape.find(row => row.key === item.key)));
+      if (!Array.isArray(input)) return false;
+      // Six-card saved homepages remain valid and gain the two new entries on read.
+      const template = field === 'entries' && input.length === 6 ? shape.filter(item => !['personal', 'technical'].includes(item.key)) : shape;
+      if (input.length !== template.length) return false;
+      if (template[0]?.key) {
+        const keys = template.map(item => item.key);
+        return new Set(input.map(item => item?.key)).size === keys.length && input.every(item => keys.includes(item?.key) && matches(item, template.find(row => row.key === item.key)));
       }
-      return input.every((item, index) => matches(item, shape[index]));
+      return input.every((item, index) => matches(item, template[index]));
     }
     return !!input && typeof input === 'object' && Object.entries(shape as object).every(([key, template]) => matches((input as Record<string, unknown>)[key], template, key));
   }
@@ -107,5 +119,5 @@ export function validHomepageContent(value: unknown): value is HomepageContent {
 
 export function homepageContent(value?: HomepageContent): HomepageContent {
   if (!value || !validHomepageContent(value)) return defaultHomepageContent();
-  return { ...value, tech: { ...value.tech, entries: value.tech.entries.map(normalizeHomepageEntry) } };
+  return { ...value, tech: { ...value.tech, entries: homepageEntries(value.tech.entries) } };
 }

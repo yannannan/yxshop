@@ -118,19 +118,19 @@ console.log(JSON.stringify({ pages, metadata, homeTools, errors, queries }));
 
 const needsBuild = !existsSync(entry) ? '请先执行 pnpm build 生成生产包' : false;
 
-test('生产双首页保留六个实际入口、独立预览和智能体深链，素材随发布包完整交付', { skip: needsBuild }, async () => {
+test('生产双首页保留八个实际入口、独立预览和智能体深链，素材随发布包完整交付', { skip: needsBuild }, async () => {
   const result = await renderPages([{ path: '/', userAgent: 'Googlebot' }, { path: '/home/classic', userAgent: 'Googlebot' }, { path: '/home/tech', userAgent: 'Googlebot' }, { path: '/home/tech', locale: 'en', userAgent: 'Googlebot' }, '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social']);
   assert.deepEqual(result.errors, []); assert.ok(result.pages.every(page => page.status === 200));
   assert.equal(result.pages[0].isPortal, true); assert.equal(result.pages[1].isPortal, false); assert.equal(result.pages[2].isPortal, true);
-  assert.deepEqual(result.pages[0].entryHrefs, ['/ai-leads/workspace', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/account']);
+  assert.deepEqual(result.pages[0].entryHrefs, ['/ai-leads/workspace', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/?channel=mall#channel-content', '/?channel=technical#channel-content', '/account']);
   assert.equal(result.pages[4].mainHeading, 'AI智能建站'); assert.equal(result.pages[5].mainHeading, 'AI新媒体运营');
   for (const meta of result.metadata.slice(1, 4)) { assert.match(meta.robots, /noindex/); assert.equal(new URL(meta.canonical).href, 'https://www.yxstar.shop/'); }
   assert.doesNotMatch(result.metadata[0].robots, /noindex/);
   for (const meta of result.metadata.slice(0, 4)) { assert.equal(meta.verification360, 'b6dd3d317ec534cc6cb550f99f5158dc'); assert.equal(meta.verification360Count, 1); }
-  for (const name of ['background.jpg', ...['leads','webmaster','website','social','tools','account'].map(name => name + '.png')]) {
+  for (const name of ['background.jpg', ...['leads','webmaster','website','social','tools','digital','technical','account'].map(name => name + '.png')]) {
     assert.deepEqual(readFileSync(new URL('../dist/client/media/home-portal/' + name, import.meta.url)), readFileSync(new URL('../public/media/home-portal/' + name, import.meta.url)));
   }
-  const icons = ['leads','webmaster','website','social','tools','account'];
+  const icons = ['leads','webmaster','website','social','tools','digital','technical','account'];
   assert.deepEqual(result.pages[0].optimizedIcons, icons.map(name => '/media/home-portal/' + name + '.webp'));
   let originalBytes = 0, optimizedBytes = 0;
   for (const name of icons) {
