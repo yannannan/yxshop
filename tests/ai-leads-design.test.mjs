@@ -454,6 +454,21 @@ test('跨夜每日策略保留在方案快照和记录中，恢复后带回时�
   }
 });
 
+test('点击开始或结束时间输入框均打开原生选择器，不支持或禁止调用时仍可输入', () => {
+  const h = host(); let tree = h.render();
+  elements(tree).find(node => node.type === 'input' && node.props.name === 'execution' && node.props.value === 'daily').props.onChange(); tree = h.render();
+  for (const name of ['startTime', 'endTime']) {
+    const input = elements(tree).find(node => node.props.name === name);
+    let opened = 0;
+    input.props.onClick({ currentTarget: { showPicker() { opened++; } } });
+    assert.equal(opened, 1);
+    assert.doesNotThrow(() => input.props.onClick({ currentTarget: {} }));
+    assert.doesNotThrow(() => input.props.onClick({ currentTarget: { showPicker() { throw new Error('Picker unavailable'); } } }));
+    input.props.onChange({ target: { value: '12:30' } }); tree = h.render();
+    assert.equal(elements(tree).find(node => node.props.name === name).props.value, '12:30');
+  }
+});
+
 test('执行策略校验允许跨夜时间段并拒绝非法模式、时间格式和零长度区间', () => {
   const draft = { keyword: '医疗', quantity: 20, platforms: ['facebook'], marketing: '', fields: ['name'] };
   const daily = { mode: 'daily', startTime: '21:30', endTime: '03:15' };
