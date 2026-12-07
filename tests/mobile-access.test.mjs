@@ -32,11 +32,12 @@ const panel = tree => elements(tree).find(node => node.props.className === 'mobi
 function host({ storage = new Map(), locale = 'zh-CN', path = '/', unavailableStorage = false } = {}) {
   let cursor = 0, dirty = true, tree, frameId = 0, focused = 0;
   const slots = [], pending = [], frames = new Map(), listeners = new Map(), observers = [];
-  const geometry = { width: 1920, height: 1080, header: 74, right: 1640, padding: 0, cleaner: false };
+  const geometry = { width: 1920, height: 1080, header: 74, right: 1640, padding: 0, cleaner: false, workflow: 0 };
   const header = { getBoundingClientRect: () => ({ height: geometry.header }) };
+  const workflow = { getBoundingClientRect: () => ({ height: geometry.workflow }) };
   const main = { getBoundingClientRect: () => ({ right: geometry.right }) };
   const document = { body: {}, documentElement: { get clientWidth() { return geometry.width; } },
-    querySelector: selector => selector === '.unified-topbar' ? header : selector === 'main' || selector === '.cleaner-hero-inner' && geometry.cleaner ? main : null };
+    querySelector: selector => selector === '.unified-topbar' ? header : selector === '.ag-main[data-workspace-view="collect"] .al-flow-floating' && geometry.workflow ? workflow : selector === 'main' || selector === '.cleaner-hero-inner' && geometry.cleaner ? main : null };
   class Observer {
     constructor(callback) { this.callback = callback; this.active = false; observers.push(this); }
     observe() { this.active = true; }
@@ -150,10 +151,26 @@ test('导航高度变化仅更新位置，不改变展开状态，离开页面�
   assert.ok([...h.listeners.values()].every(callbacks => callbacks.size === 0));
 });
 
+test('二维码避开悬浮获客步骤区，步骤高度变化及退出获客视图时重新定位', () => {
+  const h = host({ path: '/ai-leads/workspace' }); h.flush();
+  h.geometry.workflow = 164;
+  h.observers.filter(observer => observer.active).forEach(observer => observer.callback());
+  let tree = h.flush(); assert.equal(tree.props.style.top, 262); assert.equal(panel(tree).props.hidden, false);
+  h.geometry.header = 110; h.geometry.workflow = 190;
+  tree = h.emit('resize'); assert.equal(tree.props.style.top, 324);
+  h.geometry.workflow = 0;
+  h.observers.filter(observer => observer.active).forEach(observer => observer.callback());
+  tree = h.flush(); assert.equal(tree.props.style.top, 134); assert.equal(panel(tree).props.hidden, false);
+  h.unmount(); assert.ok(h.observers.every(observer => !observer.active));
+});
+
 test('全局根布局只挂载一次入口，与页面同处语言上下文且不依赖各页面客服', async () => {
   const MobileAccess = () => null, LanguageProvider = ({ children }) => children;
   const Layout = load('../app/layout.tsx', { '@/lib/i18n-server': { getI18n: async () => ({ locale: 'en' }) }, '@/lib/page-seo-server': { getPageMetadata() {} },
     '@/components/language-provider': { LanguageProvider }, '@/components/tool-activity': { ToolActivity: () => null },
+    '@/components/site-style-provider': { SiteStyleProvider: ({ children }) => children }, '@/components/site-footer': { SiteFooter: () => null },
+    '@/lib/homepage-display-data': { getHomepageDisplay: async () => ({ style: 'tech', techToolLogos: {} }) },
+    '@/lib/site-style': { parseSiteStyle: () => undefined }, 'next/headers': { headers: async () => ({ get: () => null }) },
     '@/components/mobile-access': { MobileAccess }, ...Object.fromEntries([...readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8').matchAll(/import '(\.\/[^']+\.css)'/g)].map(match => [match[1], {}])) }, { URL, process: { env: {} } }).default;
   const tree = await Layout({ children: React.createElement('main', null, 'page') });
   const context = elements(tree).find(node => node.type === LanguageProvider);

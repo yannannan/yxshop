@@ -29,16 +29,18 @@ export function MobileAccess() {
 
   useEffect(() => {
     if (admin) return;
-    let frame = 0, header: Element | null = null;
+    let frame = 0, header: Element | null = null, workflow: Element | null = null;
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     function measure() {
       frame = 0;
       const nextHeader = document.querySelector('.unified-topbar');
-      if (header !== nextHeader) {
-        resize?.disconnect(); header = nextHeader;
+      const nextWorkflow = document.querySelector('.ag-main[data-workspace-view="collect"] .al-flow-floating');
+      if (header !== nextHeader || workflow !== nextWorkflow) {
+        resize?.disconnect(); header = nextHeader; workflow = nextWorkflow;
         if (header) resize?.observe(header);
+        if (workflow) resize?.observe(workflow);
       }
-      setTop(Math.max(12, Math.min((header?.getBoundingClientRect().height || 74) + 24, window.innerHeight - 60)));
+      setTop(Math.max(12, Math.min((header?.getBoundingClientRect().height || 74) + (workflow?.getBoundingClientRect().height || 0) + 24, window.innerHeight - 60)));
     }
     function schedule() { if (!frame) frame = window.requestAnimationFrame(measure); }
     const mutations = new MutationObserver(schedule);
