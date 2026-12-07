@@ -1,8 +1,12 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Real screenshots and brand assets ship locally. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useI18n } from './language-provider';
 import { acquisitionPlatforms } from '../lib/ai-leads-design';
+import { aiLeadsWorkspacePath } from '../lib/ai-leads-navigation';
+import { AccountSignInDialog } from './account-sign-in-dialog';
+import { useSiteStyle } from './site-style-context';
+import { previewHref } from '../lib/site-style';
 
 function WorkspaceImage({ name, alt, priority = false, carousel = false }: { name: string; alt: string; priority?: boolean; carousel?: boolean }) {
   const { locale } = useI18n();
@@ -13,11 +17,35 @@ function WorkspaceImage({ name, alt, priority = false, carousel = false }: { nam
     alt={alt} loading={priority || carousel ? 'eager' : 'lazy'} decoding="async" fetchPriority={priority ? 'high' : carousel ? 'low' : undefined} />;
 }
 
-export function AiLeadsLanding() {
+export function AiLeadsLanding({ loginTarget }: { loginTarget?: string } = {}) {
   const { locale } = useI18n();
+  const { preview } = useSiteStyle();
+  const workspaceHref = (path: string) => previewHref(path, preview, 'https://workspace.invalid');
   const [region, setRegion] = useState('all'), [slide, setSlide] = useState(0);
   const [playing, setPlaying] = useState(true), [hovered, setHovered] = useState(false), [focused, setFocused] = useState(false);
   const tx = (zh: string, en: string) => locale === 'en' ? en : zh;
+  const [signInTarget, setSignInTarget] = useState<string | null>(aiLeadsWorkspacePath(loginTarget) || null);
+  const [accessError, setAccessError] = useState(''), [checking, setChecking] = useState(false);
+  const accessRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => { accessRequest.current?.abort(); }, []);
+  async function openWorkspace(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (accessRequest.current) return;
+    const target = aiLeadsWorkspacePath(event.currentTarget.getAttribute('href')) || '/ai-leads/workspace';
+    const controller = new AbortController(); accessRequest.current = controller;
+    setChecking(true); setAccessError('');
+    try {
+      const response = await fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin', signal: controller.signal });
+      if (!response.ok) throw new Error();
+      const session = await response.json() as { authenticated?: boolean };
+      if (session.authenticated === true) window.location.assign(target);
+      else if (session.authenticated === false) setSignInTarget(target);
+      else throw new Error();
+    } catch {
+      if (!controller.signal.aborted) setAccessError(tx('登录状态读取失败，请再次点击重试。', 'Could not check your sign-in status. Please try again.'));
+    } finally { accessRequest.current = null; if (!controller.signal.aborted) setChecking(false); }
+  }
   const scenes = [
     { image: 'prospecting', label: tx('线索挖掘', 'Prospecting'), title: tx('AI自动挖掘客户线索', 'AI-powered lead discovery'), detail: tx('关键词、市场与平台条件，集中配置你的获客方向。', 'Define keywords, markets and platforms in one prospecting workspace.') },
     { image: 'social', label: tx('新媒体运营', 'Social media'), title: tx('AI自动新媒体运营', 'AI social media operations'), detail: tx('从选题、内容到发布排期，统一规划品牌账号运营。', 'Coordinate ideas, content and publishing plans for your brand accounts.') },
@@ -59,7 +87,8 @@ export function AiLeadsLanding() {
       <h1>{tx('AI智能获客', 'AI lead generation.')}<span>{tx('AI自动化无人贸易运营', 'AI-automated trade operations.')}</span></h1>
       <p>{tx('从挖掘客户到持续跟进，连接新媒体运营、AI Email、AI电话与智能建站。以完整客户画像驱动业务协同，面向国内、海外和代理商渠道，构建自动化无人贸易运营工作流。', 'Build an AI-led trade operations workflow across lead discovery, social media, email, calling and websites. Connect customer profiles with outreach and follow-up across China, international markets and distribution channels.')}</p>
       <div className="al-launch-targets">{markets.map(m => <a href="#markets" key={m.key}>{m.title}</a>)}</div>
-      <div className="al-launch-actions"><a className="al-primary" href="/ai-leads/workspace">{tx('开始我的获客', 'Enter the workspace')}<span aria-hidden="true">→</span></a><a className="al-launch-secondary" href="#capabilities">{tx('了解平台能力', 'Explore the platform')}<span aria-hidden="true">↓</span></a></div>
+      <div className="al-launch-actions"><a className="al-primary" href={workspaceHref('/ai-leads/workspace')} onClick={openWorkspace} aria-busy={checking}>{tx('开始我的智能获客', 'Start AI prospecting')}<span aria-hidden="true">→</span></a><a className="al-launch-secondary" href="#capabilities">{tx('了解平台能力', 'Explore the platform')}<span aria-hidden="true">↓</span></a></div>
+      {accessError && <p className="al-access-error" role="alert">{accessError}</p>}
       <p className="al-launch-preview">{tx('交互体验版 · 不扣积分 · 真实采集与自动执行尚未开放', 'Interactive preview · No points used · Live collection and automated execution are not enabled')}</p>
     </div><div className="al-launch-carousel" role="region" aria-roledescription={tx('轮播图', 'carousel')} aria-label={tx('平台工作台实景', 'Inside the workspace')}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)}
@@ -74,7 +103,7 @@ export function AiLeadsLanding() {
     </div></div></section>
 
     <section className="al-launch-section al-container" id="capabilities" aria-labelledby="al-capabilities-title"><div className="al-launch-heading"><div><span className="al-launch-kicker">{tx('01 / 四大智能体，自动化协同工作', '01 / FOUR AI AGENTS. AUTOMATED COLLABORATION.')}</span><h2 id="al-capabilities-title">{tx('AI智能贸易流水线', 'AI Trade Pipeline')}</h2></div><p>{tx('围绕同一份客户资料，让每个智能体专注自己的任务，让业务流程自然衔接。', 'Give each agent a focused role, with shared customer context to keep your business moving.')}</p></div>
-      <div className="al-capability-grid">{agents.map((agent, index) => <article className="al-capability-card" key={agent.key}><div className="al-capability-top"><img src={'/media/ai-workspace/people/' + agent.avatar + '.png'} alt="" width={64} height={72} loading="lazy" /><span>0{index + 1}</span></div><h3>{agent.title}</h3><p>{agent.description}</p><small>{agent.points}</small><a href={agent.key === 'collect' ? '/ai-leads/workspace' : '/ai-leads/workspace?agent=' + agent.key}>{agent.cta}<span aria-hidden="true">↗</span></a></article>)}</div>
+      <div className="al-capability-grid">{agents.map((agent, index) => <article className="al-capability-card" key={agent.key}><div className="al-capability-top"><img src={'/media/ai-workspace/people/' + agent.avatar + '.png'} alt="" width={64} height={72} loading="lazy" /><span>0{index + 1}</span></div><h3>{agent.title}</h3><p>{agent.description}</p><small>{agent.points}</small><a onClick={openWorkspace} aria-busy={checking} href={workspaceHref(agent.key === 'collect' ? '/ai-leads/workspace' : '/ai-leads/workspace?agent=' + agent.key)}>{agent.cta}<span aria-hidden="true">↗</span></a></article>)}</div>
       <p className="al-capability-note">{tx('当前可体验工作台与方案编排；平台采集、自动发送、AI电话及账号自动执行为后续接入能力。', 'Explore the workspace and workflow plans today. Platform collection, automated sending, AI calling and account execution are planned integrations.')}</p>
     </section>
 
@@ -91,7 +120,7 @@ export function AiLeadsLanding() {
           [tx('客户画像分析', 'Customer profile analysis'), tx('结合行业、地区、平台与业务兴趣，理解客户背景与合作方向。', 'Understand the industry, location, platform and business interests before outreach.')],
           [tx('线索与客户分层管理', 'Lead and customer management'), tx('分类、筛选、转为客户和持续跟进，在同一平台有序推进。', 'Categorize, qualify, convert and follow up in one organized workspace.')],
           [tx('运营与营销协同', 'Connected operations and outreach'), tx('以客户画像指导内容、触达策略与网站承接，让增长不止于找到客户。', 'Use customer context to guide content, outreach and the websites that capture demand.')],
-        ].map(([title, detail]) => <div key={title}><dt>{title}</dt><dd>{detail}</dd></div>)}</dl><a className="al-launch-text-link" href="/ai-leads/workspace?view=customers">{tx('进入工作台查看客户数据', 'Explore customers in the workspace')}<span aria-hidden="true">→</span></a>
+        ].map(([title, detail]) => <div key={title}><dt>{title}</dt><dd>{detail}</dd></div>)}</dl><a className="al-launch-text-link" onClick={openWorkspace} aria-busy={checking} href={workspaceHref('/ai-leads/workspace?view=customers')}>{tx('进入工作台查看客户数据', 'Explore customers in the workspace')}<span aria-hidden="true">→</span></a>
       </div>
     </section>
 
@@ -103,6 +132,6 @@ export function AiLeadsLanding() {
       [tx('目前可以体验哪些能力？', 'What can I explore today?'), tx('当前提供四类智能体工作台、条件配置、示例线索、客户管理、内容与营销方案编排、建站预览。真实采集、AI模型执行、自动发布、自动Email和AI电话尚未接入。', 'Explore four agent workspaces, prospecting criteria, sample leads, customer management, content and campaign plans, and website previews. Live collection, model execution, automatic publishing, email sending and AI calls are not connected yet.')],
       [tx('国内、海外与代理商业务是否共用账户？', 'Do local, international and channel teams share an account?'), tx('是。沿用宇星脉通账户体系，按市场和平台配置不同方案。当前体验不扣积分，示例资料与草稿仅保留在本次页面会话，刷新后清除。', 'Yes. The platform shares your Yuxing Maitong account. Configure workflows by market and platform. The preview uses no points; sample data and drafts stay in the current session and clear on reload.')],
     ].map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">＋</span></summary><p>{answer}</p></details>)}</div></section>
-    <section className="al-launch-final"><div className="al-container"><span className="al-launch-kicker">{tx('连接获客、运营、营销与建站', 'CONNECT LEADS, CONTENT, OUTREACH AND WEBSITES')}</span><h2>{tx('AI自动化无人贸易运营，从找到客户开始。', 'AI-automated trade operations start with the right customer.')}</h2><a className="al-primary" href="/ai-leads/workspace">{tx('体验AI贸易运营工作台', 'Explore AI trade operations')}<span aria-hidden="true">→</span></a><small>{tx('客户挖掘 → 内容运营 → 营销触达 → 网站承接 → 客户跟进', 'Discover leads → Create content → Reach prospects → Capture demand → Follow up')}</small></div></section>
-  </main></div>;
+    <section className="al-launch-final"><div className="al-container"><span className="al-launch-kicker">{tx('连接获客、运营、营销与建站', 'CONNECT LEADS, CONTENT, OUTREACH AND WEBSITES')}</span><h2>{tx('AI自动化无人贸易运营，从找到客户开始。', 'AI-automated trade operations start with the right customer.')}</h2><a className="al-primary" onClick={openWorkspace} aria-busy={checking} href={workspaceHref('/ai-leads/workspace')}>{tx('体验AI贸易运营工作台', 'Explore AI trade operations')}<span aria-hidden="true">→</span></a><small>{tx('客户挖掘 → 内容运营 → 营销触达 → 网站承接 → 客户跟进', 'Discover leads → Create content → Reach prospects → Capture demand → Follow up')}</small></div></section>
+  </main>{signInTarget && <AccountSignInDialog onClose={() => setSignInTarget(null)} onSuccess={() => window.location.assign(signInTarget)} />}</div>;
 }

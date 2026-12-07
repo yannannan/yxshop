@@ -15,10 +15,11 @@ const link = (zh: string, en: string, href: string): HomeLink => ({ label: text(
 export const homeText = (copy: HomeText, locale: string) => locale === 'en' ? copy.en || copy.zh : copy.zh || copy.en;
 
 export function homepageEntryHref(entry: Pick<HomeEntry, 'key' | 'href'>): string {
-  // Upgrade the old built-in landing link without overriding administrator-defined destinations.
-  if (entry.key === 'leads' && entry.href.startsWith('/') && !entry.href.startsWith('//')) {
+  // Agent services always introduce the shared platform before entering its workspace.
+  if (['leads', 'website', 'social', 'marketing'].includes(entry.key)) return '/ai-leads';
+  if (entry.href.startsWith('/') && !entry.href.startsWith('//')) {
     const url = new URL(entry.href, 'https://homepage.invalid');
-    if (url.pathname === '/ai-leads' || url.pathname === '/ai-leads/') return `/ai-leads/workspace${url.search}${url.hash}`;
+    if (url.pathname === '/ai-leads/workspace' || url.pathname === '/ai-leads/workspace/') return '/ai-leads';
   }
   return entry.href;
 }
@@ -52,10 +53,10 @@ export function defaultHomepageContent(): HomepageContent {
     tech: {
       eyebrow: 'YUXING · INTELLIGENT SERVICES', title: text('选择你的智能服务', 'Your intelligent service hub'), description: text('从业务增长到日常效率，一处直达。', 'Business growth. Everyday productivity. One place.'), channels,
       entries: [
-        { key: 'leads', title: text('AI智能获客', 'AI prospecting'), description: text('连接国内与海外商机', 'Discover your next market'), href: '/ai-leads/workspace' },
+        { key: 'leads', title: text('AI智能获客', 'AI prospecting'), description: text('连接国内与海外商机', 'Discover your next market'), href: '/ai-leads' },
         { key: 'webmaster', title: text('AI站长工具', 'AI webmaster'), description: text('洞察网站，优化运营', 'Analyze and grow your site'), href: '/ai-operations' },
-        { key: 'website', title: text('AI智能建站', 'AI website builder'), description: text('构建你的品牌数字空间', 'Build your brand presence'), href: '/ai-leads/workspace?agent=website' },
-        { key: 'social', title: text('AI新媒体运营', 'AI social media'), description: text('从内容灵感到运营计划', 'From ideas to content plans'), href: '/ai-leads/workspace?agent=social' },
+        { key: 'website', title: text('AI智能建站', 'AI website builder'), description: text('构建你的品牌数字空间', 'Build your brand presence'), href: '/ai-leads' },
+        { key: 'social', title: text('AI新媒体运营', 'AI social media'), description: text('从内容灵感到运营计划', 'From ideas to content plans'), href: '/ai-leads' },
         { key: 'tools', title: text('AI数字软件工具', 'AI digital tools'), description: text('让日常工作更高效', 'Make everyday work easier'), href: '/tools' },
         { key: 'account', title: text('AI数字服务', 'AI digital services'), description: text('AI会员、账号与数字商品，一站选购', 'Shop AI memberships, accounts and digital products'), href: '/?channel=mall#channel-content' },
         { key: 'technical', title: text('在线／上门技术服务', 'Remote & on-site support'), description: text('在线咨询与上门支持，专业解决技术问题', 'Expert technical help, remotely and on site'), href: '/?channel=technical#channel-content' },

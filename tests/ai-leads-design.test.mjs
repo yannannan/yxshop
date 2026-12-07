@@ -12,14 +12,17 @@ import * as workspaceDesign from '../lib/ai-workspace-design.ts';
 import * as tools from '../lib/tool-services.ts';
 import * as homepage from '../lib/homepage-display.ts';
 import * as logos from '../lib/tool-logos.ts';
+import * as leadsNavigation from '../lib/ai-leads-navigation.ts';
+import * as siteStyles from '../lib/site-style.ts';
 
 const require = createRequire(import.meta.url);
 function load(file, mocks = {}, globals = {}) {
   const exports = {}, code = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
-  vm.runInNewContext(code, { exports, Response, Request, URL, Date, console, ...globals,
+  vm.runInNewContext(code, { exports, Response, Request, URL, URLSearchParams, AbortController, Date, console,
     fetch() { throw Error('UI preview must not send collection requests'); },
+    ...globals,
     require(name) { if (name in mocks) return mocks[name];
       if (['react', 'react/jsx-runtime', '@heroicons/react/24/outline'].includes(name)) return require(name);
       if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio', './ai-acquisition-flow'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
@@ -37,17 +40,21 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}, props = {}) {
   const timerWindow = { setTimeout(fn, delay) { timers.set(++timerId, { fn, delay }); return timerId; }, clearTimeout(id) { timers.delete(id); }, matchMedia() { return { matches: false }; } };
   let effect;
   const react = { ...React, useId() { cursor++; return 'leads-ui'; }, useEffect(callback) { effect = callback; },
+    useRef(value) { const index = cursor++; if (!(index in slots)) slots[index] = { current: value }; return slots[index]; },
     useState(value) { const index = cursor++; if (!(index in slots)) slots[index] = value;
       return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }]; },
   };
   const exported = load(`../components/ai-leads-${name}.tsx`, { react,
-    './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design, '../lib/ai-workspace-design': workspaceDesign }, { window: timerWindow, ...globals });
+    './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design, '../lib/ai-workspace-design': workspaceDesign,
+    '../lib/ai-leads-navigation': leadsNavigation, './account-sign-in-dialog': { AccountSignInDialog: SignInDialog },
+    './site-style-context': { useSiteStyle: () => ({ preview: globals.sitePreview }) }, '../lib/site-style': siteStyles }, { window: timerWindow, ...globals });
   const Component = exported[name === 'workspace' ? 'AiLeadsWorkspace' : 'AiLeadsLanding'];
   return { render() { cursor = 0; return Component(props); }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; }, timers,
     tick() { const cleanup = effect?.(); const pending = [...timers.entries()][0]; if (pending) { timers.delete(pending[0]); pending[1].fn(); } cleanup?.(); },
     finishPreview() { let tree; for (let stage = 0; stage < 4; stage++) { this.tick(); tree = this.render(); } return tree; },
   };
 }
+function SignInDialog() { return null; }
 const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
 const findButton = (tree, label) => elements(tree).find(node => node.type === 'button' && text(node) === label);
@@ -86,7 +93,7 @@ test('目录预览卡片提供原生导航及预览标识，不向真实工具�
     'next/image': props => { const attributes = { ...props }; delete attributes.unoptimized; return React.createElement('img', attributes); }, '../lib/tool-services': tools,
     '../lib/homepage-display': homepage, '../lib/tool-logos': logos, './site-style-context': { useSiteStyle: () => ({ style: 'classic' }) }, './catalog-pagination': { CatalogPagination: () => null } });
   const html = markup(React.createElement(directory.ToolDirectory, { tools: [tools.aiLeadsPreviewTool] }));
-  assert.ok(html.includes('href="/ai-leads/workspace"')); assert.ok(html.includes('界面预览')); assert.ok(html.includes('/tool-icons/ai-leads.svg'));
+  assert.ok(html.includes('href="/ai-leads"')); assert.ok(!html.includes('href="/ai-leads/workspace"')); assert.ok(html.includes('界面预览')); assert.ok(html.includes('/tool-icons/ai-leads.svg'));
   assert.ok(!html.includes('data-tool-entry='));
 });
 
@@ -542,7 +549,127 @@ test('十组中英文真实截图及二十个WebP交付变体完整入库，品�
 
 
 test('宣传页客户数据入口直达数据板块，智能体深层入口继续使用原有账号工作台', async () => {
- const Page=load('../app/ai-leads/workspace/page.tsx',{'@/lib/page-seo-server':{},'@/components/ai-leads-workspace':{AiLeadsWorkspace(){}}}).default;
+ const Page=load('../app/ai-leads/workspace/page.tsx',{'@/lib/page-seo-server':{},'@/components/ai-leads-workspace':{AiLeadsWorkspace(){}}, 'next/headers':{headers:async()=>new Headers()}, 'next/navigation':{redirect(){throw Error('Authenticated user must enter workspace');}}, '@/lib/ai-leads-access':{canAccessAiLeads:async()=>true}, '@/lib/ai-leads-navigation':leadsNavigation}).default;
  for(const [query,view] of [[{view:'tasks'},'history'],[{view:'history'},'history'],[{view:'customers'},'customers'],[{view:'leads'},'leads'],[{agent:'social'},'social'],[{agent:'marketing'},'marketing'],[{agent:'website'},'website'],[{view:'unknown'},'collect']]) assert.equal((await Page({searchParams:Promise.resolve(query)})).props.initialView,view);
  assert.ok(markup(host('landing').render()).includes('/ai-leads/workspace?view=customers'));
+});
+
+const entryClick = href => ({ button: 0, preventDefault() { this.prevented = true; }, currentTarget: { getAttribute: () => href } });
+test('两种主题预览的工作台链接提前携带主题参数，登录点击不会被主题导航抢先处理', async () => {
+  for (const sitePreview of ['classic', 'tech']) {
+    const h = host('landing', 'zh-CN', { sitePreview, fetch: async () => Response.json({ authenticated: false }) });
+    const links = elements(h.render()).filter(node => node.type === 'a' && node.props.href.startsWith('/ai-leads/workspace'));
+    for (const link of links) {
+      assert.equal(siteStyles.previewHref(link.props.href, sitePreview, 'https://workspace.invalid'), link.props.href);
+      await link.props.onClick(entryClick(link.props.href));
+      assert.ok(elements(h.render()).some(node => node.type === SignInDialog));
+    }
+  }
+});
+test('宣传页每个工作台入口均检查服务器会话，游客弹出登录且成功后保留深链与主题', async () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const assigned = [], requests = [];
+    const h = host('landing', locale, { window: { location: { assign: path => assigned.push(path) } }, async fetch(url, options) {
+      requests.push({ url, options }); return Response.json({ authenticated: false });
+    } });
+    let tree = h.render();
+    const links = elements(tree).filter(node => node.type === 'a' && node.props.href.startsWith('/ai-leads/workspace'));
+    assert.equal(links.length, 7);
+    for (const link of links) {
+      const path = link.props.href + (link.props.href.includes('?') ? '&' : '?') + 'homeVersion=tech';
+      await link.props.onClick(entryClick(path)); tree = h.render();
+      const dialog = elements(tree).find(node => node.type === SignInDialog);
+      assert.ok(dialog); assert.equal(assigned.length, 0);
+      dialog.props.onSuccess(); assert.equal(assigned.pop(), path);
+      dialog.props.onClose(); tree = h.render(); assert.ok(!elements(tree).some(node => node.type === SignInDialog));
+    }
+    assert.equal(requests.length, 7);
+    for (const request of requests) { assert.equal(request.url, '/api/auth/session'); assert.equal(request.options.cache, 'no-store'); assert.equal(request.options.credentials, 'same-origin'); }
+  }
+});
+
+test('已登录直接进入工作台，身份查询失败保持宣传页并允许重试，重复点击不并发请求', async () => {
+  const assigned = []; let calls = 0, resolve;
+  const h = host('landing', 'en', { window: { location: { assign: value => assigned.push(value) } }, fetch() {
+    calls++; return new Promise(done => { resolve = done; });
+  } });
+  const start = () => elements(h.render()).find(node => node.type === 'a' && node.props.className === 'al-primary');
+  const first = start().props.onClick(entryClick('/ai-leads/workspace'));
+  await start().props.onClick(entryClick('/ai-leads/workspace')); assert.equal(calls, 1);
+  resolve(Response.json({}, { status: 503 })); await first;
+  assert.equal(assigned.length, 0); assert.ok(markup(h.render()).includes('Could not check your sign-in status'));
+  const retry = start().props.onClick(entryClick('/ai-leads/workspace?agent=website'));
+  resolve(Response.json({ authenticated: true })); await retry;
+  assert.deepEqual(assigned, ['/ai-leads/workspace?agent=website']);
+  assert.ok(!elements(h.render()).some(node => node.type === SignInDialog));
+});
+
+test('工作台页面服务端拦截游客并回到宣传页登录，保留智能体与主题，读取失败不放行', async () => {
+  let allowed = false;
+  const Page = load('../app/ai-leads/workspace/page.tsx', {
+    '@/lib/page-seo-server': {}, '@/components/ai-leads-workspace': { AiLeadsWorkspace() {} },
+    'next/headers': { headers: async () => new Headers({ cookie: 'session=test' }) },
+    'next/navigation': { redirect(path) { throw Object.assign(Error('redirect'), { path }); } },
+    '@/lib/ai-leads-access': { async canAccessAiLeads(request) { assert.equal(request.headers.get('cookie'), 'session=test'); if (allowed === 'error') throw Error('unavailable'); return allowed; } },
+    '@/lib/ai-leads-navigation': leadsNavigation,
+  }).default;
+  const query = { agent: 'website', homeVersion: 'classic' };
+  await assert.rejects(Page({ searchParams: Promise.resolve(query) }), error => {
+    const url = new URL(error.path, 'https://example.test');
+    assert.equal(url.pathname, '/ai-leads'); assert.equal(url.searchParams.get('login'), '1');
+    assert.equal(url.searchParams.get('returnTo'), '/ai-leads/workspace?agent=website&homeVersion=classic');
+    assert.equal(url.searchParams.get('homeVersion'), 'classic'); return true;
+  });
+  allowed = true; assert.equal((await Page({ searchParams: Promise.resolve(query) })).props.initialView, 'website');
+  allowed = 'error'; await assert.rejects(Page({}), /unavailable/);
+});
+
+test('工作台身份检查只接受已验证且有效的账户，禁用或不存在的用户不能进入', async () => {
+  let phone = null, status = 'active', reads = 0;
+  const access = load('../lib/ai-leads-access.ts', {
+    '@/db/setup': { getVerifiedSessionPhone: () => phone },
+    '@/db/mysql-runtime': { env: { DB: { prepare(sql) { assert.equal(sql, 'SELECT status FROM users WHERE phone=?'); reads++; return { bind(value) { assert.equal(value, phone); return this; }, async first() { return status === null ? null : { status }; } }; } } } },
+  });
+  const request = new Request('https://example.test/ai-leads/workspace');
+  assert.equal(await access.canAccessAiLeads(request), false); assert.equal(reads, 0);
+  phone = '13800000000';
+  for (const value of [null, 'disabled', 'inactive', 'active']) { status = value; assert.equal(await access.canAccessAiLeads(request), value === 'active'); }
+});
+
+test('登录回跳只允许本地工作台，外链与其他路径不能借登录弹窗跳转', async () => {
+  const Page = load('../app/ai-leads/page.tsx', { '@/lib/page-seo-server': {}, '@/components/ai-leads-landing': { AiLeadsLanding() {} }, '@/lib/ai-leads-navigation': leadsNavigation }).default;
+  for (const path of ['https://evil.test', '//evil.test', '/\\evil.test', '/admin', '/api/auth/session', '/ai-leads/workspace/../elsewhere', '/ai-leads/workspace\n']) {
+    assert.equal(leadsNavigation.aiLeadsWorkspacePath(path), '');
+    assert.equal((await Page({ searchParams: Promise.resolve({ login: '1', returnTo: path }) })).props.loginTarget, '/ai-leads/workspace');
+  }
+  assert.equal((await Page({})).props.loginTarget, undefined);
+  const target = '/ai-leads/workspace?view=tasks&homeVersion=tech';
+  assert.equal((await Page({ searchParams: Promise.resolve({ login: '1', returnTo: target }) })).props.loginTarget, target);
+  const h = host('landing', 'zh-CN', {}, { loginTarget: target });
+  assert.ok(elements(h.render()).some(node => node.type === SignInDialog));
+});
+
+test('登录弹窗沿用验证码接口，验证失败不进入后台，成功才通知账户并继续', async () => {
+  let cursor = 0, notifications = 0, successes = 0, verifyAllowed = false; const slots = [], requests = [];
+  const react = { ...React, useId: () => 'sign-in', useEffect() {}, useRef(value) { const index = cursor++; return slots[index] ??= { current: value }; }, useState(value) {
+    const index = cursor++; if (!(index in slots)) slots[index] = value; return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }];
+  } };
+  const Component = load('../components/account-sign-in-dialog.tsx', { react, './language-provider': { useI18n: () => ({ locale: 'en', t: value => value }) }, '../lib/account-client': { notifyAccountChanged() { notifications++; } } }, { async fetch(url, options) {
+    requests.push({ url, data: JSON.parse(options.body) });
+    return url.endsWith('send-code') ? Response.json({ ok: true, registered: false, demoCode: '123456' }) : verifyAllowed ? Response.json({ ok: true }) : Response.json({ message: 'Invalid code' }, { status: 400 });
+  } }).AccountSignInDialog;
+  const render = () => { cursor = 0; return Component({ onClose() {}, onSuccess() { successes++; } }); };
+  let tree = render(); change(tree, 'phone', '13800000000'); tree = render();
+  await findButton(tree, 'Send code').props.onClick();
+  // The click handler starts an async request; allow its mocked response to settle.
+  await new Promise(resolve => setImmediate(resolve)); tree = render();
+  assert.ok(elements(tree).some(node => node.props.name === 'email' && node.props.required));
+  change(tree, 'email', 'new@example.com'); tree = render();
+  elements(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve)); tree = render();
+  assert.equal(successes, 0); assert.equal(notifications, 0); assert.ok(markup(tree).includes('Invalid code'));
+  verifyAllowed = true; elements(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(successes, 1); assert.equal(notifications, 1);
+  assert.deepEqual(requests.at(-1), { url: '/api/auth/verify', data: { phone: '13800000000', code: '123456', email: 'new@example.com' } });
 });

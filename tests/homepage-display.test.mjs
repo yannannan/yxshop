@@ -736,7 +736,7 @@ test('科技版和经典版前台渲染已保存内容，自定义图片不误�
   content.tech.footer.tagline.zh = '新的页脚介绍';
   const portal = load('../components/home-portal.tsx', { './storefront-header': { StorefrontHeader: () => null }, './language-provider': { useI18n: () => ({ locale: 'zh-CN' }) } });
   const html = markup(React.createElement(portal.HomePortal, { content: content.tech }));
-  assert.ok(html.includes('智能服务导航')); assert.ok(html.includes('新的获客服务')); assert.ok(html.includes('href="/custom-leads"')); assert.ok(html.includes('src="/custom-leads.png"')); assert.ok(!html.includes('leads-spider-ai.webp')); assert.ok(html.includes('website.webp')); assert.ok(!html.includes('AI站长工具')); assert.ok(footerMarkup(content.tech.footer).includes('新的页脚介绍'));
+  assert.ok(html.includes('智能服务导航')); assert.ok(html.includes('新的获客服务')); assert.ok(html.includes('href="/ai-leads"')); assert.ok(!html.includes('href="/custom-leads"')); assert.ok(html.includes('src="/custom-leads.png"')); assert.ok(!html.includes('leads-spider-ai.webp')); assert.ok(html.includes('website.webp')); assert.ok(!html.includes('AI站长工具')); assert.ok(footerMarkup(content.tech.footer).includes('新的页脚介绍'));
   content.classic.channels[0].title.zh = '经典数字商城'; content.classic.benefits[0].title.zh = '极速交付';
   content.classic.footer.tagline.zh = '经典版服务介绍';
   const tree = storefrontHost().render({ initialConfig: { ...helpers.defaultHomepageDisplay(), content } });
@@ -855,19 +855,21 @@ test('六入口配置补齐为八入口时保留排序与隐藏状态，重复�
   assert.equal(contentHelpers.homepageContent(upgraded).tech.entries.find(entry => entry.key === 'technical').enabled, false);
 });
 
-test('首页八个功能入口直达功能，已保存的获客旧入口兼容且自定义链接保留', () => {
+test('首页智能体及已保存的旧入口先进入宣传页，其他功能保留原有入口', () => {
   const content = contentHelpers.defaultHomepageContent();
-  assert.deepEqual(content.tech.entries.map(entry => entry.href), ['/ai-leads/workspace', '/ai-operations', '/ai-leads/workspace?agent=website', '/ai-leads/workspace?agent=social', '/tools', '/?channel=mall#channel-content', '/?channel=technical#channel-content', '/account']);
+  assert.deepEqual(content.tech.entries.map(entry => entry.href), ['/ai-leads', '/ai-operations', '/ai-leads', '/ai-leads', '/tools', '/?channel=mall#channel-content', '/?channel=technical#channel-content', '/account']);
   content.tech.entries[0].href = '/ai-leads?source=home#start';
   const original = structuredClone(content);
-  assert.equal(contentHelpers.homepageContent(content).tech.entries[0].href, '/ai-leads/workspace?source=home#start');
+  assert.equal(contentHelpers.homepageContent(content).tech.entries[0].href, '/ai-leads');
   assert.deepEqual(content, original);
   content.tech.entries.find(entry => entry.key === 'personal').image = '';
   const portal = load('../components/home-portal.tsx', { './storefront-header': { StorefrontHeader: () => null }, './language-provider': { useI18n: () => ({ locale: 'zh-CN' }) } });
   const html = markup(React.createElement(portal.HomePortal, { content: content.tech }));
-  assert.ok(html.includes('href="/ai-leads/workspace?source=home#start"'));
+  assert.ok(html.includes('href="/ai-leads"')); assert.ok(!html.includes('href="/ai-leads/workspace'));
   assert.ok(html.includes('/media/home-portal/account.webp')); assert.ok(!html.includes('/media/home-portal/personal.png'));
-  for (const href of ['/custom-leads', '/ai-leads/workspace?agent=marketing', 'https://example.org/ai-leads']) assert.equal(contentHelpers.homepageEntryHref({ key: 'leads', href }), href);
+  for (const key of ['leads', 'website', 'social', 'marketing']) for (const href of ['/custom-leads', '/ai-leads/workspace?agent=marketing', 'https://example.org/ai-leads']) assert.equal(contentHelpers.homepageEntryHref({ key, href }), '/ai-leads');
+  assert.equal(contentHelpers.homepageEntryHref({ key: 'custom', href: '/ai-leads/workspace?agent=website' }), '/ai-leads');
+  assert.equal(contentHelpers.homepageEntryHref({ key: 'custom', href: '/custom-tool' }), '/custom-tool');
   assert.equal(contentHelpers.homepageEntryHref({ key: 'tools', href: '/ai-leads' }), '/ai-leads');
 });
 
