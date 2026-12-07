@@ -1,9 +1,9 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Official platform raster icons are served locally. */
-import { useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type FocusEvent, type FormEvent } from 'react';
 import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckIcon, ClockIcon, MagnifyingGlassIcon, SparklesIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
-import { acquisitionDraftError, acquisitionFields, acquisitionPlatforms, acquisitionQuantities, type AcquisitionDraft, type AcquisitionField, type AcquisitionPlatform } from '../lib/ai-leads-design';
+import { acquisitionDraftError, acquisitionDraftIssues, acquisitionStepAtPosition, acquisitionFields, acquisitionPlatforms, acquisitionQuantities, type AcquisitionDraft, type AcquisitionField, type AcquisitionIssueKey, type AcquisitionPlatform } from '../lib/ai-leads-design';
 import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, type WorkspaceProspect, type WorkspaceView } from '../lib/ai-workspace-design';
 import { WorkspaceAgentAvatar, WorkspaceIcon } from './ai-workspace-ui';
 import { WorkspaceDataPanel } from './ai-workspace-data';
@@ -22,7 +22,8 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const [preview, setPreview] = useState<AcquisitionDraft | null>(null), [history, setHistory] = useState<PreviewRecord[]>([]);
   const [run, setRun] = useState<{ draft: AcquisitionDraft; stage: number } | null>(null);
   const [configurationStep, setConfigurationStep] = useState(0);
-  const [error, setError] = useState(''), [profile, setProfile] = useState<string | null>(null);
+  const [profile, setProfile] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false), [touched, setTouched] = useState<number[]>([]);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [leads, setLeads] = useState<WorkspaceProspect[]>(sampleProspects);
   const [customers, setCustomers] = useState<WorkspaceProspect[]>(sampleCustomers);
@@ -54,6 +55,31 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     track.scrollTo({ left: track.scrollLeft + activeRect.left - trackRect.left - (track.clientWidth - activeRect.width) / 2, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [id, view, configurationStep, run]);
   useEffect(() => {
+    if (view !== 'collect' || run) return;
+    const main = document.getElementById(`${id}-workspace`);
+    if (!main) return;
+    let frame = 0;
+    function sync() {
+      frame = 0;
+      const flow = main!.querySelector('.al-flow-floating');
+      const flowBottom = flow?.getBoundingClientRect().bottom || 82;
+      const readingLine = Math.min(flowBottom + Math.max(48, Math.min(120, (window.innerHeight - flowBottom) * .2)), window.innerHeight - 48);
+      const sections = Array.from(main!.querySelectorAll<HTMLElement>('[data-acquisition-section]')).map(section => ({ step: Number(section.dataset.acquisitionSection), top: section.getBoundingClientRect().top }));
+      const atBottom = window.scrollY > 0 && Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 4;
+      const step = atBottom && sections.some(section => section.step === 4 && section.top < window.innerHeight) ? 4 : acquisitionStepAtPosition(sections, readingLine);
+      setConfigurationStep(step);
+      if (step > 0) setTouched(current => {
+        const next = [...new Set([...current, ...Array.from({ length: step }, (_, index) => index)])];
+        return next.length === current.length ? current : next;
+      });
+    }
+    function schedule() { if (!frame) frame = window.requestAnimationFrame(sync); }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    observer?.observe(main);
+    window.addEventListener('scroll', schedule, { passive: true }); window.addEventListener('resize', schedule); schedule();
+    return () => { window.cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); };
+  }, [id, view, run]);
+  useEffect(() => {
     if (!run) return;
     const timer = window.setTimeout(() => {
       if (run.stage < 3) { setRun({ ...run, stage: run.stage + 1 }); return; }
@@ -79,19 +105,40 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const samplePlatforms = preview ? acquisitionPlatforms.filter(p => preview.platforms.includes(p.id)).slice(0, 3) : [];
   const selectedProfile = samplePlatforms.find(p => p.id === profile);
   const statusNames = [['new', tx('待分类', 'Uncategorized')], ['qualified', tx('意向客户', 'Potential customer')], ['followup', tx('待跟进', 'To follow up')]];
-  function togglePlatform(value: AcquisitionPlatform) { setPlatforms(current => current.includes(value) ? current.filter(p => p !== value) : [...current, value]); }
+  const issues = acquisitionDraftIssues(draft);
+  const issueStep: Record<AcquisitionIssueKey, number> = { keyword: 0, quantity: 0, platforms: 1, marketing: 2, fields: 3 };
+  function touch(step: number) { setTouched(current => current.includes(step) ? current : [...current, step]); }
+  function leaveSection(step: number, event: FocusEvent<HTMLElement>) { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) touch(step); }
+  function issueMessage(key: AcquisitionIssueKey) {
+    if (!issues[key] || !attempted && !touched.includes(issueStep[key])) return '';
+    if (key === 'keyword') return issues[key] === 'required' ? tx('请先输入搜索关键词。', 'Enter a search keyword first.') : tx('搜索关键词最多 80 个字符，请缩短后重试。', 'Keep your search keyword within 80 characters.');
+    if (key === 'quantity') return tx('请选择有效的采集数量：10、20、50、100 或 200 条。', 'Choose a valid quantity: 10, 20, 50, 100 or 200 leads.');
+    if (key === 'platforms') return issues[key] === 'required' ? tx('请至少选择一个平台。', 'Select at least one platform.') : tx('平台选择无效，请重新选择。', 'Invalid platform selection. Select your platforms again.');
+    if (key === 'fields') return issues[key] === 'required' ? tx('请至少选择一个展示字段。', 'Select at least one data field.') : tx('展示字段无效，请重新选择。', 'Invalid data fields. Select your fields again.');
+    return tx('营销内容过长，请控制在 500 个字符以内。', 'Keep your combined marketing focus within 500 characters.');
+  }
+  const messages = { keyword: issueMessage('keyword'), quantity: issueMessage('quantity'), platforms: issueMessage('platforms'), marketing: issueMessage('marketing'), fields: issueMessage('fields') };
+  const stepIssues = [messages.keyword || messages.quantity, messages.platforms, messages.marketing, messages.fields, ''];
+  function togglePlatform(value: AcquisitionPlatform) { touch(1); setPlatforms(current => current.includes(value) ? current.filter(p => p !== value) : [...current, value]); }
   function submit(event: FormEvent) {
     event.preventDefault();
     if (run) return;
     const invalid = acquisitionDraftError(draft);
-    if (invalid) { setError(invalid === 'keyword' ? tx('请先输入搜索关键词。', 'Enter a search keyword first.') : invalid === 'platforms' ? tx('请至少选择一个平台。', 'Select at least one platform.') : tx('请至少选择一个展示字段。', 'Select at least one data field.')); return; }
+    setAttempted(true);
+    if (invalid) {
+      setConfigurationStep(issueStep[invalid]);
+      const input = event.currentTarget?.querySelector<HTMLElement>(`[name="${invalid}"]`);
+      input?.focus({ preventScroll: true });
+      input?.closest('[data-acquisition-section]')?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
     const next = { ...draft, keyword: keyword.trim(), platforms: [...platforms], fields: [...fields] };
-    setRun({ draft: next, stage: 0 }); setError('');
+    setRun({ draft: next, stage: 0 });
   }
   function restore(record: PreviewRecord) {
     setRun(null);
     setKeyword(record.draft.keyword); setQuantity(record.draft.quantity); setPlatforms([...record.draft.platforms]); setFields([...record.draft.fields]);
-    setTopics([]); setCustomTopic(record.draft.marketing); setPreview(record.draft); setStatuses({}); setProfile(null); setError(''); setView('collect');
+    setTopics([]); setCustomTopic(record.draft.marketing); setPreview(record.draft); setStatuses({}); setProfile(null); setView('collect'); setAttempted(false); setTouched([]);
   }
   function sampleValue(field: AcquisitionField, index: number) {
     if (field === 'name') return tx(`企业线索示例 ${index + 1}`, `Sample business lead ${index + 1}`);
@@ -128,20 +175,20 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       <div className="ag-sidebar-footer"><a href="/ai-leads"><WorkspaceIcon name="back" />{tx('返回产品介绍', 'Product overview')}</a><span>{tx('设计预览', 'Design preview')}</span></div>
     </aside>
     <main className="al-workspace-main ag-main" id={`${id}-workspace`} data-workspace-view={view}>
-      {view === 'collect' && <AcquisitionFlow draft={draft} preview={preview} stage={run?.stage ?? null} activeStep={configurationStep} locale={locale} onStop={() => setRun(null)} resultsId={`${id}-results`} />}
+      {view === 'collect' && <AcquisitionFlow draft={draft} preview={preview} stage={run?.stage ?? null} activeStep={configurationStep} locale={locale} onStop={() => setRun(null)} issues={stepIssues} resultsId={`${id}-results`} />}
       <div className="ag-workspace-intro"><header className="al-workspace-heading ag-workspace-heading"><div><span className="ag-eyebrow">{view === 'leads' || view === 'customers' ? 'PLATFORM DATA' : 'AGENT WORKSPACE'}</span><h1>{heading}</h1><p>{description}</p></div><span className="ag-badge ag-preview-badge">{tx('交互设计预览', 'Interactive prototype')}</span></header>
       {(view === 'collect' || view === 'history') && <div className="ag-subnav"><div className="ag-tabs"><button type="button" aria-pressed={view === 'collect'} onClick={() => setView('collect')}>{tx('获客配置', 'Prospecting criteria')}</button><button type="button" aria-pressed={view === 'history'} title={tx('回看本次页面生成的示例方案，刷新后清空', 'Review sample plans from this session; cleared on reload')} onClick={() => setView('history')}>{tx('预览记录', 'Preview history')}{history.length > 0 && <span className="ag-tab-count">{history.length}</span>}</button></div><span className="ag-muted">{tx('检索 → 分析 → 线索', 'Discover → Analyze → Leads')}</span></div>}</div>
-      {view === 'collect' && <div className="al-conditions-layout"><form className="al-panel al-conditions" onSubmit={submit} aria-busy={Boolean(run)} aria-labelledby={`${id}-conditions`}>
+      {view === 'collect' && <div className="al-conditions-layout"><form className="al-panel al-conditions" noValidate onSubmit={submit} aria-busy={Boolean(run)} aria-labelledby={`${id}-conditions`}>
         <header className="al-panel-header"><span><AdjustmentsHorizontalIcon /><h2 id={`${id}-conditions`}>{tx('获客条件', 'Prospecting criteria')}</h2></span><small>{tx('定义范围，聚焦目标', 'Set your scope. Find your focus.')}</small></header>
-        <div className="al-conditions-body"><fieldset className="al-config-inputs" disabled={Boolean(run)}><div className="al-search-row" onFocusCapture={() => setConfigurationStep(0)}><label htmlFor={`${id}-keyword`}>{tx('搜索关键词', 'Search keywords')}<span className="al-input-icon"><MagnifyingGlassIcon /><input id={`${id}-keyword`} name="keyword" maxLength={80} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder={tx('例如：眼科设备、electric bicycle', 'e.g. ophthalmic equipment, electric bicycle')} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={error && !keyword.trim() ? true : undefined} /></span></label><label htmlFor={`${id}-quantity`}>{tx('每次采集数量', 'Leads per collection')}<select id={`${id}-quantity`} value={quantity} onChange={e => setQuantity(Number(e.target.value))}>{acquisitionQuantities.map(n => <option key={n} value={n}>{n}{tx(' 条', ' leads')}</option>)}</select></label></div>
-        <fieldset className="al-fieldset" onFocusCapture={() => setConfigurationStep(1)}><legend><b>01</b>{tx('平台选择', 'Choose platforms')}</legend><div className="al-platform-controls"><div className="al-segment" role="group" aria-label={tx('筛选平台区域', 'Filter platform region')}>{[['all', tx('全部', 'All')], ['china', tx('国内', 'China')], ['global', tx('海外', 'International')]].map(([value, label]) => <button type="button" key={value} aria-pressed={region === value} onClick={() => setRegion(value)}>{label}</button>)}</div><span>{tx('已选', 'Selected')} {platforms.length}<button type="button" onClick={() => setPlatforms([])}>{tx('清空', 'Clear')}</button></span></div>
-        <div className="al-platform-options">{visiblePlatforms.map(p => <label className={platforms.includes(p.id) ? 'is-checked' : ''} key={p.id}><input type="checkbox" name="platforms" value={p.id} checked={platforms.includes(p.id)} onChange={() => togglePlatform(p.id)} /><span className="al-platform-mark" style={{ '--al-platform': p.color } as CSSProperties}><img src={p.logo} alt="" width={24} height={24} /></span><span>{locale === 'en' ? p.en : p.zh}</span></label>)}</div></fieldset>
-        <fieldset className="al-fieldset" onFocusCapture={() => setConfigurationStep(2)}><legend><b>02</b>{tx('营销内容', 'Marketing focus')}</legend><p>{tx('选择业务方向，或补充你希望关注的产品、行业与合作类型。', 'Choose your focus or add products, industries and partnership types.')}</p><div className="al-topic-options">{[['眼科设备', 'Ophthalmic equipment'], ['电动车', 'Electric vehicles'], ['工业机械', 'Industrial machinery'], ['代理商／经销商', 'Agents / distributors']].map(([zh, en]) => <label key={zh}><input type="checkbox" checked={topics.includes(tx(zh, en))} onChange={() => setTopics(current => current.includes(tx(zh, en)) ? current.filter(t => t !== tx(zh, en)) : [...current, tx(zh, en)])} />{tx(zh, en)}</label>)}</div><input name="marketing" aria-label={tx('自定义营销内容', 'Custom marketing focus')} maxLength={180} value={customTopic} onChange={e => setCustomTopic(e.target.value)} placeholder={tx('补充营销内容，例如：医疗采购、出口贸易、渠道合作', 'Add a focus, e.g. medical purchasing, export trade, channel partnerships')} /></fieldset>
-        <fieldset className="al-fieldset" onFocusCapture={() => setConfigurationStep(3)}><legend><b>03</b>{tx('数据精度与展示字段', 'Data detail and fields')}</legend><p>{tx('选择希望在线索中展示的信息，默认包含头像与账号名称。', 'Choose the information to display. Avatar and account name are selected by default.')}</p><div className="al-data-options">{acquisitionFields.map(field => <label key={field.id}><input type="checkbox" name="fields" value={field.id} checked={fields.includes(field.id)} onChange={() => setFields(current => current.includes(field.id) ? current.filter(f => f !== field.id) : [...current, field.id])} />{locale === 'en' ? field.en : field.zh}</label>)}</div></fieldset>
-        {error && <p id={`${id}-error`} role="alert" className="al-form-error">{error}</p>}</fieldset></div>
+        <div className="al-conditions-body"><fieldset className="al-config-inputs" disabled={Boolean(run)}><div className="al-search-row" data-acquisition-section="0" onFocusCapture={() => setConfigurationStep(0)} onBlurCapture={event => leaveSection(0, event)}><label htmlFor={`${id}-keyword`}>{tx('搜索关键词', 'Search keywords')}<span className="al-input-icon"><MagnifyingGlassIcon /><input id={`${id}-keyword`} name="keyword" maxLength={80} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder={tx('例如：眼科设备、electric bicycle', 'e.g. ophthalmic equipment, electric bicycle')} aria-describedby={messages.keyword || !keyword.trim() ? `${id}-keyword-feedback` : undefined} aria-invalid={Boolean(messages.keyword)} /></span></label><label htmlFor={`${id}-quantity`}>{tx('每次采集数量', 'Leads per collection')}<select id={`${id}-quantity`} name="quantity" aria-invalid={Boolean(messages.quantity)} aria-describedby={messages.quantity ? `${id}-quantity-feedback` : undefined} value={quantity} onChange={e => setQuantity(Number(e.target.value))}>{acquisitionQuantities.map(n => <option key={n} value={n}>{n}{tx(' 条', ' leads')}</option>)}</select></label>{(messages.keyword || messages.quantity || !keyword.trim()) && <div className="al-search-feedback"><p id={`${id}-keyword-feedback`} className="al-section-feedback" data-tone={messages.keyword ? 'error' : 'hint'}>{messages.keyword || (!keyword.trim() ? tx('必填：请输入产品、行业或目标客户关键词。', 'Required: enter a product, industry or target customer keyword.') : '')}</p><p id={`${id}-quantity-feedback`} className="al-section-feedback" data-tone="error">{messages.quantity}</p></div>}</div>
+        <fieldset className="al-fieldset" data-acquisition-section="1" data-invalid={Boolean(messages.platforms)} aria-describedby={messages.platforms ? `${id}-platforms-feedback` : undefined} onFocusCapture={() => setConfigurationStep(1)} onBlurCapture={event => leaveSection(1, event)}><legend><b>01</b>{tx('平台选择', 'Choose platforms')}</legend><div className="al-platform-controls"><div className="al-segment" role="group" aria-label={tx('筛选平台区域', 'Filter platform region')}>{[['all', tx('全部', 'All')], ['china', tx('国内', 'China')], ['global', tx('海外', 'International')]].map(([value, label]) => <button type="button" key={value} aria-pressed={region === value} onClick={() => setRegion(value)}>{label}</button>)}</div><span>{tx('已选', 'Selected')} {platforms.length}<button type="button" onClick={() => { touch(1); setPlatforms([]); }}>{tx('清空', 'Clear')}</button></span></div>
+        <div className="al-platform-options">{visiblePlatforms.map(p => <label className={platforms.includes(p.id) ? 'is-checked' : ''} key={p.id}><input type="checkbox" name="platforms" value={p.id} checked={platforms.includes(p.id)} onChange={() => togglePlatform(p.id)} /><span className="al-platform-mark" style={{ '--al-platform': p.color } as CSSProperties}><img src={p.logo} alt="" width={24} height={24} /></span><span>{locale === 'en' ? p.en : p.zh}</span></label>)}</div>{messages.platforms && <p id={`${id}-platforms-feedback`} className="al-section-feedback" data-tone="error">{messages.platforms}</p>}</fieldset>
+        <fieldset className="al-fieldset" data-acquisition-section="2" data-invalid={Boolean(messages.marketing)} aria-describedby={messages.marketing ? `${id}-marketing-feedback` : undefined} onFocusCapture={() => setConfigurationStep(2)} onBlurCapture={event => leaveSection(2, event)}><legend><b>02</b>{tx('营销内容', 'Marketing focus')}</legend><p>{tx('选择业务方向，或补充你希望关注的产品、行业与合作类型。', 'Choose your focus or add products, industries and partnership types.')}</p><div className="al-topic-options">{[['眼科设备', 'Ophthalmic equipment'], ['电动车', 'Electric vehicles'], ['工业机械', 'Industrial machinery'], ['代理商／经销商', 'Agents / distributors']].map(([zh, en]) => <label key={zh}><input type="checkbox" checked={topics.includes(tx(zh, en))} onChange={() => setTopics(current => current.includes(tx(zh, en)) ? current.filter(t => t !== tx(zh, en)) : [...current, tx(zh, en)])} />{tx(zh, en)}</label>)}</div><input name="marketing" aria-label={tx('自定义营销内容', 'Custom marketing focus')} maxLength={180} value={customTopic} onChange={e => setCustomTopic(e.target.value)} placeholder={tx('补充营销内容，例如：医疗采购、出口贸易、渠道合作', 'Add a focus, e.g. medical purchasing, export trade, channel partnerships')} aria-invalid={Boolean(messages.marketing)} aria-describedby={`${id}-marketing-feedback`} /><p id={`${id}-marketing-feedback`} className="al-section-feedback" data-tone={messages.marketing ? 'error' : 'hint'}>{messages.marketing || (!draft.marketing ? tx('可选：未补充营销方向时，将按搜索关键词匹配。', 'Optional: keyword matching is used when no marketing focus is added.') : tx('已补充营销方向。', 'Marketing focus added.'))}</p></fieldset>
+        <fieldset className="al-fieldset" data-acquisition-section="3" data-invalid={Boolean(messages.fields)} aria-describedby={messages.fields ? `${id}-fields-feedback` : undefined} onFocusCapture={() => setConfigurationStep(3)} onBlurCapture={event => leaveSection(3, event)}><legend><b>03</b>{tx('数据精度与展示字段', 'Data detail and fields')}</legend><p>{tx('选择希望在线索中展示的信息，默认包含头像与账号名称。', 'Choose the information to display. Avatar and account name are selected by default.')}</p><div className="al-data-options">{acquisitionFields.map(field => <label key={field.id}><input type="checkbox" name="fields" value={field.id} checked={fields.includes(field.id)} onChange={() => { touch(3); setFields(current => current.includes(field.id) ? current.filter(f => f !== field.id) : [...current, field.id]); }} />{locale === 'en' ? field.en : field.zh}</label>)}</div>{messages.fields && <p id={`${id}-fields-feedback`} className="al-section-feedback" data-tone="error">{messages.fields}</p>}</fieldset>
+        </fieldset></div>
         <footer className="al-conditions-footer"><span><CheckIcon />{tx('本次为方案预览，不消耗积分', 'Preview only. No points used.')}</span><button className="al-primary" type="submit" disabled={Boolean(run)}><SparklesIcon />{run ? tx('正在演示流程…', 'Running demo…') : tx('预览获客方案', 'Preview prospecting plan')}<ArrowRightIcon /></button></footer>
       </form></div>}
-      {view === 'collect' && <section className="al-panel al-results" aria-labelledby={`${id}-results`}><header className="al-panel-header"><span><UserGroupIcon /><h2 id={`${id}-results`}>{tx('线索结果预览', 'Sample lead preview')}</h2></span><small>{preview ? `${samplePlatforms.length} ${tx('条示例', 'sample leads')}` : tx('等待预览', 'Awaiting preview')}</small></header>
+      {view === 'collect' && <section className="al-panel al-results" data-acquisition-section="4" aria-labelledby={`${id}-results`}><header className="al-panel-header"><span><UserGroupIcon /><h2 id={`${id}-results`}>{tx('线索结果预览', 'Sample lead preview')}</h2></span><small>{preview ? `${samplePlatforms.length} ${tx('条示例', 'sample leads')}` : tx('等待预览', 'Awaiting preview')}</small></header>
         {!preview ? <div className="al-empty"><MagnifyingGlassIcon /><h3>{tx('先定义目标，再发现机会。', 'Define your target. Explore the possibilities.')}</h3><p>{tx('在获客工作台输入关键词并预览方案，这里将展示示例线索。', 'Enter a keyword in the workspace and preview a plan to see sample leads here.')}</p></div> : <><p className="al-result-caption" role="status">{tx('以下为最近一次已完成的方案预览，最多3条结构示例；修改条件后需重新预览。不代表真实采集结果或所选采集数量。', 'Below is the last completed preview, with up to 3 illustrative rows. Preview again after changing criteria. These are not real collection results or the requested collection volume.')}</p><div className="al-table-scroll"><table><thead><tr>{preview.fields.map(field => <th key={field}>{locale === 'en' ? acquisitionFields.find(f => f.id === field)!.en : acquisitionFields.find(f => f.id === field)!.zh}</th>)}<th>{tx('来源平台', 'Platform')}</th><th>{tx('线索分类', 'Category')}</th><th>{tx('操作', 'Action')}</th></tr></thead><tbody>{samplePlatforms.map((p, index) => <tr key={p.id}>{preview.fields.map(field => <td key={field}>{field === 'avatar' ? <span className="al-sample-avatar" aria-label={tx('示例头像', 'Sample avatar')}>0{index + 1}</span> : sampleValue(field, index)}</td>)}<td><span className="al-table-platform"><i style={{ color: p.color }}>{p.mark}</i>{locale === 'en' ? p.en : p.zh}</span></td><td><select aria-label={`${locale === 'en' ? p.en : p.zh} ${tx('线索分类', 'lead category')}`} value={statuses[p.id] || 'new'} onChange={e => setStatuses(current => ({ ...current, [p.id]: e.target.value }))}>{statusNames.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td><button className="al-table-action" type="button" onClick={() => setProfile(p.id)}>{tx('查看画像', 'View profile')}<ArrowRightIcon /></button></td></tr>)}</tbody></table></div></>}
       </section>}
       {view === 'collect' && preview && selectedProfile && <section className="al-panel al-profile" aria-labelledby={`${id}-profile`}><header className="al-panel-header"><span><SparklesIcon /><h2 id={`${id}-profile`}>{tx('客户画像示例', 'Sample customer profile')}</h2></span><button className="al-icon-button" type="button" aria-label={tx('关闭客户画像', 'Close customer profile')} onClick={() => setProfile(null)}><XMarkIcon /></button></header><div className="al-profile-body"><div><span className="al-mode-badge">{tx('演示资料', 'Sample data')}</span><h3>{tx('渠道合作型客户', 'Channel partnership prospect')}</h3><p>{tx('用于展示客户画像的组织方式，不是真实用户信息。', 'An example of a customer profile structure, not a real person or business.')}</p></div><dl><div><dt>{tx('检索关键词', 'Search keyword')}</dt><dd>{preview.keyword}</dd></div><div><dt>{tx('来源平台', 'Source platform')}</dt><dd>{locale === 'en' ? selectedProfile.en : selectedProfile.zh}</dd></div><div><dt>{tx('业务方向', 'Business focus')}</dt><dd>{preview.marketing || tx('尚未补充', 'Not specified')}</dd></div>{preview.fields.filter(f => f !== 'avatar').map(field => <div key={field}><dt>{locale === 'en' ? acquisitionFields.find(f => f.id === field)!.en : acquisitionFields.find(f => f.id === field)!.zh}</dt><dd>{sampleValue(field, samplePlatforms.findIndex(p => p.id === profile))}</dd></div>)}</dl></div></section>}

@@ -24,9 +24,23 @@ export type AcquisitionPlatform = typeof acquisitionPlatforms[number]['id'];
 export type AcquisitionField = typeof acquisitionFields[number]['id'];
 export type AcquisitionDraft = { keyword: string; quantity: number; platforms: AcquisitionPlatform[]; marketing: string; fields: AcquisitionField[] };
 export const acquisitionQuantities = [10, 20, 50, 100, 200];
-export function acquisitionDraftError(draft: AcquisitionDraft): 'keyword' | 'platforms' | 'fields' | null {
-  if (!draft.keyword.trim()) return 'keyword';
-  if (!draft.platforms.length) return 'platforms';
-  if (!draft.fields.length) return 'fields';
-  return null;
+export type AcquisitionIssueKey = 'keyword' | 'quantity' | 'platforms' | 'marketing' | 'fields';
+export function acquisitionDraftIssues(draft: AcquisitionDraft): Partial<Record<AcquisitionIssueKey, 'required' | 'tooLong' | 'invalid'>> {
+  const issues: ReturnType<typeof acquisitionDraftIssues> = {};
+  if (!draft.keyword.trim()) issues.keyword = 'required';
+  else if (draft.keyword.trim().length > 80) issues.keyword = 'tooLong';
+  if (!acquisitionQuantities.includes(draft.quantity)) issues.quantity = 'invalid';
+  if (!draft.platforms.length) issues.platforms = 'required';
+  else if (draft.platforms.some(id => !acquisitionPlatforms.some(platform => platform.id === id))) issues.platforms = 'invalid';
+  if (draft.marketing.length > 500) issues.marketing = 'tooLong';
+  if (!draft.fields.length) issues.fields = 'required';
+  else if (draft.fields.some(id => !acquisitionFields.some(field => field.id === id))) issues.fields = 'invalid';
+  return issues;
+}
+export function acquisitionDraftError(draft: AcquisitionDraft): AcquisitionIssueKey | null {
+  return (Object.keys(acquisitionDraftIssues(draft))[0] as AcquisitionIssueKey | undefined) || null;
+}
+// Follow the last section that has reached the reading line beneath the sticky workflow.
+export function acquisitionStepAtPosition(sections: ReadonlyArray<{ step: number; top: number }>, readingLine: number): number {
+  return sections.reduce((current, section) => section.top <= readingLine ? section.step : current, 0);
 }

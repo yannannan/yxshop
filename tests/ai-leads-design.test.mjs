@@ -279,13 +279,56 @@ test('停止演示和组件卸载清理定时器，不产生未完成记录，�
 
 test('英文AI流程使用原始关键词，切换语言保留进度，恢复旧方案不会继续旧任务', () => {
   const h = host('workspace', 'en'); let tree = h.render(); change(tree, 'keyword', '眼科设备'); tree = h.render(); submit(tree); tree = h.render();
-  assert.ok(markup(tree).includes('AI prospecting workflow')); assert.ok(markup(tree).includes('Simulation only'));
+  assert.ok(markup(tree).includes('Operation progress')); assert.ok(markup(tree).includes('Stop demo'));
   h.tick(); tree = h.render(); h.setLocale('zh-CN'); tree = h.render(); assert.equal(flow(tree).props.stage, 1);
   for (let i = 0; i < 3; i++) { h.tick(); tree = h.render(); }
   assert.equal(flow(tree).props.preview.keyword, '眼科设备');
   submit(tree); tree = h.render(); const cleanup = h.mountEffect();
   findButton(tree, '预览记录1').props.onClick(); tree = h.render(); findButton(tree, '查看方案').props.onClick(); cleanup(); tree = h.render();
   assert.equal(flow(tree).props.stage, null); assert.equal(h.timers.size, 0); assert.ok(markup(tree).includes('data-flow-state="complete"'));
+});
+
+test('缺失项分别在所属板块下提示，修正后清除，营销方向可留空', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    findButton(tree, locale === 'en' ? 'Clear' : '清空').props.onClick(); tree = h.render();
+    for (const name of ['avatar', 'name']) { elements(tree).find(node => node.props.name === 'fields' && node.props.value === name).props.onChange(); tree = h.render(); }
+    submit(tree); tree = h.render();
+    for (const [step, key] of [[0, 'keyword'], [1, 'platforms'], [3, 'fields']]) {
+      const section = elements(tree).find(node => node.props['data-acquisition-section'] === String(step));
+      const message = elements(section).find(node => node.props.id === 'leads-ui-' + key + '-feedback');
+      assert.ok(message); assert.equal(message.props['data-tone'], 'error'); assert.ok(text(message).length > 5);
+      assert.ok(flow(tree).props.issues[step]);
+    }
+    assert.equal(flow(tree).props.stage, null);
+    change(tree, 'keyword', '渠道合作'); tree = h.render();
+    elements(tree).find(node => node.props.name === 'platforms' && node.props.value === 'facebook').props.onChange(); tree = h.render();
+    elements(tree).find(node => node.props.name === 'fields' && node.props.value === 'name').props.onChange(); tree = h.render();
+    assert.ok(flow(tree).props.issues.every(value => !value));
+    submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0); tree = h.finishPreview();
+    assert.equal(flow(tree).props.preview.marketing, '');
+  }
+});
+
+test('校验拒绝过长关键词、不支持的数量与失效字段，允许中英文正常检索', () => {
+  const draft = { keyword: '医疗 equipment', quantity: 20, platforms: ['facebook'], marketing: '', fields: ['name'] };
+  assert.deepEqual(design.acquisitionDraftIssues(draft), {});
+  assert.equal(design.acquisitionDraftIssues({ ...draft, keyword: ' '.repeat(5) }).keyword, 'required');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, keyword: '字'.repeat(81) }).keyword, 'tooLong');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, quantity: NaN }).quantity, 'invalid');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, quantity: 999 }).quantity, 'invalid');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, platforms: ['removed-platform'] }).platforms, 'invalid');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, fields: ['removed-field'] }).fields, 'invalid');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, marketing: 'a'.repeat(501) }).marketing, 'tooLong');
+});
+
+test('滚动读线按板块位置选择当前步骤，向上滚动可返回，不把浏览标记为执行完成', () => {
+  const sections = [{ step: 0, top: 100 }, { step: 1, top: 250 }, { step: 2, top: 800 }, { step: 3, top: 1100 }, { step: 4, top: 1450 }];
+  for (const [line, expected] of [[0, 0], [249, 0], [250, 1], [900, 2], [1200, 3], [1500, 4], [300, 1], [100, 0]]) assert.equal(design.acquisitionStepAtPosition(sections, line), expected);
+  const h = host(); let tree = h.render();
+  elements(tree).find(node => node.props['data-acquisition-section'] === '3').props.onFocusCapture(); tree = h.render();
+  assert.equal(flow(tree).props.activeStep, 3); assert.equal(flow(tree).props.stage, null); assert.equal(flow(tree).props.preview, null);
+  const html = markup(tree); assert.ok(html.includes('当前查看')); assert.ok(!html.includes('data-flow-state="complete"'));
 });
 
 
