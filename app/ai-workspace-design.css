@@ -52,6 +52,7 @@
 .ag-sidebar-panel .ag-data-nav .ag-nav-heading { margin-bottom:3px; }
 .ag-sidebar-panel .ag-data-nav>button { min-height:60px; gap:12px; padding:14px; border-radius:12px; font-weight:600; }
 .ag-sidebar-panel .ag-data-nav>button>small { min-width:26px; padding:2px 6px; border-radius:6px; font-size:12px; }
+.al-agent-workspace .al-task-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px 16px; }
 .ag-sidebar-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-shrink:0; padding:0 4px; }
 .ag-sidebar-footer>span { color:#98aecb; font-size:11px; white-space:nowrap; }
 .ag-sidebar-footer>a { display:flex; align-items:center; gap:7px; color:#b5cae6; font-size:13px; }

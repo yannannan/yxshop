@@ -51,6 +51,12 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}, props = {}) {
 const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
 const findButton = (tree, label) => elements(tree).find(node => node.type === 'button' && text(node) === label);
+function openTaskStrategies(h, tree, locale = 'zh-CN') {
+  elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'data').props.onClick();
+  tree = h.render();
+  elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === (locale === 'en' ? 'My task strategies' : '我的任务策略')).props.onClick();
+  return h.render();
+}
 const change = (tree, name, value) => elements(tree).find(node => ['input', 'textarea'].includes(node.type) && node.props.name === name).props.onChange({ target: { value } });
 const submit = tree => elements(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
 
@@ -212,8 +218,8 @@ test('工作台默认头像与名称、数量选择与营销条件均可用，�
   submit(tree); tree = h.render(); tree = h.finishPreview(); const html = markup(tree);
   assert.ok(html.includes('contact@example.com')); assert.ok(html.includes('海外代理商')); assert.ok(html.includes('最多3条结构示例')); assert.ok(html.includes('待接入'));
   assert.equal(elements(tree).filter(node => node.type === 'tbody').flatMap(node => elements(node).filter(node => node.type === 'tr')).length, 3);
-  findButton(tree, '预览记录1').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('100 条 / 次')); assert.ok(markup(tree).includes('眼科设备'));
-  findButton(tree, '查看方案').props.onClick(); tree = h.render(); assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '眼科设备');
+  tree = openTaskStrategies(h, tree); assert.ok(markup(tree).includes('100 条 / 次')); assert.ok(markup(tree).includes('眼科设备'));
+  findButton(tree, '载入策略').props.onClick(); tree = h.render(); assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '眼科设备');
   findButton(tree, '查看画像').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('客户画像示例'));
   const status = elements(tree).find(node => node.type === 'select' && node.props['aria-label']?.includes('线索分类'));
   status.props.onChange({ target: { value: 'followup' } }); tree = h.render();
@@ -258,12 +264,40 @@ test('数据深链默认打开数据页签，智能体深链默认打开智能�
   for (const initialView of ['collect', 'history', 'social', 'marketing', 'website', 'leads', 'customers']) {
     const tree = host('workspace', 'en', {}, { initialView }).render();
     const selected = elements(tree).find(node => node.props.role === 'tab' && node.props['aria-selected']);
-    const section = ['leads', 'customers'].includes(initialView) ? 'data' : 'agents';
+    const section = ['leads', 'customers', 'history'].includes(initialView) ? 'data' : 'agents';
     assert.equal(selected.props['data-sidebar-section'], section);
     assert.equal(selected.props.tabIndex, 0);
     assert.equal(elements(tree).find(node => node.type === 'main').props['data-workspace-view'], initialView);
     const panel = elements(tree).find(node => node.props.id === selected.props['aria-controls']);
     assert.equal(panel.props['aria-labelledby'], selected.props.id); assert.equal(panel.props.hidden, false);
+  }
+});
+
+test('创建挖掘任务移除右上切换，策略列表位于获客数据并可载入配置返回创建界面', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const taskLabel = locale === 'en' ? 'My task strategies' : '我的任务策略';
+    const createLabel = locale === 'en' ? 'Create discovery task' : '创建挖掘任务';
+    const nav = () => elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === taskLabel);
+    assert.ok(elements(tree).some(node => node.type === 'h2' && text(node) === createLabel));
+    assert.ok(!elements(tree).some(node => node.props.className === 'ag-subnav'));
+    assert.ok(!findButton(tree, locale === 'en' ? 'Preview history' : '预览记录'));
+    change(tree, 'keyword', '渠道合作'); tree = h.render();
+    tree = openTaskStrategies(h, tree, locale);
+    assert.equal(nav().props['aria-current'], 'page');
+    assert.ok(elements(tree).some(node => node.type === 'h1' && text(node) === taskLabel));
+    assert.equal(elements(tree).find(node => node.props.role === 'tab' && node.props['aria-selected']).props['data-sidebar-section'], 'data');
+    assert.ok(markup(tree).includes(locale === 'en' ? 'No task strategies yet' : '还没有任务策略'));
+    findButton(tree, createLabel).props.onClick(); tree = h.render();
+    assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '渠道合作');
+    submit(tree); tree = h.render(); tree = h.finishPreview();
+    tree = openTaskStrategies(h, tree, locale);
+    assert.equal(text(elements(nav()).find(node => node.type === 'small')), '1');
+    findButton(tree, locale === 'en' ? 'Load strategy' : '载入策略').props.onClick(); tree = h.render();
+    assert.equal(elements(tree).find(node => node.props.role === 'tab' && node.props['aria-selected']).props['data-sidebar-section'], 'agents');
+    assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '渠道合作');
+    elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'data').props.onClick(); tree = h.render();
+    assert.equal(nav().props['aria-current'], 'page');
   }
 });
 
@@ -306,10 +340,10 @@ test('AI流程跟随当前配置，完成预览后才生成记录与线索，重
   }
   assert.equal(flow(tree).props.stage, null); assert.ok(markup(tree).includes('data-flow-state="complete"'));
   assert.ok(!elements(tree).find(node => node.props.className === 'al-config-inputs').props.disabled);
-  findButton(tree, '预览记录1').props.onClick(); tree = h.render();
+  tree = openTaskStrategies(h, tree);
   assert.equal(elements(tree).filter(node => node.type === 'article').length, 1);
   assert.ok(markup(tree).includes('仅本次会话保留，刷新后清空'));
-  findButton(tree, '查看方案').props.onClick(); tree = h.render();
+  findButton(tree, '载入策略').props.onClick(); tree = h.render();
   assert.ok(markup(tree).includes('data-flow-state="complete"'));
   change(tree, 'keyword', '新的关键词'); tree = h.render();
   assert.ok(markup(tree).includes('data-flow-state="configuring"')); assert.equal(flow(tree).props.preview.keyword, '渠道合作');
@@ -321,8 +355,8 @@ test('停止演示和组件卸载清理定时器，不产生未完成记录，�
   const cleanup = h.mountEffect(); assert.equal(h.timers.size, 1);
   flow(tree).props.onStop(); cleanup(); tree = h.render(); assert.equal(h.timers.size, 0);
   assert.equal(flow(tree).props.stage, null); assert.equal(flow(tree).props.preview, null);
-  findButton(tree, '预览记录').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('还没有预览记录'));
-  findButton(tree, '获客配置').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
+  tree = openTaskStrategies(h, tree); assert.ok(markup(tree).includes('还没有任务策略'));
+  findButton(tree, '创建挖掘任务').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
   const unmount = h.mountEffect(); unmount(); assert.equal(h.timers.size, 0);
 });
 
@@ -333,7 +367,7 @@ test('英文AI流程使用原始关键词，切换语言保留进度，恢复旧
   for (let i = 0; i < 3; i++) { h.tick(); tree = h.render(); }
   assert.equal(flow(tree).props.preview.keyword, '眼科设备');
   submit(tree); tree = h.render(); const cleanup = h.mountEffect();
-  findButton(tree, '预览记录1').props.onClick(); tree = h.render(); findButton(tree, '查看方案').props.onClick(); cleanup(); tree = h.render();
+  tree = openTaskStrategies(h, tree); findButton(tree, '载入策略').props.onClick(); cleanup(); tree = h.render();
   assert.equal(flow(tree).props.stage, null); assert.equal(h.timers.size, 0); assert.ok(markup(tree).includes('data-flow-state="complete"'));
 });
 
@@ -410,9 +444,9 @@ test('跨夜每日策略保留在方案快照和记录中，恢复后带回时�
     assert.equal(h.timers.size, 0);
     assert.ok(markup(tree).includes(locale === 'en' ? 'background scheduling is not connected' : '后台定时执行尚未接入'));
     mode('immediate').props.onChange(); tree = h.render();
-    findButton(tree, locale === 'en' ? 'Preview history1' : '预览记录1').props.onClick(); tree = h.render();
+    tree = openTaskStrategies(h, tree, locale);
     assert.ok(markup(tree).includes('21:30–03:15')); assert.ok(markup(tree).includes(locale === 'en' ? '(next day)' : '（次日）'));
-    findButton(tree, locale === 'en' ? 'View plan' : '查看方案').props.onClick(); tree = h.render();
+    findButton(tree, locale === 'en' ? 'Load strategy' : '载入策略').props.onClick(); tree = h.render();
     assert.equal(mode('daily').props.checked, true);
     assert.equal(elements(tree).find(node => node.props.name === 'startTime').props.value, '21:30');
     assert.equal(elements(tree).find(node => node.props.name === 'endTime').props.value, '03:15');
@@ -447,10 +481,10 @@ test('挖掘提示词使用多行文本域，三万字方案可预览与完整�
     assert.equal(text(elements(tree).find(node => node.props.className === 'al-prompt-count')), locale === 'en' ? '30,000 / 30,000 characters' : '30,000 / 30,000 字');
     submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
     tree = h.finishPreview(); assert.equal(flow(tree).props.preview.keyword, prompt);
-    findButton(tree, locale === 'en' ? 'Preview history1' : '预览记录1').props.onClick(); tree = h.render();
+    tree = openTaskStrategies(h, tree, locale);
     const summary = elements(tree).find(node => node.type === 'h3' && text(node) === design.summarizeAcquisitionPrompt(prompt));
     assert.ok(summary); assert.ok(text(summary).length < 100);
-    findButton(tree, locale === 'en' ? 'View plan' : '查看方案').props.onClick(); tree = h.render(); assert.equal(textarea().props.value, prompt);
+    findButton(tree, locale === 'en' ? 'Load strategy' : '载入策略').props.onClick(); tree = h.render(); assert.equal(textarea().props.value, prompt);
     change(tree, 'keyword', prompt + '字'); tree = h.render(); submit(tree); tree = h.render();
     assert.equal(flow(tree).props.stage, null); assert.equal(textarea().props['aria-invalid'], true);
     assert.ok(flow(tree).props.issues[0].includes('30,000'));
@@ -494,6 +528,6 @@ test('十组中英文真实截图及二十个WebP交付变体完整入库，品�
 
 test('宣传页客户数据入口直达数据板块，智能体深层入口继续使用原有账号工作台', async () => {
  const Page=load('../app/ai-leads/workspace/page.tsx',{'@/lib/page-seo-server':{},'@/components/ai-leads-workspace':{AiLeadsWorkspace(){}}}).default;
- for(const [query,view] of [[{view:'customers'},'customers'],[{view:'leads'},'leads'],[{agent:'social'},'social'],[{agent:'marketing'},'marketing'],[{agent:'website'},'website'],[{view:'unknown'},'collect']]) assert.equal((await Page({searchParams:Promise.resolve(query)})).props.initialView,view);
+ for(const [query,view] of [[{view:'tasks'},'history'],[{view:'history'},'history'],[{view:'customers'},'customers'],[{view:'leads'},'leads'],[{agent:'social'},'social'],[{agent:'marketing'},'marketing'],[{agent:'website'},'website'],[{view:'unknown'},'collect']]) assert.equal((await Page({searchParams:Promise.resolve(query)})).props.initialView,view);
  assert.ok(markup(host('landing').render()).includes('/ai-leads/workspace?view=customers'));
 });
