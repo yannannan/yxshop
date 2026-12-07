@@ -67,6 +67,7 @@ function openTaskStrategies(h, tree, locale = 'zh-CN') {
 const change = (tree, name, value) => elements(tree).find(node => ['input', 'textarea'].includes(node.type) && node.props.name === name).props.onChange({ target: { value } });
 const submit = tree => elements(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
 const selectFocusProduct = (tree, value) => elements(tree).find(node => node.type === 'select' && node.props.name === 'focusProduct').props.onChange({ target: { value } });
+const openFocusManagement = tree => elements(tree).find(node => node.type === 'button' && node.props.className === 'al-focus-manage').props.onClick();
 function addFocusProduct(h, tree, name, locale = 'zh-CN') {
   findButton(tree, locale === 'en' ? 'Add an interest' : '添加我的关注').props.onClick(); tree = h.render();
   change(tree, 'focusName', name); tree = h.render();
@@ -257,7 +258,7 @@ test('关注产品下拉追加勾选名称，新增时校验并自动入选，�
   assert.equal(text(footer), '返回产品介绍');
   assert.ok(!elements(tree).some(node => node.props.name === 'marketing'));
   assert.ok(!markup(tree).includes('补充营销内容')); assert.ok(!markup(tree).includes('未补充营销方向时'));
-  const choices = () => elements(elements(tree).find(node => node.props.name === 'focusProduct')).filter(node => node.type === 'option' && node.props.value !== '__manage-focus__');
+  const choices = () => elements(elements(tree).find(node => node.props.name === 'focusProduct')).filter(node => node.type === 'option');
   const selected = () => elements(tree).filter(node => node.props.name === 'focusProducts');
   assert.equal(selected().length, 0);
   selectFocusProduct(tree, 'ophthalmic'); tree = h.render();
@@ -304,7 +305,7 @@ test('关注管理删除条目时同步清理下拉和已选项，撤销恢复�
     tree = addFocusProduct(h, tree, '测试关注', locale);
     const selectedIds = () => elements(tree).filter(node => node.props.name === 'focusProducts').map(node => node.props.value);
     const originalIds = selectedIds();
-    selectFocusProduct(tree, '__manage-focus__'); tree = h.render();
+    openFocusManagement(tree); tree = h.render();
     const deletion = () => elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === (locale === 'en' ? 'Delete interest 测试关注' : '删除关注 测试关注'));
     assert.ok(elements(tree).some(node => node.type === 'h2' && text(node) === (locale === 'en' ? 'Manage my interests' : '管理我的关注')));
     deletion().props.onClick(); tree = h.render();
@@ -321,7 +322,7 @@ test('删除关注后新增项目不复用旧任务中的标识，载入旧策�
   const h = host(); let tree = h.render(); tree = addFocusProduct(h, tree, '产品 A'); tree = addFocusProduct(h, tree, '产品 B');
   change(tree, 'keyword', '产品关键词'); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
   const snapshot = flow(tree).props.preview, oldId = snapshot.focusProducts[0].id;
-  selectFocusProduct(tree, '__manage-focus__'); tree = h.render();
+  openFocusManagement(tree); tree = h.render();
   elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === '删除关注 产品 A').props.onClick(); tree = h.render();
   findButton(tree, '完成').props.onClick(); tree = h.render(); tree = addFocusProduct(h, tree, '产品 C');
   const next = elements(tree).find(node => node.type === 'option' && text(node) === '产品 C'); assert.notEqual(next.props.value, oldId);
@@ -335,15 +336,15 @@ test('删除关注后新增项目不复用旧任务中的标识，载入旧策�
 test('所有关注都可删除，列表清空仍保留管理入口并可撤销或重新添加', () => {
   const h = host('workspace', 'en'); let tree = h.render();
   for (const product of design.acquisitionFocusProducts) { selectFocusProduct(tree, product.id); tree = h.render(); }
-  selectFocusProduct(tree, '__manage-focus__'); tree = h.render();
+  openFocusManagement(tree); tree = h.render();
   for (const product of design.acquisitionFocusProducts) {
     elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === 'Delete interest ' + product.en).props.onClick(); tree = h.render();
   }
   assert.ok(markup(tree).includes('No products of interest'));
   assert.equal(elements(tree).filter(node => node.props.name === 'focusProducts').length, 0);
   const picker = elements(tree).find(node => node.props.name === 'focusProduct');
-  assert.equal(elements(picker).filter(node => node.type === 'option' && node.props.value && node.props.value !== '__manage-focus__').length, 0);
-  assert.ok(elements(tree).some(node => node.type === 'option' && node.props.value === '__manage-focus__'));
+  assert.equal(elements(picker).filter(node => node.type === 'option' && node.props.value).length, 0);
+  assert.ok(elements(tree).some(node => node.type === 'button' && node.props.className === 'al-focus-manage'));
   findButton(tree, 'Undo').props.onClick(); tree = h.render(); assert.equal(elements(tree).filter(node => node.props.name === 'focusProducts').length, 1);
   findButton(tree, 'Done').props.onClick(); tree = h.render(); tree = addFocusProduct(h, tree, 'New interest', 'en');
   assert.ok(elements(tree).some(node => node.type === 'option' && text(node) === 'New interest'));
@@ -369,6 +370,9 @@ test('关注产品不显示文字标签，新增通过独立弹窗完成并支�
     assert.ok(!elements(tree).some(node => node.type === 'label' && node.props.htmlFor === select.props.id));
     const trigger = findButton(tree, locale === 'en' ? 'Add an interest' : '添加我的关注');
     assert.equal(trigger.props['aria-haspopup'], 'dialog'); assert.equal(trigger.props['aria-expanded'], false);
+    const controls = elements(tree).find(node => node.props.className === 'al-focus-controls');
+    assert.deepEqual(elements(controls).filter(node => node.type === 'button').map(text), locale === 'en' ? ['Add an interest', 'Manage / delete interests'] : ['添加我的关注', '管理／删除关注']);
+    assert.ok(!elements(select).some(node => node.type === 'option' && /管理|Manage/.test(text(node))));
     trigger.props.onClick(); tree = h.render();
     const dialog = elements(tree).find(node => node.type === 'dialog' && node.props.className === 'al-focus-dialog');
     assert.ok(dialog); assert.equal(dialog.props.id, trigger.props['aria-controls']);

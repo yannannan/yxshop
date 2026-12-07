@@ -33,7 +33,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const [addingFocus, setAddingFocus] = useState(false), [newFocusName, setNewFocusName] = useState(''), [focusError, setFocusError] = useState('');
   const [managingFocus, setManagingFocus] = useState(false), [deletedFocus, setDeletedFocus] = useState<DeletedFocus | null>(null);
   const focusInput = useRef<HTMLInputElement>(null), focusDialog = useRef<HTMLDialogElement>(null), focusAddButton = useRef<HTMLButtonElement>(null);
-  const focusSelect = useRef<HTMLSelectElement>(null), focusSequence = useRef(0);
+  const focusManageButton = useRef<HTMLButtonElement>(null), focusSequence = useRef(0);
   const [preview, setPreview] = useState<AcquisitionDraft | null>(null), [history, setHistory] = useState<PreviewRecord[]>([]);
   const [run, setRun] = useState<{ draft: AcquisitionDraft; stage: number } | null>(null);
   const [configurationStep, setConfigurationStep] = useState(0);
@@ -60,7 +60,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const draft: AcquisitionDraft = { keyword, quantity, platforms, fields, execution, focusProducts: selectedFocusProducts, marketing: selectedFocusProducts.map(product => locale === 'en' ? product.en : product.zh).join(' / ') };
   useEffect(() => {
     if (!addingFocus && !managingFocus) return;
-    const dialog = focusDialog.current, trigger = managingFocus ? focusSelect.current : focusAddButton.current;
+    const dialog = focusDialog.current, trigger = managingFocus ? focusManageButton.current : focusAddButton.current;
     dialog?.showModal();
     if (addingFocus) focusInput.current?.focus();
     return () => { dialog?.close(); trigger?.focus(); };
@@ -165,7 +165,6 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const promptGuidance = tx('AI将根据您的提示词和您勾选的平台及挖掘参数组合进行挖掘线索数据。', 'AI will discover lead data using your prompt together with the platforms and discovery parameters you select.');
   function togglePlatform(value: AcquisitionPlatform) { touch(1); setPlatforms(current => current.includes(value) ? current.filter(p => p !== value) : [...current, value]); }
   function selectFocus(value: string) {
-    if (value === '__manage-focus__') { setManagingFocus(true); setDeletedFocus(null); return; }
     if (!focusProducts.some(product => product.id === value)) return;
     touch(1); setSelectedFocusIds(current => current.includes(value) ? current : [...current, value]);
   }
@@ -281,7 +280,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         <div className="al-platform-options">{visiblePlatforms.map(p => <label className={platforms.includes(p.id) ? 'is-checked' : ''} key={p.id}><input type="checkbox" name="platforms" value={p.id} checked={platforms.includes(p.id)} onChange={() => togglePlatform(p.id)} /><span className="al-platform-mark" style={{ '--al-platform': p.color } as CSSProperties}><img src={p.logo} alt="" width={24} height={24} /></span><span>{locale === 'en' ? p.en : p.zh}</span></label>)}</div>{messages.platforms && <p id={`${id}-platforms-feedback`} className="al-section-feedback" data-tone="error">{messages.platforms}</p>}</fieldset>
         <fieldset className="al-fieldset al-focus-products" data-acquisition-section="1" data-invalid={Boolean(messages.marketing)} aria-describedby={messages.marketing ? `${id}-marketing-feedback` : undefined} onFocusCapture={() => setConfigurationStep(1)} onBlurCapture={event => leaveSection(1, event)}>
           <legend>{tx('挖掘筛选条件', 'Discovery filters')}</legend>
-          <div className="al-focus-controls"><select ref={focusSelect} id={`${id}-focus-select`} name="focusProduct" aria-label={tx('我的关注产品', 'My products of interest')} value="" onChange={event => selectFocus(event.target.value)}><option value="">{tx('选择我的关注产品', 'Select a product of interest')}</option>{focusProducts.map(product => <option key={product.id} value={product.id} disabled={selectedFocusIds.includes(product.id)}>{locale === 'en' ? product.en : product.zh}</option>)}<option value="__manage-focus__">{tx('管理／删除关注…', 'Manage / delete interests…')}</option></select><button ref={focusAddButton} type="button" className="al-focus-add" aria-haspopup="dialog" aria-expanded={addingFocus} aria-controls={`${id}-focus-dialog`} onClick={() => { setAddingFocus(true); setFocusError(''); }}><PlusIcon aria-hidden="true" />{tx('添加我的关注', 'Add an interest')}</button></div>
+          <div className="al-focus-controls"><select id={`${id}-focus-select`} name="focusProduct" aria-label={tx('我的关注产品', 'My products of interest')} value="" onChange={event => selectFocus(event.target.value)}><option value="">{tx('选择我的关注产品', 'Select a product of interest')}</option>{focusProducts.map(product => <option key={product.id} value={product.id} disabled={selectedFocusIds.includes(product.id)}>{locale === 'en' ? product.en : product.zh}</option>)}</select><button ref={focusAddButton} type="button" className="al-focus-add" aria-haspopup="dialog" aria-expanded={addingFocus} aria-controls={`${id}-focus-dialog`} onClick={() => { setAddingFocus(true); setFocusError(''); }}><PlusIcon aria-hidden="true" />{tx('添加我的关注', 'Add an interest')}</button><button ref={focusManageButton} type="button" className="al-focus-manage" aria-haspopup="dialog" aria-expanded={managingFocus} aria-controls={`${id}-focus-dialog`} onClick={() => { setManagingFocus(true); setDeletedFocus(null); }}><TrashIcon aria-hidden="true" />{tx('管理／删除关注', 'Manage / delete interests')}</button></div>
           {selectedFocusProducts.length > 0 && <div className="al-focus-selection" role="group" aria-label={tx('已选关注产品', 'Selected products of interest')}>{selectedFocusProducts.map(product => <label className="al-focus-chip" key={product.id}><input type="checkbox" name="focusProducts" value={product.id} checked onChange={() => { touch(1); setSelectedFocusIds(current => current.filter(value => value !== product.id)); }} /><span>{locale === 'en' ? product.en : product.zh}</span></label>)}</div>}
           {messages.marketing && <p id={`${id}-marketing-feedback`} className="al-section-feedback" data-tone="error" role="alert">{messages.marketing}</p>}
         </fieldset>
