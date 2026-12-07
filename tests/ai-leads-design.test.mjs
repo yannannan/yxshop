@@ -31,7 +31,7 @@ function load(file, mocks = {}, globals = {}) {
 function elements(tree) { return React.isValidElement(tree) ? [tree, ...React.Children.toArray(tree.props.children).flatMap(elements)] : []; }
 const text = tree => React.Children.toArray(tree?.props?.children).map(child => React.isValidElement(child) ? text(child) : String(child)).join('');
 const markup = tree => renderToStaticMarkup(tree);
-function host(name = 'workspace', locale = 'zh-CN', globals = {}) {
+function host(name = 'workspace', locale = 'zh-CN', globals = {}, props = {}) {
   let cursor = 0; const slots = [];
   let timerId = 0; const timers = new Map();
   const timerWindow = { setTimeout(fn, delay) { timers.set(++timerId, { fn, delay }); return timerId; }, clearTimeout(id) { timers.delete(id); }, matchMedia() { return { matches: false }; } };
@@ -43,7 +43,7 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}) {
   const exported = load(`../components/ai-leads-${name}.tsx`, { react,
     './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design, '../lib/ai-workspace-design': workspaceDesign }, { window: timerWindow, ...globals });
   const Component = exported[name === 'workspace' ? 'AiLeadsWorkspace' : 'AiLeadsLanding'];
-  return { render() { cursor = 0; return Component(); }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; }, timers,
+  return { render() { cursor = 0; return Component(props); }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; }, timers,
     tick() { const cleanup = effect?.(); const pending = [...timers.entries()][0]; if (pending) { timers.delete(pending[0]); pending[1].fn(); } cleanup?.(); },
     finishPreview() { let tree; for (let stage = 0; stage < 4; stage++) { this.tick(); tree = this.render(); } return tree; },
   };
@@ -229,6 +229,55 @@ test('清空平台或字段提示条件缺失，取消字段后预览不显示�
   submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个展示字段。'));
   elements(tree).find(node => node.props.name === 'fields' && node.props.value === 'email').props.onChange(); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
   const table = elements(tree).find(node => node.type === 'table'); assert.ok(markup(table).includes('contact@example.com')); assert.ok(!markup(table).includes('企业线索示例'));
+});
+
+test('左侧页签隔离智能体与获客数据，切换保留各组视图与已填关键词', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const tab = section => elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === section);
+    const panel = section => elements(tree).find(node => node.props.role === 'tabpanel' && node.props.id === tab(section).props['aria-controls']);
+    const view = () => elements(tree).find(node => node.type === 'main').props['data-workspace-view'];
+    assert.equal(text(tab('agents')), locale === 'en' ? 'AI prospecting' : 'AI智能获客');
+    assert.equal(text(tab('data')), locale === 'en' ? 'AI lead data' : 'AI获客数据');
+    assert.equal(tab('agents').props['aria-selected'], true); assert.equal(panel('data').props.hidden, true);
+    assert.equal(elements(panel('agents')).filter(node => node.props.className === 'ag-agent-card').length, 4);
+    change(tree, 'keyword', '医疗 equipment'); tree = h.render();
+    tab('data').props.onClick(); tree = h.render();
+    assert.equal(view(), 'leads'); assert.equal(panel('agents').props.hidden, true); assert.equal(panel('data').props.hidden, false);
+    elements(panel('data')).find(node => node.props['aria-label'] === (locale === 'en' ? 'Customer management' : '客户管理')).props.onClick(); tree = h.render();
+    assert.equal(view(), 'customers');
+    tab('agents').props.onClick(); tree = h.render(); assert.equal(view(), 'collect');
+    assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '医疗 equipment');
+    elements(panel('agents')).find(node => node.props['aria-label'] === (locale === 'en' ? 'AI social media' : 'AI新媒体运营')).props.onClick(); tree = h.render();
+    tab('data').props.onClick(); tree = h.render(); assert.equal(view(), 'customers');
+    tab('agents').props.onClick(); tree = h.render(); assert.equal(view(), 'social');
+  }
+});
+
+test('数据深链默认打开数据页签，智能体深链默认打开智能体页签', () => {
+  for (const initialView of ['collect', 'history', 'social', 'marketing', 'website', 'leads', 'customers']) {
+    const tree = host('workspace', 'en', {}, { initialView }).render();
+    const selected = elements(tree).find(node => node.props.role === 'tab' && node.props['aria-selected']);
+    const section = ['leads', 'customers'].includes(initialView) ? 'data' : 'agents';
+    assert.equal(selected.props['data-sidebar-section'], section);
+    assert.equal(selected.props.tabIndex, 0);
+    assert.equal(elements(tree).find(node => node.type === 'main').props['data-workspace-view'], initialView);
+    const panel = elements(tree).find(node => node.props.id === selected.props['aria-controls']);
+    assert.equal(panel.props['aria-labelledby'], selected.props.id); assert.equal(panel.props.hidden, false);
+  }
+});
+
+test('左侧页签支持方向键、Home与End切换并同步焦点和选中状态', () => {
+  const h = host(); let tree = h.render();
+  for (const [key, section] of [['ArrowRight', 'data'], ['ArrowRight', 'agents'], ['End', 'data'], ['Home', 'agents'], ['ArrowLeft', 'data']]) {
+    const current = elements(tree).find(node => node.props.role === 'tab' && node.props['aria-selected']);
+    let prevented = false, focused = '';
+    current.props.onKeyDown({ key, preventDefault() { prevented = true; }, currentTarget: { parentElement: { querySelector(selector) { return { focus() { focused = selector; } }; } } } });
+    tree = h.render(); assert.equal(prevented, true); assert.equal(focused, `[data-sidebar-section="${section}"]`);
+    const tabs = elements(tree).filter(node => node.props.role === 'tab');
+    assert.equal(tabs.find(node => node.props['aria-selected']).props['data-sidebar-section'], section);
+    assert.equal(tabs.filter(node => node.props.tabIndex === 0).length, 1);
+  }
 });
 
 test('英文营销预设和管理视图均显示英文，搜索词保留用户原文', () => {
