@@ -8,17 +8,24 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea::placeholder { color:#7c8fa8; opacity:1; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea:focus-visible { border-color:var(--ui-primary,#2468e3); outline:2px solid #7aa6e754; outline-offset:2px; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea[aria-invalid=true] { border-color:#c64c4c; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section>.al-section-feedback { margin:0; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity { display:inline-flex; align-items:center; gap:12px; min-width:0; color:var(--ui-muted,#586f8a); font-size:13px; font-weight:600; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity>select { width:120px; min-height:42px; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-count { margin-left:auto; color:var(--ui-muted,#586f8a); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-entry-row { display:grid; grid-template-columns:minmax(0,1fr) 140px; gap:18px; align-items:start; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-input { min-width:0; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity-block { display:grid; align-content:center; min-height:100px; min-width:0; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-toolbar { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:8px 14px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity { display:flex; flex-direction:column; align-items:stretch; gap:8px; min-width:0; color:var(--ui-muted,#586f8a); font-size:13px; font-weight:600; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity>select { width:100%; min-height:42px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-count { color:var(--ui-muted,#586f8a); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-explainer { margin:0; color:#b63d3d; font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-count[data-over-limit=true] { color:#b13c3c; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-detail { max-height:230px; overflow:auto; white-space:pre-wrap; }
 @media(max-width:720px) {
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section.al-search-row { width:100%; }
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea { padding:12px; }
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section.al-search-row>.al-prompt-title { gap:8px; }
-  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity { gap:10px; }
+}
+@media(max-width:600px) {
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-entry-row { grid-template-columns:minmax(0,1fr); gap:12px; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity-block { min-height:0; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity { flex-direction:row; align-items:center; gap:10px; }
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity>select { width:108px; }
 }
