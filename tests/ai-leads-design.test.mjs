@@ -292,8 +292,8 @@ test('英文营销预设和管理视图均显示英文，搜索词保留用户�
 const flow = tree => elements(tree).find(node => node.type?.name === 'AcquisitionFlow');
 test('AI流程跟随当前配置，完成预览后才生成记录与线索，重复提交不重复执行', () => {
   const h = host(); let tree = h.render();
-  assert.ok(markup(tree).includes('2/3 项必填已就绪'));
-  const focus = elements(tree).find(node => node.type === 'fieldset' && markup(node).includes('<b>02</b>') && node.props.onFocusCapture);
+  assert.ok(markup(tree).includes('3/4 项必填已就绪'));
+  const focus = elements(tree).find(node => node.type === 'fieldset' && node.props['data-acquisition-section'] === '2' && node.props.onFocusCapture);
   focus.props.onFocusCapture(); tree = h.render(); assert.equal(flow(tree).props.activeStep, 2);
   change(tree, 'keyword', '渠道合作'); tree = h.render(); submit(tree); tree = h.render();
   for (let stage = 0; stage < 4; stage++) {
@@ -343,7 +343,7 @@ test('缺失项分别在所属板块下提示，修正后清除，营销方向�
     findButton(tree, locale === 'en' ? 'Clear' : '清空').props.onClick(); tree = h.render();
     for (const name of ['avatar', 'name']) { elements(tree).find(node => node.props.name === 'fields' && node.props.value === name).props.onChange(); tree = h.render(); }
     submit(tree); tree = h.render();
-    for (const [step, key] of [[0, 'keyword'], [1, 'platforms'], [3, 'fields']]) {
+    for (const [step, key] of [[0, 'keyword'], [1, 'platforms'], [2, 'fields']]) {
       const section = elements(tree).find(node => node.props['data-acquisition-section'] === String(step));
       const message = elements(section).find(node => node.props.id === 'leads-ui-' + key + '-feedback');
       assert.ok(message); assert.equal(message.props['data-tone'], 'error'); assert.ok(text(message).length > 5);
@@ -357,6 +357,79 @@ test('缺失项分别在所属板块下提示，修正后清除，营销方向�
     submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0); tree = h.finishPreview();
     assert.equal(flow(tree).props.preview.marketing, '');
   }
+});
+
+test('四步进度对应目标、平台筛选、线索精度和执行策略，滚动定位不表示真实执行', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const html = markup(flow(tree));
+    const titles = locale === 'en' ? ['Understand target', 'Platform discovery / filtering', 'Lead precision settings', 'Execution strategy'] : ['目标理解', '平台检索/挖掘筛选配置', '线索精度配置', '执行策略'];
+    assert.equal((html.match(/<li\b/g) || []).length, 4);
+    for (const title of titles) assert.ok(html.includes(title));
+    assert.ok(!html.includes(locale === 'en' ? 'Review samples' : '结果预览'));
+    assert.ok(findButton(tree, locale === 'en' ? 'Save and execute plan' : '保存并执行方案'));
+    assert.deepEqual(elements(tree).filter(node => node.props['data-acquisition-section'] !== undefined).map(node => node.props['data-acquisition-section']), ['0', '1', '1', '2', '3']);
+    elements(tree).find(node => node.props['data-acquisition-section'] === '3').props.onFocusCapture(); tree = h.render();
+    assert.equal(flow(tree).props.activeStep, 3); assert.equal(flow(tree).props.stage, null);
+    assert.ok(markup(flow(tree)).includes('aria-valuenow="100"'));
+    assert.ok(markup(flow(tree)).includes('data-flow-state="configuring"'));
+  }
+});
+
+test('每天执行校验时间段并联动最后一步，立即执行忽略不适用的时间输入', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const mode = value => elements(tree).find(node => node.type === 'input' && node.props.name === 'execution' && node.props.value === value);
+    assert.equal(mode('immediate').props.checked, true);
+    assert.ok(!elements(tree).some(node => node.props.name === 'startTime'));
+    change(tree, 'keyword', '医疗设备'); tree = h.render(); mode('daily').props.onChange(); tree = h.render();
+    assert.equal(elements(tree).find(node => node.props.name === 'startTime').props.value, '09:00');
+    change(tree, 'startTime', ''); tree = h.render(); change(tree, 'endTime', ''); tree = h.render();
+    submit(tree); tree = h.render(); assert.equal(flow(tree).props.activeStep, 3); assert.equal(flow(tree).props.stage, null);
+    for (const name of ['startTime', 'endTime']) {
+      assert.equal(elements(tree).find(node => node.props.name === name).props['aria-invalid'], true);
+      assert.equal(elements(tree).find(node => node.props.id === 'leads-ui-' + name + '-feedback').props['data-tone'], 'error');
+    }
+    assert.ok(flow(tree).props.issues[3]);
+    change(tree, 'startTime', '09:00'); tree = h.render(); change(tree, 'endTime', '09:00'); tree = h.render();
+    assert.ok(elements(tree).find(node => node.props.id === 'leads-ui-endTime-feedback'));
+    mode('immediate').props.onChange(); tree = h.render();
+    assert.equal(flow(tree).props.issues[3], ''); assert.ok(!elements(tree).some(node => node.props.name === 'endTime'));
+    submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
+  }
+});
+
+test('跨夜每日策略保留在方案快照和记录中，恢复后带回时间段且不注册后台任务', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const mode = value => elements(tree).find(node => node.type === 'input' && node.props.name === 'execution' && node.props.value === value);
+    change(tree, 'keyword', '国际渠道'); tree = h.render(); mode('daily').props.onChange(); tree = h.render();
+    change(tree, 'startTime', '21:30'); tree = h.render(); change(tree, 'endTime', '03:15'); tree = h.render();
+    submit(tree); tree = h.render(); tree = h.finishPreview();
+    assert.deepEqual(JSON.parse(JSON.stringify(flow(tree).props.preview.execution)), { mode: 'daily', startTime: '21:30', endTime: '03:15' });
+    assert.equal(h.timers.size, 0);
+    assert.ok(markup(tree).includes(locale === 'en' ? 'background scheduling is not connected' : '后台定时执行尚未接入'));
+    mode('immediate').props.onChange(); tree = h.render();
+    findButton(tree, locale === 'en' ? 'Preview history1' : '预览记录1').props.onClick(); tree = h.render();
+    assert.ok(markup(tree).includes('21:30–03:15')); assert.ok(markup(tree).includes(locale === 'en' ? '(next day)' : '（次日）'));
+    findButton(tree, locale === 'en' ? 'View plan' : '查看方案').props.onClick(); tree = h.render();
+    assert.equal(mode('daily').props.checked, true);
+    assert.equal(elements(tree).find(node => node.props.name === 'startTime').props.value, '21:30');
+    assert.equal(elements(tree).find(node => node.props.name === 'endTime').props.value, '03:15');
+    assert.equal(flow(tree).props.stage, null); assert.equal(h.timers.size, 0);
+  }
+});
+
+test('执行策略校验允许跨夜时间段并拒绝非法模式、时间格式和零长度区间', () => {
+  const draft = { keyword: '医疗', quantity: 20, platforms: ['facebook'], marketing: '', fields: ['name'] };
+  const daily = { mode: 'daily', startTime: '21:30', endTime: '03:15' };
+  assert.deepEqual(design.acquisitionDraftIssues({ ...draft, execution: daily }), {});
+  assert.equal(design.acquisitionDraftIssues({ ...draft, execution: { ...daily, mode: 'invalid' } }).execution, 'invalid');
+  for (const value of ['25:00', '12:60', '9:00', '09:00:30']) assert.equal(design.acquisitionDraftIssues({ ...draft, execution: { ...daily, startTime: value } }).startTime, 'invalid');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, execution: { ...daily, endTime: '' } }).endTime, 'required');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, execution: { ...daily, endTime: daily.startTime } }).endTime, 'invalid');
+  assert.deepEqual(design.acquisitionDraftIssues({ ...draft, execution: { mode: 'immediate', startTime: '', endTime: '' } }), {});
+  assert.equal(design.acquisitionExecutionSummary(undefined, 'en'), 'Run immediately');
 });
 
 test('挖掘提示词使用多行文本域，三万字方案可预览与完整恢复，超限时明确提示', () => {

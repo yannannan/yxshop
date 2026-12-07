@@ -30,3 +30,27 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-detail { ma
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity { flex-direction:row; align-items:center; gap:10px; }
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity>select { width:108px; }
 }
+
+/* Strategy configuration for the public acquisition workspace. */
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-option { display:grid; grid-template-columns:18px minmax(0,1fr) 22px; align-items:center; gap:12px; min-height:88px; padding:16px; border:1px solid var(--ui-line,#d9e5f3); border-radius:11px; background:var(--ui-surface,#fff); color:var(--ui-ink,#183353); cursor:pointer; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-option[data-selected=true] { border-color:var(--ui-primary,#2468e3); background:var(--ui-soft,#edf5ff); box-shadow:inset 3px 0 var(--ui-primary,#2468e3); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-option>input[type=radio] { width:18px; height:18px; margin:0; padding:0; accent-color:var(--ui-primary,#2468e3); color-scheme:light; box-shadow:none; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-option strong { display:block; color:var(--ui-ink,#183353); font-size:16px; line-height:1.5; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-option small { display:block; margin-top:4px; color:var(--ui-muted,#586f8a); font-size:12px; line-height:1.6; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-option>svg { width:22px; height:22px; color:var(--ui-primary,#2468e3); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-window { display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr); gap:10px 12px; width:100%; max-width:520px; margin-top:20px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-window-title { grid-column:1/-1; margin-bottom:2px; color:var(--ui-ink,#183353); font-size:14px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-window>label { display:grid; align-content:start; gap:8px; min-width:0; color:var(--ui-ink,#183353); font-size:13px; font-weight:600; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-window input[type=time] { display:block; box-sizing:border-box; width:100%; height:46px; min-width:0; padding:8px 12px; border:1px solid var(--ui-line,#d9e5f3); border-radius:8px; background:var(--ui-surface,#fff); color:var(--ui-ink,#183353); font:inherit; font-size:16px; color-scheme:light; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-window input[aria-invalid=true] { border-color:#c64c4c; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-until { padding-top:34px; color:var(--ui-muted,#586f8a); text-align:center; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-window>p { grid-column:1/-1; margin:0; color:var(--ui-muted,#586f8a); font-size:12px; line-height:1.7; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-summary { display:flex; align-items:center; gap:8px; margin:16px 0 0; color:var(--ui-primary,#2468e3); font-size:13px; line-height:1.7; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-summary>svg { width:18px; height:18px; flex-shrink:0; }
+@media(max-width:600px) {
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-modes { grid-template-columns:minmax(0,1fr); gap:10px; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-option { min-height:78px; padding:14px; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-window { grid-template-columns:minmax(0,1fr); gap:12px; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-until { display:none; }
+}

@@ -22,14 +22,16 @@ export const acquisitionFields = [
 ] as const;
 export type AcquisitionPlatform = typeof acquisitionPlatforms[number]['id'];
 export type AcquisitionField = typeof acquisitionFields[number]['id'];
-export type AcquisitionDraft = { keyword: string; quantity: number; platforms: AcquisitionPlatform[]; marketing: string; fields: AcquisitionField[] };
+export type AcquisitionExecution = { mode: 'immediate' | 'daily'; startTime: string; endTime: string };
+export const defaultAcquisitionExecution: AcquisitionExecution = { mode: 'immediate', startTime: '09:00', endTime: '18:00' };
+export type AcquisitionDraft = { keyword: string; quantity: number; platforms: AcquisitionPlatform[]; marketing: string; fields: AcquisitionField[]; execution?: AcquisitionExecution };
 export const acquisitionQuantities = [10, 20, 50, 100, 200];
 export const acquisitionPromptMaxLength = 30_000;
 export function summarizeAcquisitionPrompt(prompt: string, maxLength = 96): string {
   const summary = prompt.trim().replace(/\s+/g, ' ');
   return summary.length > maxLength ? summary.slice(0, maxLength) + '…' : summary;
 }
-export type AcquisitionIssueKey = 'keyword' | 'quantity' | 'platforms' | 'marketing' | 'fields';
+export type AcquisitionIssueKey = 'keyword' | 'quantity' | 'platforms' | 'marketing' | 'fields' | 'execution' | 'startTime' | 'endTime';
 export function acquisitionDraftIssues(draft: AcquisitionDraft): Partial<Record<AcquisitionIssueKey, 'required' | 'tooLong' | 'invalid'>> {
   const issues: ReturnType<typeof acquisitionDraftIssues> = {};
   if (!draft.keyword.trim()) issues.keyword = 'required';
@@ -40,7 +42,22 @@ export function acquisitionDraftIssues(draft: AcquisitionDraft): Partial<Record<
   if (draft.marketing.length > 500) issues.marketing = 'tooLong';
   if (!draft.fields.length) issues.fields = 'required';
   else if (draft.fields.some(id => !acquisitionFields.some(field => field.id === id))) issues.fields = 'invalid';
+  const execution = draft.execution ?? defaultAcquisitionExecution;
+  if (execution.mode !== 'immediate' && execution.mode !== 'daily') issues.execution = 'invalid';
+  if (execution.mode === 'daily') {
+    const validTime = (value: string) => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+    if (!execution.startTime) issues.startTime = 'required';
+    else if (!validTime(execution.startTime)) issues.startTime = 'invalid';
+    if (!execution.endTime) issues.endTime = 'required';
+    else if (!validTime(execution.endTime) || execution.startTime === execution.endTime) issues.endTime = 'invalid';
+  }
   return issues;
+}
+export function acquisitionExecutionSummary(execution: AcquisitionExecution = defaultAcquisitionExecution, locale = 'zh-CN'): string {
+  if (execution.mode === 'immediate') return locale === 'en' ? 'Run immediately' : '立即执行';
+  if (!execution.startTime || !execution.endTime) return locale === 'en' ? 'Daily · Set a time window' : '每天执行 · 请设置时间段';
+  const overnight = execution.endTime < execution.startTime;
+  return locale === 'en' ? `Daily ${execution.startTime}–${execution.endTime}${overnight ? ' (next day)' : ''} · UTC+8` : `每天 ${execution.startTime}–${execution.endTime}${overnight ? '（次日）' : ''} · 北京时间`;
 }
 export function acquisitionDraftError(draft: AcquisitionDraft): AcquisitionIssueKey | null {
   return (Object.keys(acquisitionDraftIssues(draft))[0] as AcquisitionIssueKey | undefined) || null;
