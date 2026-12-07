@@ -79,20 +79,20 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     return '';
   }
   const headings = {
-    collect: [tx('获客工作台', 'Prospecting workspace'), tx('从目标市场出发，发现值得建立联系的下一位客户。', 'Start with your market. Discover your next meaningful business connection.')],
+    collect: [tx('AI智能线索挖掘', 'AI lead discovery'), tx('从目标市场出发，发现值得建立联系的下一位客户。', 'Start with your market. Discover your next meaningful business connection.')],
     social: [tx('AI新媒体运营', 'AI social media'), tx('从品牌目标到内容表达，让每一次发布都有方向。', 'Connect brand goals, content and your next publishing plan.')],
     marketing: [tx('AI自动化营销', 'AI marketing'), tx('围绕目标客户，组织营销计划与每一次互动。', 'Organize campaigns and conversations around the right customers.')],
     website: [tx('AI智能建站', 'AI website builder'), tx('把企业与产品资料，变成清晰、专业的品牌网站。', 'Turn your business and products into a clear, professional website.')],
     leads: [tx('线索管理', 'Lead management'), tx('汇总来源、筛选价值，让有潜力的线索进入下一步。', 'Connect sources, review relevance and move promising leads forward.')],
     customers: [tx('客户管理', 'Customer management'), tx('统一客户资料与画像，让每一次跟进都有上下文。', 'Keep customer profiles and follow-up in one shared context.')],
-    history: [tx('获客工作台', 'Prospecting workspace'), tx('回看每一次关键词与条件组合，完善你的获客计划。', 'Review your keywords and criteria to refine your prospecting plan.')],
+    history: [tx('AI智能线索挖掘', 'AI lead discovery'), tx('回看每一次关键词与条件组合，完善你的获客计划。', 'Review your keywords and criteria to refine your prospecting plan.')],
   };
   const [heading, description] = headings[view];
   function updateLead(record: WorkspaceProspect) { setLeads(current => current.map(value => value.id === record.id ? record : value)); }
   function updateCustomer(record: WorkspaceProspect) { setCustomers(current => current.map(value => value.id === record.id ? record : value)); }
   function convertToCustomer(record: WorkspaceProspect) { setCustomers(current => convertProspect(current, record)); updateLead({ ...record, status: 'converted' }); }
   return <div className="al-site al-workspace-shell al-agent-workspace">
-    <aside className="ag-sidebar"><a href="/ai-leads" className="ag-workspace-brand"><span className="ag-brand-icon"><WorkspaceIcon name="sparkles" /></span><span><strong>{tx('AI增长工作台', 'AI growth workspace')}</strong><small>YUXING INTELLIGENCE</small></span></a>
+    <aside className="ag-sidebar"><a href="/ai-leads" className="ag-workspace-brand"><span className="ag-brand-icon"><WorkspaceIcon name="sparkles" /></span><span><strong>{tx('AI智能获客', 'AI lead generation')}</strong><small>YUXING INTELLIGENCE</small></span></a>
       <nav aria-label={tx('智能体选择', 'AI agents')} className="ag-agent-nav"><div className="ag-nav-heading"><span>{tx('我的智能团队', 'MY AI TEAM')}</span><small>{tx('4 位专属助手', '4 specialist agents')}</small></div>
         <div className="ag-agent-list">{workspaceAgents.map(agent => {
           const selected = view === agent.key || agent.key === 'collect' && view === 'history';
