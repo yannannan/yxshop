@@ -22,7 +22,7 @@ function load(file, mocks = {}, globals = {}) {
     fetch() { throw Error('UI preview must not send collection requests'); },
     require(name) { if (name in mocks) return mocks[name];
       if (['react', 'react/jsx-runtime', '@heroicons/react/24/outline'].includes(name)) return require(name);
-      if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
+      if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio', './ai-acquisition-flow'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
       throw Error(`Unexpected import ${name}`);
     },
   });
@@ -33,15 +33,20 @@ const text = tree => React.Children.toArray(tree?.props?.children).map(child => 
 const markup = tree => renderToStaticMarkup(tree);
 function host(name = 'workspace', locale = 'zh-CN', globals = {}) {
   let cursor = 0; const slots = [];
+  let timerId = 0; const timers = new Map();
+  const timerWindow = { setTimeout(fn, delay) { timers.set(++timerId, { fn, delay }); return timerId; }, clearTimeout(id) { timers.delete(id); }, matchMedia() { return { matches: false }; } };
   let effect;
   const react = { ...React, useId() { cursor++; return 'leads-ui'; }, useEffect(callback) { effect = callback; },
     useState(value) { const index = cursor++; if (!(index in slots)) slots[index] = value;
       return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }]; },
   };
   const exported = load(`../components/ai-leads-${name}.tsx`, { react,
-    './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design, '../lib/ai-workspace-design': workspaceDesign }, globals);
+    './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design, '../lib/ai-workspace-design': workspaceDesign }, { window: timerWindow, ...globals });
   const Component = exported[name === 'workspace' ? 'AiLeadsWorkspace' : 'AiLeadsLanding'];
-  return { render() { cursor = 0; return Component(); }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; } };
+  return { render() { cursor = 0; return Component(); }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; }, timers,
+    tick() { const cleanup = effect?.(); const pending = [...timers.entries()][0]; if (pending) { timers.delete(pending[0]); pending[1].fn(); } cleanup?.(); },
+    finishPreview() { let tree; for (let stage = 0; stage < 4; stage++) { this.tick(); tree = this.render(); } return tree; },
+  };
 }
 const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
@@ -204,7 +209,7 @@ test('工作台默认头像与名称、数量选择与营销条件均可用，�
   elements(tree).find(node => node.type === 'select' && node.props.id.endsWith('-quantity')).props.onChange({ target: { value: '100' } });
   tree = h.render(); change(tree, 'marketing', '海外代理商'); tree = h.render();
   for (const name of ['accountId', 'phone', 'bio', 'email']) { field(name).props.onChange(); tree = h.render(); }
-  submit(tree); tree = h.render(); const html = markup(tree);
+  submit(tree); tree = h.render(); tree = h.finishPreview(); const html = markup(tree);
   assert.ok(html.includes('contact@example.com')); assert.ok(html.includes('海外代理商')); assert.ok(html.includes('最多3条结构示例')); assert.ok(html.includes('待接入'));
   assert.equal(elements(tree).filter(node => node.type === 'tbody').flatMap(node => elements(node).filter(node => node.type === 'tr')).length, 3);
   findButton(tree, '预览记录1').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('100 条 / 次')); assert.ok(markup(tree).includes('眼科设备'));
@@ -222,17 +227,65 @@ test('清空平台或字段提示条件缺失，取消字段后预览不显示�
   elements(tree).find(node => node.props.name === 'platforms' && node.props.value === 'jd').props.onChange(); tree = h.render();
   for (const name of ['avatar', 'name']) { elements(tree).find(node => node.props.name === 'fields' && node.props.value === name).props.onChange(); tree = h.render(); }
   submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个展示字段。'));
-  elements(tree).find(node => node.props.name === 'fields' && node.props.value === 'email').props.onChange(); tree = h.render(); submit(tree); tree = h.render();
+  elements(tree).find(node => node.props.name === 'fields' && node.props.value === 'email').props.onChange(); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
   const table = elements(tree).find(node => node.type === 'table'); assert.ok(markup(table).includes('contact@example.com')); assert.ok(!markup(table).includes('企业线索示例'));
 });
 
 test('英文营销预设和管理视图均显示英文，搜索词保留用户原文', () => {
   const h = host('workspace', 'en'); let tree = h.render(); change(tree, 'keyword', '眼科设备'); tree = h.render();
   const label = elements(tree).find(node => node.type === 'label' && text(node) === 'Ophthalmic equipment');
-  elements(label).find(node => node.type === 'input').props.onChange(); tree = h.render(); submit(tree); tree = h.render();
+  elements(label).find(node => node.type === 'input').props.onChange(); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
   assert.ok(markup(tree).includes('Ophthalmic equipment')); assert.ok(markup(tree).includes('眼科设备'));
   elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === 'Lead management').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('Lead list'));
   assert.ok(!markup(tree).includes('意向客户'));
+});
+
+const flow = tree => elements(tree).find(node => node.type?.name === 'AcquisitionFlow');
+test('AI流程跟随当前配置，完成预览后才生成记录与线索，重复提交不重复执行', () => {
+  const h = host(); let tree = h.render();
+  assert.ok(markup(tree).includes('2/3 项必填已就绪'));
+  const focus = elements(tree).find(node => node.type === 'fieldset' && markup(node).includes('<b>02</b>') && node.props.onFocusCapture);
+  focus.props.onFocusCapture(); tree = h.render(); assert.equal(flow(tree).props.activeStep, 2);
+  change(tree, 'keyword', '渠道合作'); tree = h.render(); submit(tree); tree = h.render();
+  for (let stage = 0; stage < 4; stage++) {
+    assert.equal(flow(tree).props.stage, stage);
+    assert.ok(elements(tree).find(node => node.props.className === 'al-config-inputs').props.disabled);
+    assert.ok(!markup(tree).includes('contact@example.com'));
+    assert.equal(elements(tree).filter(node => node.type === 'tbody').length, 0);
+    submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, stage);
+    h.tick(); tree = h.render();
+  }
+  assert.equal(flow(tree).props.stage, null); assert.ok(markup(tree).includes('data-flow-state="complete"'));
+  assert.ok(!elements(tree).find(node => node.props.className === 'al-config-inputs').props.disabled);
+  findButton(tree, '预览记录1').props.onClick(); tree = h.render();
+  assert.equal(elements(tree).filter(node => node.type === 'article').length, 1);
+  assert.ok(markup(tree).includes('仅本次会话保留，刷新后清空'));
+  findButton(tree, '查看方案').props.onClick(); tree = h.render();
+  assert.ok(markup(tree).includes('data-flow-state="complete"'));
+  change(tree, 'keyword', '新的关键词'); tree = h.render();
+  assert.ok(markup(tree).includes('data-flow-state="configuring"')); assert.equal(flow(tree).props.preview.keyword, '渠道合作');
+});
+
+test('停止演示和组件卸载清理定时器，不产生未完成记录，重新预览从首步开始', () => {
+  const h = host(); let tree = h.render(); change(tree, 'keyword', '电动车'); tree = h.render(); submit(tree); tree = h.render();
+  h.tick(); tree = h.render(); assert.equal(flow(tree).props.stage, 1);
+  const cleanup = h.mountEffect(); assert.equal(h.timers.size, 1);
+  flow(tree).props.onStop(); cleanup(); tree = h.render(); assert.equal(h.timers.size, 0);
+  assert.equal(flow(tree).props.stage, null); assert.equal(flow(tree).props.preview, null);
+  findButton(tree, '预览记录').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('还没有预览记录'));
+  findButton(tree, '获客配置').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
+  const unmount = h.mountEffect(); unmount(); assert.equal(h.timers.size, 0);
+});
+
+test('英文AI流程使用原始关键词，切换语言保留进度，恢复旧方案不会继续旧任务', () => {
+  const h = host('workspace', 'en'); let tree = h.render(); change(tree, 'keyword', '眼科设备'); tree = h.render(); submit(tree); tree = h.render();
+  assert.ok(markup(tree).includes('AI prospecting workflow')); assert.ok(markup(tree).includes('Simulation only'));
+  h.tick(); tree = h.render(); h.setLocale('zh-CN'); tree = h.render(); assert.equal(flow(tree).props.stage, 1);
+  for (let i = 0; i < 3; i++) { h.tick(); tree = h.render(); }
+  assert.equal(flow(tree).props.preview.keyword, '眼科设备');
+  submit(tree); tree = h.render(); const cleanup = h.mountEffect();
+  findButton(tree, '预览记录1').props.onClick(); tree = h.render(); findButton(tree, '查看方案').props.onClick(); cleanup(); tree = h.render();
+  assert.equal(flow(tree).props.stage, null); assert.equal(h.timers.size, 0); assert.ok(markup(tree).includes('data-flow-state="complete"'));
 });
 
 

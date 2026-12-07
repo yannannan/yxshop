@@ -38,6 +38,7 @@ import './home-portal.css';
 import './homepage-settings-admin.css';
 import './tech-theme.css';
 import './ai-prospecting-workspace.css';
+import './ai-acquisition-flow.css';
 import './site-footer.css';
 export async function generateMetadata() { return getPageMetadata('home'); }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
