@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Official platform raster icons are served locally. */
-import { useEffect, useId, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckIcon, ClockIcon, MagnifyingGlassIcon, SparklesIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckIcon, ClockIcon, MagnifyingGlassIcon, PlusIcon, SparklesIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
 import { acquisitionDraftError, acquisitionDraftIssues, acquisitionStepAtPosition, acquisitionFields, acquisitionPlatforms, acquisitionQuantities, acquisitionPromptMaxLength, defaultAcquisitionExecution, acquisitionExecutionSummary, summarizeAcquisitionPrompt, type AcquisitionDraft, type AcquisitionExecution, type AcquisitionField, type AcquisitionIssueKey, type AcquisitionPlatform } from '../lib/ai-leads-design';
 import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, type WorkspaceProspect, type WorkspaceView } from '../lib/ai-workspace-design';
@@ -9,6 +9,7 @@ import { WorkspaceAgentAvatar, WorkspaceIcon } from './ai-workspace-ui';
 import { WorkspaceDataPanel } from './ai-workspace-data';
 import { WorkspaceMarketingPanel, WorkspaceSocialPanel, WorkspaceWebsitePanel } from './ai-workspace-studio';
 import { AcquisitionFlow } from './ai-acquisition-flow';
+import { acquisitionFocusProducts, type AcquisitionFocusProduct } from '../lib/ai-leads-design';
 
 type PreviewRecord = { id: number; draft: AcquisitionDraft; time: string };
 type SidebarSection = 'agents' | 'data';
@@ -26,7 +27,10 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const [platforms, setPlatforms] = useState<AcquisitionPlatform[]>(['douyin', 'facebook', 'alibaba']);
   const [fields, setFields] = useState<AcquisitionField[]>(['avatar', 'name']);
   const [execution, setExecution] = useState<AcquisitionExecution>({ ...defaultAcquisitionExecution });
-  const [topics, setTopics] = useState<string[]>([]), [customTopic, setCustomTopic] = useState('');
+  const [focusProducts, setFocusProducts] = useState<AcquisitionFocusProduct[]>(acquisitionFocusProducts);
+  const [selectedFocusIds, setSelectedFocusIds] = useState<string[]>([]);
+  const [addingFocus, setAddingFocus] = useState(false), [newFocusName, setNewFocusName] = useState(''), [focusError, setFocusError] = useState('');
+  const focusInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<AcquisitionDraft | null>(null), [history, setHistory] = useState<PreviewRecord[]>([]);
   const [run, setRun] = useState<{ draft: AcquisitionDraft; stage: number } | null>(null);
   const [configurationStep, setConfigurationStep] = useState(0);
@@ -49,7 +53,9 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-sidebar-section="${section}"]`)?.focus();
   }
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
-  const draft: AcquisitionDraft = { keyword, quantity, platforms, fields, execution, marketing: [...topics, customTopic.trim()].filter(Boolean).join(' / ') };
+  const selectedFocusProducts = selectedFocusIds.map(key => focusProducts.find(product => product.id === key)).filter((product): product is AcquisitionFocusProduct => Boolean(product));
+  const draft: AcquisitionDraft = { keyword, quantity, platforms, fields, execution, focusProducts: selectedFocusProducts, marketing: selectedFocusProducts.map(product => locale === 'en' ? product.en : product.zh).join(' / ') };
+  useEffect(() => { if (addingFocus) focusInput.current?.focus(); }, [addingFocus]);
   useEffect(() => {
     if (view !== 'collect') return;
     const main = document.getElementById(`${id}-workspace`);
@@ -143,12 +149,26 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     if (key === 'execution') return tx('请选择有效的执行策略。', 'Choose a valid execution strategy.');
     if (key === 'startTime') return tx('请选择有效的开始时间。', 'Choose a valid start time.');
     if (key === 'endTime') return execution.startTime === execution.endTime && execution.endTime ? tx('结束时间不能与开始时间相同。', 'The end time must differ from the start time.') : tx('请选择有效的结束时间。', 'Choose a valid end time.');
-    return tx('营销内容过长，请控制在 500 个字符以内。', 'Keep your combined marketing focus within 500 characters.');
+    return tx('已选关注名称总长度不能超过500字，请减少选择。', 'Keep selected product names within 500 characters in total.');
   }
   const messages = { keyword: issueMessage('keyword'), quantity: issueMessage('quantity'), platforms: issueMessage('platforms'), marketing: issueMessage('marketing'), fields: issueMessage('fields'), execution: issueMessage('execution'), startTime: issueMessage('startTime'), endTime: issueMessage('endTime') };
   const stepIssues = [messages.keyword || messages.quantity, messages.platforms || messages.marketing, messages.fields, messages.execution || messages.startTime || messages.endTime];
   const promptGuidance = tx('AI将根据您的提示词和您勾选的平台及挖掘参数组合进行挖掘线索数据。', 'AI will discover lead data using your prompt together with the platforms and discovery parameters you select.');
   function togglePlatform(value: AcquisitionPlatform) { touch(1); setPlatforms(current => current.includes(value) ? current.filter(p => p !== value) : [...current, value]); }
+  function selectFocus(value: string) {
+    if (!focusProducts.some(product => product.id === value)) return;
+    touch(1); setSelectedFocusIds(current => current.includes(value) ? current : [...current, value]);
+  }
+  function saveFocus() {
+    const name = newFocusName.trim();
+    if (!name || name.length > 60) { setFocusError(tx('请输入1至60字的关注名称。', 'Enter a product name of 1–60 characters.')); focusInput.current?.focus(); return; }
+    const existing = focusProducts.find(product => [product.zh, product.en].some(value => value.toLocaleLowerCase() === name.toLocaleLowerCase()));
+    const product = existing || { id: `custom-focus-${focusProducts.length + 1}`, zh: name, en: name };
+    if (!existing) setFocusProducts(current => [...current, product]);
+    setSelectedFocusIds(current => current.includes(product.id) ? current : [...current, product.id]);
+    touch(1); setAddingFocus(false); setNewFocusName(''); setFocusError('');
+  }
+  function cancelFocus() { setAddingFocus(false); setNewFocusName(''); setFocusError(''); }
   function submit(event: FormEvent) {
     event.preventDefault();
     if (run) return;
@@ -168,7 +188,10 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     setRun(null);
     setKeyword(record.draft.keyword); setQuantity(record.draft.quantity); setPlatforms([...record.draft.platforms]); setFields([...record.draft.fields]);
     setExecution({ ...(record.draft.execution ?? defaultAcquisitionExecution) });
-    setTopics([]); setCustomTopic(record.draft.marketing); setPreview(record.draft); setStatuses({}); selectView('collect'); setAttempted(false); setTouched([]);
+    const restoredFocus = record.draft.focusProducts ?? (record.draft.marketing ? [{ id: `restored-focus-${record.id}`, zh: record.draft.marketing, en: record.draft.marketing }] : []);
+    setFocusProducts(current => [...current, ...restoredFocus.filter(product => !current.some(item => item.id === product.id))]);
+    setSelectedFocusIds(restoredFocus.map(product => product.id)); cancelFocus();
+    setPreview(record.draft); setStatuses({}); selectView('collect'); setAttempted(false); setTouched([]);
   }
   function sampleValue(field: AcquisitionField, index: number) {
     if (field === 'name') return tx(`企业线索示例 ${index + 1}`, `Sample business lead ${index + 1}`);
@@ -209,7 +232,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       <div className="ag-sidebar-panel" role="tabpanel" id={`${id}-sidebar-data-panel`} aria-labelledby={`${id}-sidebar-data-tab`} hidden={sidebarSection !== 'data'}>
         <nav className="ag-data-nav" aria-label={tx('获客数据', 'Lead data')}><div className="ag-nav-heading"><span>{tx('数据与任务', 'DATA & TASKS')}</span></div><button type="button" aria-label={tx('线索管理', 'Lead management')} aria-current={view === 'leads' ? 'page' : undefined} onClick={() => selectView('leads')}><WorkspaceIcon name="leads" /><span>{tx('线索管理', 'Lead management')}</span><small>{leads.length}</small></button><button type="button" aria-label={tx('客户管理', 'Customer management')} aria-current={view === 'customers' ? 'page' : undefined} onClick={() => selectView('customers')}><WorkspaceIcon name="customers" /><span>{tx('客户管理', 'Customer management')}</span><small>{customers.length}</small></button><button type="button" aria-label={tx('我的任务策略', 'My task strategies')} aria-current={view === 'history' ? 'page' : undefined} onClick={() => selectView('history')}><ClockIcon className="ag-icon" aria-hidden="true" /><span>{tx('我的任务策略', 'My task strategies')}</span><small>{history.length}</small></button></nav>
       </div>
-      <div className="ag-sidebar-footer"><a href="/ai-leads"><WorkspaceIcon name="back" />{tx('返回产品介绍', 'Product overview')}</a><span>{tx('设计预览', 'Design preview')}</span></div>
+      <div className="ag-sidebar-footer"><a href="/ai-leads"><WorkspaceIcon name="back" />{tx('返回产品介绍', 'Product overview')}</a></div>
     </aside>
     <main className="al-workspace-main ag-main" id={`${id}-workspace`} data-workspace-view={view}>
       {view === 'collect' && <AcquisitionFlow draft={draft} preview={preview} stage={run?.stage ?? null} activeStep={configurationStep} locale={locale} onStop={() => setRun(null)} issues={stepIssues} resultsId={`${id}-results`} />}
@@ -229,7 +252,13 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         </div>
         <fieldset className="al-fieldset" data-acquisition-section="1" data-invalid={Boolean(messages.platforms)} aria-describedby={messages.platforms ? `${id}-platforms-feedback` : undefined} onFocusCapture={() => setConfigurationStep(1)} onBlurCapture={event => leaveSection(1, event)}><legend><b>02</b>{tx('平台检索/挖掘筛选配置', 'Platform discovery / filtering')}</legend><div className="al-platform-controls"><div className="al-segment" role="group" aria-label={tx('筛选平台区域', 'Filter platform region')}>{[['all', tx('全部', 'All')], ['china', tx('国内', 'China')], ['global', tx('海外', 'International')]].map(([value, label]) => <button type="button" key={value} aria-pressed={region === value} onClick={() => setRegion(value)}>{label}</button>)}</div><span>{tx('已选', 'Selected')} {platforms.length}<button type="button" onClick={() => { touch(1); setPlatforms([]); }}>{tx('清空', 'Clear')}</button></span></div>
         <div className="al-platform-options">{visiblePlatforms.map(p => <label className={platforms.includes(p.id) ? 'is-checked' : ''} key={p.id}><input type="checkbox" name="platforms" value={p.id} checked={platforms.includes(p.id)} onChange={() => togglePlatform(p.id)} /><span className="al-platform-mark" style={{ '--al-platform': p.color } as CSSProperties}><img src={p.logo} alt="" width={24} height={24} /></span><span>{locale === 'en' ? p.en : p.zh}</span></label>)}</div>{messages.platforms && <p id={`${id}-platforms-feedback`} className="al-section-feedback" data-tone="error">{messages.platforms}</p>}</fieldset>
-        <fieldset className="al-fieldset" data-acquisition-section="1" data-invalid={Boolean(messages.marketing)} aria-describedby={messages.marketing ? `${id}-marketing-feedback` : undefined} onFocusCapture={() => setConfigurationStep(1)} onBlurCapture={event => leaveSection(1, event)}><legend>{tx('挖掘筛选条件', 'Discovery filters')}</legend><p>{tx('选择业务方向，或补充你希望关注的产品、行业与合作类型。', 'Choose your focus or add products, industries and partnership types.')}</p><div className="al-topic-options">{[['眼科设备', 'Ophthalmic equipment'], ['电动车', 'Electric vehicles'], ['工业机械', 'Industrial machinery'], ['代理商／经销商', 'Agents / distributors']].map(([zh, en]) => <label key={zh}><input type="checkbox" checked={topics.includes(tx(zh, en))} onChange={() => setTopics(current => current.includes(tx(zh, en)) ? current.filter(t => t !== tx(zh, en)) : [...current, tx(zh, en)])} />{tx(zh, en)}</label>)}</div><input name="marketing" aria-label={tx('自定义营销内容', 'Custom marketing focus')} maxLength={180} value={customTopic} onChange={e => setCustomTopic(e.target.value)} placeholder={tx('补充营销内容，例如：医疗采购、出口贸易、渠道合作', 'Add a focus, e.g. medical purchasing, export trade, channel partnerships')} aria-invalid={Boolean(messages.marketing)} aria-describedby={`${id}-marketing-feedback`} /><p id={`${id}-marketing-feedback`} className="al-section-feedback" data-tone={messages.marketing ? 'error' : 'hint'}>{messages.marketing || (!draft.marketing ? tx('可选：未补充营销方向时，将按搜索关键词匹配。', 'Optional: keyword matching is used when no marketing focus is added.') : tx('已补充营销方向。', 'Marketing focus added.'))}</p></fieldset>
+        <fieldset className="al-fieldset al-focus-products" data-acquisition-section="1" data-invalid={Boolean(messages.marketing)} aria-describedby={messages.marketing ? `${id}-marketing-feedback` : undefined} onFocusCapture={() => setConfigurationStep(1)} onBlurCapture={event => leaveSection(1, event)}>
+          <legend>{tx('挖掘筛选条件', 'Discovery filters')}</legend>
+          <div className="al-focus-controls"><label htmlFor={`${id}-focus-select`}>{tx('我的关注产品', 'My products of interest')}<select id={`${id}-focus-select`} name="focusProduct" value="" onChange={event => selectFocus(event.target.value)}><option value="">{tx('选择我的关注产品', 'Select a product of interest')}</option>{focusProducts.map(product => <option key={product.id} value={product.id} disabled={selectedFocusIds.includes(product.id)}>{locale === 'en' ? product.en : product.zh}</option>)}</select></label><button type="button" className="al-focus-add" aria-expanded={addingFocus} aria-controls={`${id}-focus-editor`} onClick={() => { setAddingFocus(true); setFocusError(''); }}><PlusIcon aria-hidden="true" />{tx('添加我的关注', 'Add an interest')}</button></div>
+          {addingFocus && <div id={`${id}-focus-editor`} className="al-focus-editor" role="group" aria-label={tx('添加我的关注', 'Add an interest')}><label htmlFor={`${id}-focus-name`}>{tx('关注名称', 'Product name')}<input ref={focusInput} id={`${id}-focus-name`} name="focusName" value={newFocusName} maxLength={60} onChange={event => { setNewFocusName(event.target.value); setFocusError(''); }} onKeyDown={event => { if (event.nativeEvent.isComposing) return; if (event.key === 'Enter') { event.preventDefault(); saveFocus(); } else if (event.key === 'Escape') { event.preventDefault(); cancelFocus(); } }} aria-invalid={Boolean(focusError)} aria-describedby={focusError ? `${id}-focus-feedback` : undefined} placeholder={tx('输入关注的产品或行业名称', 'Enter a product or industry name')} /></label><button type="button" className="al-focus-save" onClick={saveFocus}><CheckIcon aria-hidden="true" />{tx('保存关注', 'Save interest')}</button><button type="button" className="al-focus-cancel" onClick={cancelFocus}>{tx('取消', 'Cancel')}</button>{focusError && <p id={`${id}-focus-feedback`} className="al-section-feedback" data-tone="error" role="alert">{focusError}</p>}</div>}
+          {selectedFocusProducts.length > 0 && <div className="al-focus-selection" role="group" aria-label={tx('已选关注产品', 'Selected products of interest')}>{selectedFocusProducts.map(product => <label className="al-focus-chip" key={product.id}><input type="checkbox" name="focusProducts" value={product.id} checked onChange={() => { touch(1); setSelectedFocusIds(current => current.filter(value => value !== product.id)); }} /><span>{locale === 'en' ? product.en : product.zh}</span></label>)}</div>}
+          {messages.marketing && <p id={`${id}-marketing-feedback`} className="al-section-feedback" data-tone="error" role="alert">{messages.marketing}</p>}
+        </fieldset>
         <fieldset className="al-fieldset" data-acquisition-section="2" data-invalid={Boolean(messages.fields)} aria-describedby={messages.fields ? `${id}-fields-feedback` : undefined} onFocusCapture={() => setConfigurationStep(2)} onBlurCapture={event => leaveSection(2, event)}><legend><b>03</b>{tx('线索精度配置', 'Lead precision settings')}</legend><p>{tx('选择希望在线索中展示的信息，默认包含头像与账号名称。', 'Choose the information to display. Avatar and account name are selected by default.')}</p><div className="al-data-options">{acquisitionFields.map(field => <label key={field.id}><input type="checkbox" name="fields" value={field.id} checked={fields.includes(field.id)} onChange={() => { touch(2); setFields(current => current.includes(field.id) ? current.filter(f => f !== field.id) : [...current, field.id]); }} />{locale === 'en' ? field.en : field.zh}</label>)}</div>{messages.fields && <p id={`${id}-fields-feedback`} className="al-section-feedback" data-tone="error">{messages.fields}</p>}</fieldset>
         <fieldset className="al-fieldset al-execution-settings" data-acquisition-section="3" data-invalid={Boolean(messages.execution || messages.startTime || messages.endTime)} onFocusCapture={() => setConfigurationStep(3)} onBlurCapture={event => leaveSection(3, event)}><legend><b>04</b>{tx('执行策略', 'Execution strategy')}</legend>
           <div className="al-execution-modes" role="radiogroup" aria-label={tx('执行策略', 'Execution strategy')} aria-invalid={Boolean(messages.execution)} aria-describedby={messages.execution ? `${id}-execution-feedback` : undefined}>{(['immediate', 'daily'] as const).map(mode => <label key={mode} className="al-execution-option" data-selected={execution.mode === mode}><input type="radio" name="execution" value={mode} checked={execution.mode === mode} onChange={() => { touch(3); setExecution(current => ({ ...current, mode })); }} /><span><strong>{mode === 'immediate' ? tx('立即执行', 'Run immediately') : tx('每天执行', 'Run daily')}</strong><small>{mode === 'immediate' ? tx('保存方案后立即开始', 'Start after saving the plan') : tx('按每天设定的时间段执行', 'Use a daily execution window')}</small></span>{mode === 'immediate' ? <SparklesIcon /> : <ClockIcon />}</label>)}</div>

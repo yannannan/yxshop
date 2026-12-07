@@ -66,6 +66,13 @@ function openTaskStrategies(h, tree, locale = 'zh-CN') {
 }
 const change = (tree, name, value) => elements(tree).find(node => ['input', 'textarea'].includes(node.type) && node.props.name === name).props.onChange({ target: { value } });
 const submit = tree => elements(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+const selectFocusProduct = (tree, value) => elements(tree).find(node => node.type === 'select' && node.props.name === 'focusProduct').props.onChange({ target: { value } });
+function addFocusProduct(h, tree, name, locale = 'zh-CN') {
+  findButton(tree, locale === 'en' ? 'Add an interest' : '添加我的关注').props.onClick(); tree = h.render();
+  change(tree, 'focusName', name); tree = h.render();
+  findButton(tree, locale === 'en' ? 'Save interest' : '保存关注').props.onClick();
+  return h.render();
+}
 
 test('站长工具统一识别旧标识与运营名称，兼容已有页面地址和内置入口', () => {
   for (const slug of tools.siteAnalysisSlugs) { assert.equal(tools.isWebsiteAnalysis(slug), true); assert.equal(tools.builtInToolEntry(slug), `/tools/${slug}.html`); }
@@ -220,7 +227,7 @@ test('工作台默认头像与名称、数量选择与营销条件均可用，�
   submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请先输入 AI 挖掘关键提示词。'));
   change(tree, 'keyword', '眼科设备'); tree = h.render();
   elements(tree).find(node => node.type === 'select' && node.props.id.endsWith('-quantity')).props.onChange({ target: { value: '100' } });
-  tree = h.render(); change(tree, 'marketing', '海外代理商'); tree = h.render();
+  tree = h.render(); tree = addFocusProduct(h, tree, '海外代理商');
   for (const name of ['accountId', 'phone', 'bio', 'email']) { field(name).props.onChange(); tree = h.render(); }
   submit(tree); tree = h.render(); tree = h.finishPreview(); const html = markup(tree);
   assert.ok(html.includes('contact@example.com')); assert.ok(html.includes('海外代理商')); assert.ok(html.includes('最多3条结构示例')); assert.ok(html.includes('待接入'));
@@ -242,6 +249,65 @@ test('清空平台或字段提示条件缺失，取消字段后预览不显示�
   submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个展示字段。'));
   elements(tree).find(node => node.props.name === 'fields' && node.props.value === 'email').props.onChange(); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
   const table = elements(tree).find(node => node.type === 'table'); assert.ok(markup(table).includes('contact@example.com')); assert.ok(!markup(table).includes('企业线索示例'));
+});
+
+test('关注产品下拉追加勾选名称，新增时校验并自动入选，重复名称不重复添加且可取消重选', () => {
+  const h = host(); let tree = h.render();
+  const footer = elements(tree).find(node => node.props.className === 'ag-sidebar-footer');
+  assert.equal(text(footer), '返回产品介绍');
+  assert.ok(!elements(tree).some(node => node.props.name === 'marketing'));
+  assert.ok(!markup(tree).includes('补充营销内容')); assert.ok(!markup(tree).includes('未补充营销方向时'));
+  const choices = () => elements(elements(tree).find(node => node.props.name === 'focusProduct')).filter(node => node.type === 'option');
+  const selected = () => elements(tree).filter(node => node.props.name === 'focusProducts');
+  assert.equal(selected().length, 0);
+  selectFocusProduct(tree, 'ophthalmic'); tree = h.render();
+  assert.equal(selected().length, 1); assert.equal(selected()[0].props.checked, true);
+  assert.equal(choices().find(node => node.props.value === 'ophthalmic').props.disabled, true);
+  tree = addFocusProduct(h, tree, '   '); assert.ok(markup(tree).includes('请输入1至60字的关注名称。'));
+  change(tree, 'focusName', '  海外医疗 / 渠道采购  '); tree = h.render(); findButton(tree, '保存关注').props.onClick(); tree = h.render();
+  const added = choices().find(node => text(node) === '海外医疗 / 渠道采购');
+  assert.ok(added); assert.equal(selected().length, 2); assert.equal(added.props.disabled, true);
+  assert.ok(!elements(tree).some(node => node.props.name === 'focusName'));
+  assert.equal(flow(tree).props.stage, null, 'saving an interest does not execute a task');
+  tree = addFocusProduct(h, tree, '海外医疗 / 渠道采购'); assert.equal(choices().length, 6); assert.equal(selected().length, 2);
+  selected().find(node => node.props.value === added.props.value).props.onChange(); tree = h.render();
+  assert.equal(selected().length, 1); assert.equal(choices().find(node => node.props.value === added.props.value).props.disabled, false);
+  selectFocusProduct(tree, added.props.value); tree = h.render(); assert.equal(selected().length, 2);
+  tree = addFocusProduct(h, tree, 'OPHTHALMIC EQUIPMENT'); assert.equal(choices().length, 6); assert.equal(selected().length, 2);
+  findButton(tree, '添加我的关注').props.onClick(); tree = h.render(); change(tree, 'focusName', '不保存的名称'); tree = h.render();
+  findButton(tree, '取消').props.onClick(); tree = h.render(); assert.ok(!markup(tree).includes('不保存的名称')); assert.equal(choices().length, 6);
+});
+
+test('关注产品切换语言保留选择，自定义原文不被翻译，任务快照恢复各个关注项', () => {
+  const h = host(); let tree = h.render(); selectFocusProduct(tree, 'distributors'); tree = h.render();
+  tree = addFocusProduct(h, tree, '医疗设备 / 跨境代理');
+  h.setLocale('en'); tree = h.render();
+  const selectedText = () => elements(tree).filter(node => node.props.className === 'al-focus-chip').map(text);
+  assert.deepEqual(selectedText(), ['Agents / distributors', '医疗设备 / 跨境代理']);
+  assert.ok(!markup(tree).includes('设计预览'));
+  change(tree, 'keyword', '医疗设备'); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
+  const snapshot = flow(tree).props.preview;
+  assert.equal(snapshot.focusProducts.length, 2); assert.equal(snapshot.marketing, 'Agents / distributors / 医疗设备 / 跨境代理');
+  for (const node of elements(tree).filter(node => node.props.name === 'focusProducts')) node.props.onChange();
+  tree = h.render(); assert.equal(selectedText().length, 0);
+  tree = openTaskStrategies(h, tree, 'en'); findButton(tree, 'Load strategy').props.onClick(); tree = h.render();
+  assert.deepEqual(selectedText(), ['Agents / distributors', '医疗设备 / 跨境代理']);
+  assert.equal(flow(tree).props.stage, null);
+  assert.equal(snapshot.focusProducts.length, 2);
+  h.setLocale('zh-CN'); tree = h.render(); assert.deepEqual(selectedText(), ['代理商／经销商', '医疗设备 / 跨境代理']);
+  assert.equal(elements(tree).filter(node => node.type === 'option' && text(node) === '医疗设备 / 跨境代理').length, 1);
+});
+
+test('新增关注支持回车保存和Esc取消，中文输入法确认候选字时不提前保存', () => {
+  const h = host(); let tree = h.render(); findButton(tree, '添加我的关注').props.onClick(); tree = h.render();
+  change(tree, 'focusName', '新能源设备'); tree = h.render();
+  let prevented = 0;
+  const key = (value, composing = false) => elements(tree).find(node => node.props.name === 'focusName').props.onKeyDown({ key: value, nativeEvent: { isComposing: composing }, preventDefault() { prevented++; } });
+  key('Enter', true); tree = h.render(); assert.equal(prevented, 0); assert.ok(elements(tree).some(node => node.props.name === 'focusName'));
+  key('Enter'); tree = h.render(); assert.equal(prevented, 1); assert.ok(elements(tree).some(node => node.props.name === 'focusProducts' && node.props.checked));
+  assert.ok(!elements(tree).some(node => node.props.name === 'focusName')); assert.equal(flow(tree).props.stage, null);
+  findButton(tree, '添加我的关注').props.onClick(); tree = h.render(); key('Escape'); tree = h.render();
+  assert.ok(!elements(tree).some(node => node.props.name === 'focusName'));
 });
 
 test('左侧页签隔离智能体与获客数据，切换保留各组视图与已填关键词', () => {
@@ -323,8 +389,7 @@ test('左侧页签支持方向键、Home与End切换并同步焦点和选中状�
 
 test('英文营销预设和管理视图均显示英文，搜索词保留用户原文', () => {
   const h = host('workspace', 'en'); let tree = h.render(); change(tree, 'keyword', '眼科设备'); tree = h.render();
-  const label = elements(tree).find(node => node.type === 'label' && text(node) === 'Ophthalmic equipment');
-  elements(label).find(node => node.type === 'input').props.onChange(); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
+  selectFocusProduct(tree, 'ophthalmic'); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
   assert.ok(markup(tree).includes('Ophthalmic equipment')); assert.ok(markup(tree).includes('眼科设备'));
   elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === 'Lead management').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('Lead list'));
   assert.ok(!markup(tree).includes('意向客户'));

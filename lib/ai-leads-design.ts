@@ -24,7 +24,14 @@ export type AcquisitionPlatform = typeof acquisitionPlatforms[number]['id'];
 export type AcquisitionField = typeof acquisitionFields[number]['id'];
 export type AcquisitionExecution = { mode: 'immediate' | 'daily'; startTime: string; endTime: string };
 export const defaultAcquisitionExecution: AcquisitionExecution = { mode: 'immediate', startTime: '09:00', endTime: '18:00' };
-export type AcquisitionDraft = { keyword: string; quantity: number; platforms: AcquisitionPlatform[]; marketing: string; fields: AcquisitionField[]; execution?: AcquisitionExecution };
+export type AcquisitionFocusProduct = { id: string; zh: string; en: string };
+export const acquisitionFocusProducts: AcquisitionFocusProduct[] = [
+  { id: 'ophthalmic', zh: '眼科设备', en: 'Ophthalmic equipment' },
+  { id: 'electric-vehicles', zh: '电动车', en: 'Electric vehicles' },
+  { id: 'machinery', zh: '工业机械', en: 'Industrial machinery' },
+  { id: 'distributors', zh: '代理商／经销商', en: 'Agents / distributors' },
+];
+export type AcquisitionDraft = { keyword: string; quantity: number; platforms: AcquisitionPlatform[]; marketing: string; fields: AcquisitionField[]; execution?: AcquisitionExecution; focusProducts?: AcquisitionFocusProduct[] };
 export const acquisitionQuantities = [10, 20, 50, 100, 200];
 export const acquisitionPromptMaxLength = 30_000;
 export function summarizeAcquisitionPrompt(prompt: string, maxLength = 96): string {
