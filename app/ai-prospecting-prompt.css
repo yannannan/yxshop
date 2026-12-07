@@ -1,0 +1,23 @@
+/* Full-width discovery prompt. Public themes supply their own surface and accent tokens. */
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section.al-search-row { display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; gap:12px; min-width:0; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section.al-search-row>.al-prompt-title { display:flex; align-items:center; justify-content:center; gap:12px; margin:2px 0 6px; color:var(--ui-ink,#183353); font-size:clamp(20px,2vw,26px); font-weight:700; line-height:1.5; text-align:center; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-ai-search-icon { position:relative; display:block; width:42px; height:42px; flex-shrink:0; color:var(--ui-primary,#2468e3); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-ai-search-icon>svg:first-child { position:absolute; inset:7px 5px 2px 0; width:35px; height:35px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-ai-search-icon>svg:last-child { position:absolute; top:0; right:0; width:18px; height:18px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea { display:block; box-sizing:border-box; width:100%; min-width:0; min-height:230px; max-height:680px; padding:18px 20px; border:1px solid var(--ui-line,#d9e5f3); border-radius:12px; background:var(--ui-surface,#fff); color:var(--ui-ink,#183353); box-shadow:inset 0 2px 6px #18335304; font:inherit; font-size:16px; line-height:1.8; resize:vertical; overflow:auto; scroll-margin-top:var(--al-flow-clearance,280px); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea::placeholder { color:#7c8fa8; opacity:1; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea:focus-visible { border-color:var(--ui-primary,#2468e3); outline:2px solid #7aa6e754; outline-offset:2px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea[aria-invalid=true] { border-color:#c64c4c; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section>.al-section-feedback { margin:0; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity { display:inline-flex; align-items:center; gap:12px; min-width:0; color:var(--ui-muted,#586f8a); font-size:13px; font-weight:600; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity>select { width:120px; min-height:42px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-count { margin-left:auto; color:var(--ui-muted,#586f8a); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-count[data-over-limit=true] { color:#b13c3c; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-detail { max-height:230px; overflow:auto; white-space:pre-wrap; }
+@media(max-width:720px) {
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-textarea { min-height:210px; padding:15px; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section.al-search-row>.al-prompt-title { gap:8px; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity { gap:10px; }
+  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-prompt-section .al-prompt-quantity>select { width:108px; }
+}

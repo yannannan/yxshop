@@ -24,11 +24,16 @@ export type AcquisitionPlatform = typeof acquisitionPlatforms[number]['id'];
 export type AcquisitionField = typeof acquisitionFields[number]['id'];
 export type AcquisitionDraft = { keyword: string; quantity: number; platforms: AcquisitionPlatform[]; marketing: string; fields: AcquisitionField[] };
 export const acquisitionQuantities = [10, 20, 50, 100, 200];
+export const acquisitionPromptMaxLength = 30_000;
+export function summarizeAcquisitionPrompt(prompt: string, maxLength = 96): string {
+  const summary = prompt.trim().replace(/\s+/g, ' ');
+  return summary.length > maxLength ? summary.slice(0, maxLength) + '…' : summary;
+}
 export type AcquisitionIssueKey = 'keyword' | 'quantity' | 'platforms' | 'marketing' | 'fields';
 export function acquisitionDraftIssues(draft: AcquisitionDraft): Partial<Record<AcquisitionIssueKey, 'required' | 'tooLong' | 'invalid'>> {
   const issues: ReturnType<typeof acquisitionDraftIssues> = {};
   if (!draft.keyword.trim()) issues.keyword = 'required';
-  else if (draft.keyword.trim().length > 80) issues.keyword = 'tooLong';
+  else if (draft.keyword.length > acquisitionPromptMaxLength) issues.keyword = 'tooLong';
   if (!acquisitionQuantities.includes(draft.quantity)) issues.quantity = 'invalid';
   if (!draft.platforms.length) issues.platforms = 'required';
   else if (draft.platforms.some(id => !acquisitionPlatforms.some(platform => platform.id === id))) issues.platforms = 'invalid';

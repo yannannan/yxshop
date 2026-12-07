@@ -1,4 +1,4 @@
-import { acquisitionDraftIssues, type AcquisitionDraft } from '../lib/ai-leads-design';
+import { acquisitionDraftIssues, summarizeAcquisitionPrompt, type AcquisitionDraft } from '../lib/ai-leads-design';
 
 export function AcquisitionFlow({ draft, preview, stage, activeStep, locale, onStop, resultsId, issues = [] }: {
   draft: AcquisitionDraft; preview: AcquisitionDraft | null; stage: number | null; activeStep: number;
@@ -13,13 +13,13 @@ export function AcquisitionFlow({ draft, preview, stage, activeStep, locale, onS
   const progress = complete ? 100 : running ? (stage + 1) * 20 : (activeStep + 1) * 20;
   const titles = [tx('目标理解', 'Understand target'), tx('平台检索', 'Platform discovery'), tx('意向分析', 'Relevance analysis'), tx('线索整理', 'Structure leads'), tx('结果预览', 'Review samples')];
   const details = [
-    draft.keyword.trim() || tx('填写关键词，定义你的目标客户', 'Enter a keyword to define your target'),
+    summarizeAcquisitionPrompt(draft.keyword) || tx('填写挖掘提示词，定义你的目标客户', 'Describe your target with a discovery prompt'),
     tx(`已选 ${draft.platforms.length} 个平台 · 每次 ${draft.quantity} 条`, `${draft.platforms.length} platforms · ${draft.quantity} leads per run`),
     draft.marketing || tx('可选：补充行业与合作方向', 'Optional: add an industry or partnership focus'),
     tx(`已选 ${draft.fields.length} 个展示字段`, `${draft.fields.length} data fields selected`),
     complete ? tx('示例已就绪，可查看并分类', 'Samples are ready to review and categorize') : tx('预览后生成最多 3 条示例', 'Preview up to 3 illustrative leads'),
   ];
-  const actions = [tx('正在确认关键词与目标条件', 'Checking your keyword and criteria'), tx('正在演示跨平台检索路径', 'Simulating platform discovery'), tx('正在演示业务相关性分析', 'Simulating relevance analysis'), tx('正在整理所选字段与示例线索', 'Organizing fields and sample leads')];
+  const actions = [tx('正在确认提示词与目标条件', 'Checking your prompt and criteria'), tx('正在演示跨平台检索路径', 'Simulating platform discovery'), tx('正在演示业务相关性分析', 'Simulating relevance analysis'), tx('正在整理所选字段与示例线索', 'Organizing fields and sample leads')];
   const status = running ? actions[stage] : complete ? tx('方案预览完成', 'Plan preview complete') : tx(`当前查看：${titles[activeStep]} · ${required}/3 项必填已就绪`, `Viewing: ${titles[activeStep]} · ${required}/3 required items ready`);
   return <aside className="al-acquisition-flow al-flow-floating" aria-labelledby={resultsId + '-flow'} data-flow-state={running ? 'running' : complete ? 'complete' : 'configuring'}>
     <header className="al-flow-header"><h2 id={resultsId + '-flow'}>{tx('操作流程进度', 'Operation progress')}</h2>

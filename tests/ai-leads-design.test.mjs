@@ -51,7 +51,7 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}, props = {}) {
 const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
 const findButton = (tree, label) => elements(tree).find(node => node.type === 'button' && text(node) === label);
-const change = (tree, name, value) => elements(tree).find(node => node.type === 'input' && node.props.name === name).props.onChange({ target: { value } });
+const change = (tree, name, value) => elements(tree).find(node => ['input', 'textarea'].includes(node.type) && node.props.name === name).props.onChange({ target: { value } });
 const submit = tree => elements(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
 
 test('站长工具统一识别旧标识与运营名称，兼容已有页面地址和内置入口', () => {
@@ -204,7 +204,7 @@ test('工作台默认头像与名称、数量选择与营销条件均可用，�
   const h = host(); let tree = h.render();
   const field = name => elements(tree).find(node => node.props.name === 'fields' && node.props.value === name);
   assert.equal(field('avatar').props.checked, true); assert.equal(field('name').props.checked, true); assert.equal(field('phone').props.checked, false);
-  submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请先输入搜索关键词。'));
+  submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请先输入 AI 挖掘关键提示词。'));
   change(tree, 'keyword', '眼科设备'); tree = h.render();
   elements(tree).find(node => node.type === 'select' && node.props.id.endsWith('-quantity')).props.onChange({ target: { value: '100' } });
   tree = h.render(); change(tree, 'marketing', '海外代理商'); tree = h.render();
@@ -359,11 +359,39 @@ test('缺失项分别在所属板块下提示，修正后清除，营销方向�
   }
 });
 
-test('校验拒绝过长关键词、不支持的数量与失效字段，允许中英文正常检索', () => {
+test('挖掘提示词使用多行文本域，三万字方案可预览与完整恢复，超限时明确提示', () => {
+  const prompt = ('眼科设备 distributors\n' + '目标客户'.repeat(8_000)).slice(0, 30_000);
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const textarea = () => elements(tree).find(node => node.type === 'textarea' && node.props.name === 'keyword');
+    assert.equal(textarea().props.maxLength, 30_000); assert.ok(textarea().props.rows >= 6);
+    assert.ok(!elements(tree).some(node => node.type === 'input' && node.props.name === 'keyword'));
+    const label = elements(tree).find(node => node.type === 'label' && node.props.htmlFor === textarea().props.id);
+    assert.equal(text(label), locale === 'en' ? 'AI Discovery Prompt' : 'AI挖掘关键提示词');
+    assert.ok(!markup(tree).includes('定义范围，聚焦目标')); assert.ok(!markup(tree).includes('Set your scope. Find your focus.'));
+    change(tree, 'keyword', prompt); tree = h.render();
+    assert.equal(textarea().props.value, prompt);
+    assert.equal(text(elements(tree).find(node => node.props.className === 'al-prompt-count')), locale === 'en' ? '30,000 / 30,000 characters' : '30,000 / 30,000 字');
+    submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
+    tree = h.finishPreview(); assert.equal(flow(tree).props.preview.keyword, prompt);
+    findButton(tree, locale === 'en' ? 'Preview history1' : '预览记录1').props.onClick(); tree = h.render();
+    const summary = elements(tree).find(node => node.type === 'h3' && text(node) === design.summarizeAcquisitionPrompt(prompt));
+    assert.ok(summary); assert.ok(text(summary).length < 100);
+    findButton(tree, locale === 'en' ? 'View plan' : '查看方案').props.onClick(); tree = h.render(); assert.equal(textarea().props.value, prompt);
+    change(tree, 'keyword', prompt + '字'); tree = h.render(); submit(tree); tree = h.render();
+    assert.equal(flow(tree).props.stage, null); assert.equal(textarea().props['aria-invalid'], true);
+    assert.ok(flow(tree).props.issues[0].includes('30,000'));
+  }
+  assert.equal(design.summarizeAcquisitionPrompt('  产品\n\n 客户\t 地区  '), '产品 客户 地区');
+});
+
+test('校验拒绝过长提示词、不支持的数量与失效字段，允许中英文正常检索', () => {
   const draft = { keyword: '医疗 equipment', quantity: 20, platforms: ['facebook'], marketing: '', fields: ['name'] };
   assert.deepEqual(design.acquisitionDraftIssues(draft), {});
   assert.equal(design.acquisitionDraftIssues({ ...draft, keyword: ' '.repeat(5) }).keyword, 'required');
-  assert.equal(design.acquisitionDraftIssues({ ...draft, keyword: '字'.repeat(81) }).keyword, 'tooLong');
+  assert.equal(design.acquisitionDraftIssues({ ...draft, keyword: '字'.repeat(81) }).keyword, undefined);
+  assert.equal(design.acquisitionDraftIssues({ ...draft, keyword: '字'.repeat(30_000) }).keyword, undefined);
+  assert.equal(design.acquisitionDraftIssues({ ...draft, keyword: '字'.repeat(30_001) }).keyword, 'tooLong');
   assert.equal(design.acquisitionDraftIssues({ ...draft, quantity: NaN }).quantity, 'invalid');
   assert.equal(design.acquisitionDraftIssues({ ...draft, quantity: 999 }).quantity, 'invalid');
   assert.equal(design.acquisitionDraftIssues({ ...draft, platforms: ['removed-platform'] }).platforms, 'invalid');
