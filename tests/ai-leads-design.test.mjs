@@ -273,11 +273,11 @@ test('数据深链默认打开数据页签，智能体深链默认打开智能�
   }
 });
 
-test('创建挖掘任务移除右上切换，策略列表位于获客数据并可载入配置返回创建界面', () => {
+test('创建AI挖掘任务移除右上切换，策略列表位于获客数据并可载入配置返回创建界面', () => {
   for (const locale of ['zh-CN', 'en']) {
     const h = host('workspace', locale); let tree = h.render();
     const taskLabel = locale === 'en' ? 'My task strategies' : '我的任务策略';
-    const createLabel = locale === 'en' ? 'Create discovery task' : '创建挖掘任务';
+    const createLabel = locale === 'en' ? 'Create AI discovery task' : '创建AI挖掘任务';
     const nav = () => elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === taskLabel);
     assert.ok(elements(tree).some(node => node.type === 'h2' && text(node) === createLabel));
     assert.ok(!elements(tree).some(node => node.props.className === 'ag-subnav'));
@@ -356,7 +356,7 @@ test('停止演示和组件卸载清理定时器，不产生未完成记录，�
   flow(tree).props.onStop(); cleanup(); tree = h.render(); assert.equal(h.timers.size, 0);
   assert.equal(flow(tree).props.stage, null); assert.equal(flow(tree).props.preview, null);
   tree = openTaskStrategies(h, tree); assert.ok(markup(tree).includes('还没有任务策略'));
-  findButton(tree, '创建挖掘任务').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
+  findButton(tree, '创建AI挖掘任务').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
   const unmount = h.mountEffect(); unmount(); assert.equal(h.timers.size, 0);
 });
 
