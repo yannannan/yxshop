@@ -51,20 +51,27 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-execution-settings .al-execution-until { display:none; }
 }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-controls { display:flex; align-items:flex-end; gap:12px; clear:both; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main :is(.al-focus-controls,.al-focus-editor)>label { display:grid; gap:9px; min-width:0; flex:1; color:var(--ui-ink,#29435f); font-size:13px; font-weight:600; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main :is(.al-focus-controls select,.al-focus-editor input) { width:100%; min-width:0; min-height:46px; margin:0; padding:10px 13px; border:1px solid var(--ui-line,#c8d8ec); border-radius:8px; background:var(--ui-surface,#fff); color:var(--ui-ink,#29435f); font:inherit; font-weight:400; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-controls>select { flex:1; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main :is(.al-focus-controls select,.al-focus-dialog input) { width:100%; min-width:0; min-height:46px; margin:0; padding:10px 13px; border:1px solid var(--ui-line,#c8d8ec); border-radius:8px; background:var(--ui-surface,#fff); color:var(--ui-ink,#29435f); font:inherit; font-weight:400; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main :is(.al-focus-add,.al-focus-save,.al-focus-cancel) { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:46px; flex-shrink:0; padding:10px 16px; border:1px solid var(--ui-line,#c8d8ec); border-radius:8px; background:var(--ui-surface,#fff); color:var(--ui-primary,#2468e3); font:inherit; font-size:13px; font-weight:600; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main :is(.al-focus-add,.al-focus-save)>svg { width:17px; height:17px; flex-shrink:0; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-editor { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:end; gap:10px; margin-top:14px; padding:15px; border:1px dashed var(--ui-line,#c8d8ec); border-radius:9px; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-save { background:var(--ui-primary,#2468e3); border-color:var(--ui-primary,#2468e3); color:#fff; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-cancel { color:var(--ui-muted,#586f8a); }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-editor>.al-section-feedback { grid-column:1/-1; margin:0; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog { width:min(440px,calc(100vw - 32px)); height:fit-content; min-height:0; inset:0; overflow:auto; max-height:calc(100dvh - 32px); margin:auto; padding:0; border:1px solid var(--ui-line,#c8d8ec); border-radius:14px; background:var(--ui-surface,#fff); color:var(--ui-ink,#29435f); box-shadow:0 24px 70px #132d4e35; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog::backdrop { background:#142b4866; backdrop-filter:blur(4px); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog>header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 22px; border-bottom:1px solid var(--ui-line,#c8d8ec); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog h2 { margin:0; color:inherit; font-size:18px; font-weight:650; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-close { display:grid; place-items:center; width:32px; height:32px; padding:6px; border:0; border-radius:7px; background:transparent; color:var(--ui-muted,#586f8a); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-close>svg { width:20px; height:20px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog-body { display:grid; gap:16px; padding:22px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog-body>label { display:grid; gap:10px; color:inherit; font-size:13px; font-weight:600; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog-body>.al-section-feedback { margin:0; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog input[aria-invalid=true] { border-color:#c64c4c; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-dialog-actions { display:flex; justify-content:flex-end; gap:10px; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-selection { display:flex; flex-wrap:wrap; gap:10px; margin-top:15px; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-chip { display:inline-flex; align-items:center; gap:9px; max-width:100%; margin:0; padding:10px 14px; border:1px solid var(--ui-primary,#2468e3); border-radius:8px; background:var(--ui-surface,#fff); color:var(--ui-ink,#29435f); font-size:13px; line-height:1.6; cursor:pointer; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-chip>span { min-width:0; overflow-wrap:anywhere; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-chip>input { width:16px; height:16px; flex-shrink:0; margin:0; accent-color:var(--ui-primary,#2468e3); }
 @media(max-width:600px) {
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-controls { align-items:stretch; flex-direction:column; }
-  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-editor { grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding:12px; }
-  body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-editor>label { grid-column:1/-1; }
 }

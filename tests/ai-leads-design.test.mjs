@@ -310,6 +310,25 @@ test('新增关注支持回车保存和Esc取消，中文输入法确认候选�
   assert.ok(!elements(tree).some(node => node.props.name === 'focusName'));
 });
 
+test('关注产品不显示文字标签，新增通过独立弹窗完成并支持关闭，中英文名称一致', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const select = elements(tree).find(node => node.props.name === 'focusProduct');
+    assert.equal(select.props['aria-label'], locale === 'en' ? 'My products of interest' : '我的关注产品');
+    assert.ok(!elements(tree).some(node => node.type === 'label' && node.props.htmlFor === select.props.id));
+    const trigger = findButton(tree, locale === 'en' ? 'Add an interest' : '添加我的关注');
+    assert.equal(trigger.props['aria-haspopup'], 'dialog'); assert.equal(trigger.props['aria-expanded'], false);
+    trigger.props.onClick(); tree = h.render();
+    const dialog = elements(tree).find(node => node.type === 'dialog' && node.props.className === 'al-focus-dialog');
+    assert.ok(dialog); assert.equal(dialog.props.id, trigger.props['aria-controls']);
+    assert.ok(!elements(elements(tree).find(node => node.type === 'form')).includes(dialog));
+    assert.ok(elements(dialog).some(node => node.type === 'h2' && text(node) === (locale === 'en' ? 'Add an interest' : '添加我的关注')));
+    const close = elements(dialog).find(node => node.type === 'button' && node.props['aria-label'] === (locale === 'en' ? 'Close add interest' : '关闭添加关注'));
+    close.props.onClick(); tree = h.render(); assert.ok(!elements(tree).some(node => node.type === 'dialog'));
+    assert.equal(flow(tree).props.stage, null);
+  }
+});
+
 test('左侧页签隔离智能体与获客数据，切换保留各组视图与已填关键词', () => {
   for (const locale of ['zh-CN', 'en']) {
     const h = host('workspace', locale); let tree = h.render();

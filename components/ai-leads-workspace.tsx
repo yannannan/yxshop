@@ -30,7 +30,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const [focusProducts, setFocusProducts] = useState<AcquisitionFocusProduct[]>(acquisitionFocusProducts);
   const [selectedFocusIds, setSelectedFocusIds] = useState<string[]>([]);
   const [addingFocus, setAddingFocus] = useState(false), [newFocusName, setNewFocusName] = useState(''), [focusError, setFocusError] = useState('');
-  const focusInput = useRef<HTMLInputElement>(null);
+  const focusInput = useRef<HTMLInputElement>(null), focusDialog = useRef<HTMLDialogElement>(null), focusAddButton = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<AcquisitionDraft | null>(null), [history, setHistory] = useState<PreviewRecord[]>([]);
   const [run, setRun] = useState<{ draft: AcquisitionDraft; stage: number } | null>(null);
   const [configurationStep, setConfigurationStep] = useState(0);
@@ -55,7 +55,12 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
   const selectedFocusProducts = selectedFocusIds.map(key => focusProducts.find(product => product.id === key)).filter((product): product is AcquisitionFocusProduct => Boolean(product));
   const draft: AcquisitionDraft = { keyword, quantity, platforms, fields, execution, focusProducts: selectedFocusProducts, marketing: selectedFocusProducts.map(product => locale === 'en' ? product.en : product.zh).join(' / ') };
-  useEffect(() => { if (addingFocus) focusInput.current?.focus(); }, [addingFocus]);
+  useEffect(() => {
+    if (!addingFocus) return;
+    const dialog = focusDialog.current, trigger = focusAddButton.current;
+    dialog?.showModal(); focusInput.current?.focus();
+    return () => { dialog?.close(); trigger?.focus(); };
+  }, [addingFocus]);
   useEffect(() => {
     if (view !== 'collect') return;
     const main = document.getElementById(`${id}-workspace`);
@@ -254,8 +259,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         <div className="al-platform-options">{visiblePlatforms.map(p => <label className={platforms.includes(p.id) ? 'is-checked' : ''} key={p.id}><input type="checkbox" name="platforms" value={p.id} checked={platforms.includes(p.id)} onChange={() => togglePlatform(p.id)} /><span className="al-platform-mark" style={{ '--al-platform': p.color } as CSSProperties}><img src={p.logo} alt="" width={24} height={24} /></span><span>{locale === 'en' ? p.en : p.zh}</span></label>)}</div>{messages.platforms && <p id={`${id}-platforms-feedback`} className="al-section-feedback" data-tone="error">{messages.platforms}</p>}</fieldset>
         <fieldset className="al-fieldset al-focus-products" data-acquisition-section="1" data-invalid={Boolean(messages.marketing)} aria-describedby={messages.marketing ? `${id}-marketing-feedback` : undefined} onFocusCapture={() => setConfigurationStep(1)} onBlurCapture={event => leaveSection(1, event)}>
           <legend>{tx('挖掘筛选条件', 'Discovery filters')}</legend>
-          <div className="al-focus-controls"><label htmlFor={`${id}-focus-select`}>{tx('我的关注产品', 'My products of interest')}<select id={`${id}-focus-select`} name="focusProduct" value="" onChange={event => selectFocus(event.target.value)}><option value="">{tx('选择我的关注产品', 'Select a product of interest')}</option>{focusProducts.map(product => <option key={product.id} value={product.id} disabled={selectedFocusIds.includes(product.id)}>{locale === 'en' ? product.en : product.zh}</option>)}</select></label><button type="button" className="al-focus-add" aria-expanded={addingFocus} aria-controls={`${id}-focus-editor`} onClick={() => { setAddingFocus(true); setFocusError(''); }}><PlusIcon aria-hidden="true" />{tx('添加我的关注', 'Add an interest')}</button></div>
-          {addingFocus && <div id={`${id}-focus-editor`} className="al-focus-editor" role="group" aria-label={tx('添加我的关注', 'Add an interest')}><label htmlFor={`${id}-focus-name`}>{tx('关注名称', 'Product name')}<input ref={focusInput} id={`${id}-focus-name`} name="focusName" value={newFocusName} maxLength={60} onChange={event => { setNewFocusName(event.target.value); setFocusError(''); }} onKeyDown={event => { if (event.nativeEvent.isComposing) return; if (event.key === 'Enter') { event.preventDefault(); saveFocus(); } else if (event.key === 'Escape') { event.preventDefault(); cancelFocus(); } }} aria-invalid={Boolean(focusError)} aria-describedby={focusError ? `${id}-focus-feedback` : undefined} placeholder={tx('输入关注的产品或行业名称', 'Enter a product or industry name')} /></label><button type="button" className="al-focus-save" onClick={saveFocus}><CheckIcon aria-hidden="true" />{tx('保存关注', 'Save interest')}</button><button type="button" className="al-focus-cancel" onClick={cancelFocus}>{tx('取消', 'Cancel')}</button>{focusError && <p id={`${id}-focus-feedback`} className="al-section-feedback" data-tone="error" role="alert">{focusError}</p>}</div>}
+          <div className="al-focus-controls"><select id={`${id}-focus-select`} name="focusProduct" aria-label={tx('我的关注产品', 'My products of interest')} value="" onChange={event => selectFocus(event.target.value)}><option value="">{tx('选择我的关注产品', 'Select a product of interest')}</option>{focusProducts.map(product => <option key={product.id} value={product.id} disabled={selectedFocusIds.includes(product.id)}>{locale === 'en' ? product.en : product.zh}</option>)}</select><button ref={focusAddButton} type="button" className="al-focus-add" aria-haspopup="dialog" aria-expanded={addingFocus} aria-controls={`${id}-focus-dialog`} onClick={() => { setAddingFocus(true); setFocusError(''); }}><PlusIcon aria-hidden="true" />{tx('添加我的关注', 'Add an interest')}</button></div>
           {selectedFocusProducts.length > 0 && <div className="al-focus-selection" role="group" aria-label={tx('已选关注产品', 'Selected products of interest')}>{selectedFocusProducts.map(product => <label className="al-focus-chip" key={product.id}><input type="checkbox" name="focusProducts" value={product.id} checked onChange={() => { touch(1); setSelectedFocusIds(current => current.filter(value => value !== product.id)); }} /><span>{locale === 'en' ? product.en : product.zh}</span></label>)}</div>}
           {messages.marketing && <p id={`${id}-marketing-feedback`} className="al-section-feedback" data-tone="error" role="alert">{messages.marketing}</p>}
         </fieldset>
@@ -279,6 +283,16 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       <div hidden={view !== 'website'}><WorkspaceWebsitePanel /></div>
       <div hidden={view !== 'leads'}><WorkspaceDataPanel kind="leads" records={leads} onUpdate={updateLead} onConvert={convertToCustomer} /></div>
       <div hidden={view !== 'customers'}><WorkspaceDataPanel kind="customers" records={customers} onUpdate={updateCustomer} /></div>
+      {addingFocus && <dialog ref={focusDialog} id={`${id}-focus-dialog`} className="al-focus-dialog" aria-labelledby={`${id}-focus-title`} onCancel={cancelFocus} onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) cancelFocus();
+      }}>
+        <header><h2 id={`${id}-focus-title`}>{tx('添加我的关注', 'Add an interest')}</h2><button type="button" className="al-focus-close" aria-label={tx('关闭添加关注', 'Close add interest')} onClick={cancelFocus}><XMarkIcon aria-hidden="true" /></button></header>
+        <div className="al-focus-dialog-body"><label htmlFor={`${id}-focus-name`}>{tx('关注名称', 'Product name')}<input ref={focusInput} id={`${id}-focus-name`} name="focusName" value={newFocusName} maxLength={60} onChange={event => { setNewFocusName(event.target.value); setFocusError(''); }} onKeyDown={event => { if (event.nativeEvent.isComposing) return; if (event.key === 'Enter') { event.preventDefault(); saveFocus(); } else if (event.key === 'Escape') { event.preventDefault(); cancelFocus(); } }} aria-invalid={Boolean(focusError)} aria-describedby={focusError ? `${id}-focus-feedback` : undefined} placeholder={tx('输入关注的产品或行业名称', 'Enter a product or industry name')} /></label>{focusError && <p id={`${id}-focus-feedback`} className="al-section-feedback" data-tone="error" role="alert">{focusError}</p>}
+          <div className="al-focus-dialog-actions"><button type="button" className="al-focus-cancel" onClick={cancelFocus}>{tx('取消', 'Cancel')}</button><button type="button" className="al-focus-save" onClick={saveFocus}><CheckIcon aria-hidden="true" />{tx('保存关注', 'Save interest')}</button></div>
+        </div>
+      </dialog>}
     </main>
   </div>;
 }
