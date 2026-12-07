@@ -397,6 +397,9 @@ test('左侧页签隔离智能体与获客数据，切换保留各组视图与�
     change(tree, 'keyword', '医疗 equipment'); tree = h.render();
     tab('data').props.onClick(); tree = h.render();
     assert.equal(view(), 'leads'); assert.equal(panel('agents').props.hidden, true); assert.equal(panel('data').props.hidden, false);
+    const dataMenu = elements(panel('data')).find(node => node.type === 'nav');
+    assert.ok(!text(dataMenu).includes(locale === 'en' ? 'DATA & TASKS' : '数据与任务'));
+    assert.equal(elements(dataMenu).filter(node => node.props.className === 'ag-data-menu-icon').length, 3);
     elements(panel('data')).find(node => node.props['aria-label'] === (locale === 'en' ? 'Customer management' : '客户管理')).props.onClick(); tree = h.render();
     assert.equal(view(), 'customers');
     tab('agents').props.onClick(); tree = h.render(); assert.equal(view(), 'collect');

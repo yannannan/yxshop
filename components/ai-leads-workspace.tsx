@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Official platform raster icons are served locally. */
 import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckIcon, ClockIcon, MagnifyingGlassIcon, PlusIcon, SparklesIcon, TrashIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckIcon, CircleStackIcon, ClockIcon, MagnifyingGlassIcon, PlusIcon, SparklesIcon, TrashIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
 import { acquisitionDraftError, acquisitionDraftIssues, acquisitionStepAtPosition, acquisitionFields, acquisitionPlatforms, acquisitionQuantities, acquisitionPromptMaxLength, defaultAcquisitionExecution, acquisitionExecutionSummary, summarizeAcquisitionPrompt, type AcquisitionDraft, type AcquisitionExecution, type AcquisitionField, type AcquisitionIssueKey, type AcquisitionPlatform } from '../lib/ai-leads-design';
 import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, type WorkspaceProspect, type WorkspaceView } from '../lib/ai-workspace-design';
@@ -256,7 +256,11 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         })}</div>
       </nav></div>
       <div className="ag-sidebar-panel" role="tabpanel" id={`${id}-sidebar-data-panel`} aria-labelledby={`${id}-sidebar-data-tab`} hidden={sidebarSection !== 'data'}>
-        <nav className="ag-data-nav" aria-label={tx('获客数据', 'Lead data')}><div className="ag-nav-heading"><span>{tx('数据与任务', 'DATA & TASKS')}</span></div><button type="button" aria-label={tx('线索管理', 'Lead management')} aria-current={view === 'leads' ? 'page' : undefined} onClick={() => selectView('leads')}><WorkspaceIcon name="leads" /><span>{tx('线索管理', 'Lead management')}</span><small>{leads.length}</small></button><button type="button" aria-label={tx('客户管理', 'Customer management')} aria-current={view === 'customers' ? 'page' : undefined} onClick={() => selectView('customers')}><WorkspaceIcon name="customers" /><span>{tx('客户管理', 'Customer management')}</span><small>{customers.length}</small></button><button type="button" aria-label={tx('我的任务策略', 'My task strategies')} aria-current={view === 'history' ? 'page' : undefined} onClick={() => selectView('history')}><ClockIcon className="ag-icon" aria-hidden="true" /><span>{tx('我的任务策略', 'My task strategies')}</span><small>{history.length}</small></button></nav>
+        <nav className="ag-data-nav" aria-label={tx('获客数据', 'Lead data')}>
+          <button type="button" aria-label={tx('线索管理', 'Lead management')} aria-current={view === 'leads' ? 'page' : undefined} onClick={() => selectView('leads')}><span className="ag-data-menu-icon"><CircleStackIcon className="ag-icon" aria-hidden="true" /></span><span className="ag-data-menu-label">{tx('线索管理', 'Lead management')}</span><small>{leads.length}</small></button>
+          <button type="button" aria-label={tx('客户管理', 'Customer management')} aria-current={view === 'customers' ? 'page' : undefined} onClick={() => selectView('customers')}><span className="ag-data-menu-icon"><UserGroupIcon className="ag-icon" aria-hidden="true" /></span><span className="ag-data-menu-label">{tx('客户管理', 'Customer management')}</span><small>{customers.length}</small></button>
+          <button type="button" aria-label={tx('我的任务策略', 'My task strategies')} aria-current={view === 'history' ? 'page' : undefined} onClick={() => selectView('history')}><span className="ag-data-menu-icon"><ClockIcon className="ag-icon" aria-hidden="true" /></span><span className="ag-data-menu-label">{tx('我的任务策略', 'My task strategies')}</span><small>{history.length}</small></button>
+        </nav>
       </div>
       <div className="ag-sidebar-footer"><a href="/ai-leads"><WorkspaceIcon name="back" />{tx('返回产品介绍', 'Product overview')}</a></div>
     </aside>

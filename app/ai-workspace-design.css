@@ -48,10 +48,13 @@
 .al-agent-workspace .ag-data-nav .ag-icon { width:18px; height:18px; filter:brightness(0) invert(1); opacity:.8; }
 .ag-data-nav>button>span { min-width:0; }
 .ag-data-nav>button>small { margin-left:auto; border-radius:4px; min-width:20px; padding:0 4px; background:#a9cdff16; color:#ccdff8; text-align:center; font-size:11px; }
-.ag-sidebar-panel .ag-data-nav { grid-template-columns:minmax(0,1fr); align-content:start; gap:10px; min-height:0; padding-top:0; border-top:0; overflow:auto; }
-.ag-sidebar-panel .ag-data-nav .ag-nav-heading { margin-bottom:3px; }
-.ag-sidebar-panel .ag-data-nav>button { min-height:60px; gap:12px; padding:14px; border-radius:12px; font-weight:600; }
-.ag-sidebar-panel .ag-data-nav>button>small { min-width:26px; padding:2px 6px; border-radius:6px; font-size:12px; }
+.ag-sidebar-panel .ag-data-nav { grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; gap:9px; min-height:0; flex-shrink:1; padding:3px; border-top:0; overflow:auto; }
+.ag-sidebar-panel .ag-data-nav>button { position:relative; flex-direction:column; justify-content:center; min-width:0; min-height:128px; gap:8px; padding:24px 6px 12px; border-radius:12px; font-weight:600; text-align:center; }
+.ag-sidebar-panel .ag-data-nav>button>.ag-data-menu-icon { display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border:1px solid #c6dbff30; border-radius:12px; background:#c9ddff12; box-shadow:inset 0 1px #ffffff0c; }
+.al-agent-workspace .ag-sidebar-panel .ag-data-nav .ag-icon { width:24px; height:24px; opacity:.95; }
+.ag-sidebar-panel .ag-data-nav>button>.ag-data-menu-label { display:flex; align-items:center; justify-content:center; max-width:100%; min-height:36px; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.ag-sidebar-panel .ag-data-nav>button>small { position:absolute; top:7px; right:7px; margin:0; min-width:20px; padding:1px 4px; border-radius:5px; font-size:10px; }
+.ag-sidebar-panel .ag-data-nav>button[aria-current=page]>.ag-data-menu-icon { border-color:#ffffff4d; background:#ffffff1c; }
 .al-agent-workspace .al-task-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px 16px; }
 .ag-sidebar-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-shrink:0; padding:0 4px; }
 .ag-sidebar-footer>span { color:#98aecb; font-size:11px; white-space:nowrap; }
@@ -301,6 +304,7 @@
   .ag-workspace-brand { border:0; padding:0; }
   .ag-agent-nav { flex:none; }
   .ag-sidebar-panel { flex:none; }
+  .ag-sidebar-panel .ag-data-nav>button { min-height:124px; }
   .ag-agent-list { grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }
   .ag-agent-card { align-content:start; }
   .ag-agent-profile { grid-template-columns:minmax(0,1fr) 50px; }
