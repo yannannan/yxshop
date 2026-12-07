@@ -244,7 +244,7 @@ test('工作台默认头像与名称、数量选择与营销条件均可用，�
 
 test('清空平台或字段提示条件缺失，取消字段后预览不显示该字段', () => {
   const h = host(); let tree = h.render(); change(tree, 'keyword', '电动车'); tree = h.render();
-  findButton(tree, '清空').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个平台。'));
+  findButton(tree, '清空选择').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个平台。'));
   elements(tree).find(node => node.props.name === 'platforms' && node.props.value === 'jd').props.onChange(); tree = h.render();
   for (const name of ['avatar', 'name']) { elements(tree).find(node => node.props.name === 'fields' && node.props.value === name).props.onChange(); tree = h.render(); }
   submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个展示字段。'));
@@ -523,7 +523,7 @@ test('英文AI流程使用原始关键词，切换语言保留进度，恢复旧
 test('缺失项分别在所属板块下提示，修正后清除，营销方向可留空', () => {
   for (const locale of ['zh-CN', 'en']) {
     const h = host('workspace', locale); let tree = h.render();
-    findButton(tree, locale === 'en' ? 'Clear' : '清空').props.onClick(); tree = h.render();
+    findButton(tree, locale === 'en' ? 'Clear selection' : '清空选择').props.onClick(); tree = h.render();
     for (const name of ['avatar', 'name']) { elements(tree).find(node => node.props.name === 'fields' && node.props.value === name).props.onChange(); tree = h.render(); }
     submit(tree); tree = h.render();
     for (const [step, key] of [[0, 'keyword'], [1, 'platforms'], [2, 'fields']]) {
@@ -546,7 +546,7 @@ test('四步进度对应目标、平台筛选、线索精度和执行策略，�
   for (const locale of ['zh-CN', 'en']) {
     const h = host('workspace', locale); let tree = h.render();
     const html = markup(flow(tree));
-    const titles = locale === 'en' ? ['AI discovery keyword settings', 'Platform discovery / filtering', 'Lead precision settings', 'Execution strategy'] : ['AI挖掘关键词配置', '平台检索/挖掘筛选配置', '线索精度配置', '执行策略'];
+    const titles = locale === 'en' ? ['AI discovery keyword settings', 'Lead discovery source settings', 'Lead precision settings', 'Execution strategy'] : ['AI挖掘关键词配置', '线索挖掘来源配置', '线索精度配置', '执行策略'];
     assert.equal((html.match(/<li\b/g) || []).length, 4);
     for (const title of titles) assert.ok(html.includes(title));
     assert.ok(!html.includes(locale === 'en' ? 'Review samples' : '结果预览'));
