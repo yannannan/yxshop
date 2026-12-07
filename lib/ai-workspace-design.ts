@@ -10,8 +10,8 @@ export const workspaceAgents = [
   {
     key: 'collect', avatar: 'market-advisor', zh: 'AI智能获客', en: 'AI prospecting',
     roleZh: '市场拓展智能体', roleEn: 'Market intelligence agent',
-    detailZh: '拆解目标市场，协同跨平台检索与高意向线索筛选。',
-    detailEn: 'Plan market discovery and qualify high-intent leads.',
+    detailZh: '通过AI提示词和挖掘策略，跨平台检索高意向线索筛选。',
+    detailEn: 'Use AI prompts and discovery strategies to search across platforms and qualify high-intent leads.',
     skillsZh: ['关键词分析', '精准筛选', '线索归集'], skillsEn: ['Keywords', 'Qualification', 'Lead capture'],
   },
   {
