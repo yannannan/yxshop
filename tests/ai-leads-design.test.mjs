@@ -257,7 +257,7 @@ test('关注产品下拉追加勾选名称，新增时校验并自动入选，�
   assert.equal(text(footer), '返回产品介绍');
   assert.ok(!elements(tree).some(node => node.props.name === 'marketing'));
   assert.ok(!markup(tree).includes('补充营销内容')); assert.ok(!markup(tree).includes('未补充营销方向时'));
-  const choices = () => elements(elements(tree).find(node => node.props.name === 'focusProduct')).filter(node => node.type === 'option');
+  const choices = () => elements(elements(tree).find(node => node.props.name === 'focusProduct')).filter(node => node.type === 'option' && node.props.value !== '__manage-focus__');
   const selected = () => elements(tree).filter(node => node.props.name === 'focusProducts');
   assert.equal(selected().length, 0);
   selectFocusProduct(tree, 'ophthalmic'); tree = h.render();
@@ -296,6 +296,57 @@ test('关注产品切换语言保留选择，自定义原文不被翻译，任�
   assert.equal(snapshot.focusProducts.length, 2);
   h.setLocale('zh-CN'); tree = h.render(); assert.deepEqual(selectedText(), ['代理商／经销商', '医疗设备 / 跨境代理']);
   assert.equal(elements(tree).filter(node => node.type === 'option' && text(node) === '医疗设备 / 跨境代理').length, 1);
+});
+
+test('关注管理删除条目时同步清理下拉和已选项，撤销恢复原顺序与勾选状态', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render(); selectFocusProduct(tree, 'ophthalmic'); tree = h.render();
+    tree = addFocusProduct(h, tree, '测试关注', locale);
+    const selectedIds = () => elements(tree).filter(node => node.props.name === 'focusProducts').map(node => node.props.value);
+    const originalIds = selectedIds();
+    selectFocusProduct(tree, '__manage-focus__'); tree = h.render();
+    const deletion = () => elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === (locale === 'en' ? 'Delete interest 测试关注' : '删除关注 测试关注'));
+    assert.ok(elements(tree).some(node => node.type === 'h2' && text(node) === (locale === 'en' ? 'Manage my interests' : '管理我的关注')));
+    deletion().props.onClick(); tree = h.render();
+    assert.ok(!elements(tree).some(node => node.type === 'option' && text(node) === '测试关注'));
+    assert.deepEqual(selectedIds(), ['ophthalmic']); assert.equal(flow(tree).props.draft.marketing, locale === 'en' ? 'Ophthalmic equipment' : '眼科设备');
+    findButton(tree, locale === 'en' ? 'Undo' : '撤销').props.onClick(); tree = h.render(); assert.deepEqual(selectedIds(), originalIds);
+    deletion().props.onClick(); tree = h.render(); findButton(tree, locale === 'en' ? 'Done' : '完成').props.onClick(); tree = h.render();
+    assert.ok(!elements(tree).some(node => node.type === 'dialog')); assert.equal(selectedIds().length, 1);
+    assert.ok(!elements(tree).some(node => node.type === 'option' && text(node) === '测试关注'));
+  }
+});
+
+test('删除关注后新增项目不复用旧任务中的标识，载入旧策略仍恢复正确名称', () => {
+  const h = host(); let tree = h.render(); tree = addFocusProduct(h, tree, '产品 A'); tree = addFocusProduct(h, tree, '产品 B');
+  change(tree, 'keyword', '产品关键词'); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
+  const snapshot = flow(tree).props.preview, oldId = snapshot.focusProducts[0].id;
+  selectFocusProduct(tree, '__manage-focus__'); tree = h.render();
+  elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === '删除关注 产品 A').props.onClick(); tree = h.render();
+  findButton(tree, '完成').props.onClick(); tree = h.render(); tree = addFocusProduct(h, tree, '产品 C');
+  const next = elements(tree).find(node => node.type === 'option' && text(node) === '产品 C'); assert.notEqual(next.props.value, oldId);
+  assert.deepEqual(Array.from(snapshot.focusProducts, item => item.zh), ['产品 A', '产品 B']);
+  tree = openTaskStrategies(h, tree); findButton(tree, '载入策略').props.onClick(); tree = h.render();
+  assert.deepEqual(elements(tree).filter(node => node.props.className === 'al-focus-chip').map(text), ['产品 A', '产品 B']);
+  const options = elements(elements(tree).find(node => node.props.name === 'focusProduct')).filter(node => node.type === 'option' && node.props.value?.startsWith('custom-focus-'));
+  assert.equal(options.length, 3); assert.equal(new Set(options.map(node => node.props.value)).size, 3);
+});
+
+test('所有关注都可删除，列表清空仍保留管理入口并可撤销或重新添加', () => {
+  const h = host('workspace', 'en'); let tree = h.render();
+  for (const product of design.acquisitionFocusProducts) { selectFocusProduct(tree, product.id); tree = h.render(); }
+  selectFocusProduct(tree, '__manage-focus__'); tree = h.render();
+  for (const product of design.acquisitionFocusProducts) {
+    elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === 'Delete interest ' + product.en).props.onClick(); tree = h.render();
+  }
+  assert.ok(markup(tree).includes('No products of interest'));
+  assert.equal(elements(tree).filter(node => node.props.name === 'focusProducts').length, 0);
+  const picker = elements(tree).find(node => node.props.name === 'focusProduct');
+  assert.equal(elements(picker).filter(node => node.type === 'option' && node.props.value && node.props.value !== '__manage-focus__').length, 0);
+  assert.ok(elements(tree).some(node => node.type === 'option' && node.props.value === '__manage-focus__'));
+  findButton(tree, 'Undo').props.onClick(); tree = h.render(); assert.equal(elements(tree).filter(node => node.props.name === 'focusProducts').length, 1);
+  findButton(tree, 'Done').props.onClick(); tree = h.render(); tree = addFocusProduct(h, tree, 'New interest', 'en');
+  assert.ok(elements(tree).some(node => node.type === 'option' && text(node) === 'New interest'));
 });
 
 test('新增关注支持回车保存和Esc取消，中文输入法确认候选字时不提前保存', () => {

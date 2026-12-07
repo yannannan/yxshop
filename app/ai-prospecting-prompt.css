@@ -75,3 +75,12 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-chip>input {
 @media(max-width:600px) {
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-controls { align-items:stretch; flex-direction:column; }
 }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-manage-list { display:grid; gap:0; max-height:320px; overflow:auto; margin:0; padding:0; list-style:none; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-manage-list>li { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:10px 0; border-bottom:1px solid var(--ui-line,#c8d8ec); font-size:14px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-manage-list>li>span { min-width:0; overflow-wrap:anywhere; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-delete { display:inline-flex; align-items:center; gap:6px; flex-shrink:0; min-height:36px; padding:6px 10px; border:1px solid #e7caca; border-radius:7px; background:var(--ui-surface,#fff); color:#b53e3e; font-size:12px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-delete>svg { width:16px; height:16px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-undo { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px; line-height:1.6; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-undo>span { min-width:0; overflow-wrap:anywhere; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-undo>button { flex-shrink:0; padding:5px; border:0; background:transparent; color:var(--ui-primary,#2468e3); text-decoration:underline; font-size:13px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-focus-empty { margin:0; padding:20px 0; color:var(--ui-muted,#586f8a); text-align:center; font-size:14px; }
