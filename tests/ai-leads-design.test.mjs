@@ -363,7 +363,7 @@ test('四步进度对应目标、平台筛选、线索精度和执行策略，�
   for (const locale of ['zh-CN', 'en']) {
     const h = host('workspace', locale); let tree = h.render();
     const html = markup(flow(tree));
-    const titles = locale === 'en' ? ['Understand target', 'Platform discovery / filtering', 'Lead precision settings', 'Execution strategy'] : ['目标理解', '平台检索/挖掘筛选配置', '线索精度配置', '执行策略'];
+    const titles = locale === 'en' ? ['AI discovery keyword settings', 'Platform discovery / filtering', 'Lead precision settings', 'Execution strategy'] : ['AI挖掘关键词配置', '平台检索/挖掘筛选配置', '线索精度配置', '执行策略'];
     assert.equal((html.match(/<li\b/g) || []).length, 4);
     for (const title of titles) assert.ok(html.includes(title));
     assert.ok(!html.includes(locale === 'en' ? 'Review samples' : '结果预览'));

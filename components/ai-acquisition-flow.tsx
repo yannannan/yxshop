@@ -11,7 +11,7 @@ export function AcquisitionFlow({ draft, preview, stage, activeStep, locale, onS
   const ready = [!validation.keyword && !validation.quantity, !validation.platforms && !validation.marketing, !validation.fields, !validation.execution && !validation.startTime && !validation.endTime];
   const required = ready.filter(Boolean).length;
   const progress = complete ? 100 : running ? (stage + 1) * 25 : (activeStep + 1) * 25;
-  const titles = [tx('目标理解', 'Understand target'), tx('平台检索/挖掘筛选配置', 'Platform discovery / filtering'), tx('线索精度配置', 'Lead precision settings'), tx('执行策略', 'Execution strategy')];
+  const titles = [tx('AI挖掘关键词配置', 'AI discovery keyword settings'), tx('平台检索/挖掘筛选配置', 'Platform discovery / filtering'), tx('线索精度配置', 'Lead precision settings'), tx('执行策略', 'Execution strategy')];
   const details = [
     summarizeAcquisitionPrompt(draft.keyword) || tx('填写挖掘提示词，定义你的目标客户', 'Describe your target with a discovery prompt'),
     tx(`已选 ${draft.platforms.length} 个平台 · 每次 ${draft.quantity} 条`, `${draft.platforms.length} platforms · ${draft.quantity} leads per run`),
