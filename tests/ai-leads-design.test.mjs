@@ -1183,7 +1183,8 @@ test('单列线索名片有独立名称与完整资料，隐藏字段仅作用�
       for (const value of [record.accountId, record.email, record.platform, locale === 'en' ? record.country.en : record.country.zh, locale === 'en' ? record.aiNote.en : record.aiNote.zh]) assert.ok(text(card).includes(value));
       assert.equal(elements(card).filter(node => node.type === 'time').length, 2);
       assert.equal(elements(card).find(node => node.type.name === 'LeadTagList').props.max, 20);
-      assert.equal(elements(card).find(node => node.type === 'progress').props.value, leadManagement.leadFieldCoverage(record).available);
+      const coverage = leadManagement.leadFieldCoverage(record);
+      assert.ok(text(card).includes(tr(`字段 ${coverage.available}/${coverage.requested} 已获取`, `${coverage.available}/${coverage.requested} fields available`)));
     }
     const firstId = cards()[0].props['data-lead-id'];
     elements(cards()[0]).find(node => node.type === 'input').props.onChange(); tree = h.render();

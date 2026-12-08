@@ -317,7 +317,7 @@ test('线索管理生产双版本与中英文展示单列名片和完整挖掘�
       assert.equal(page.status, 200, page.path);
       assert.deepEqual(page.leadMetricTones, ['blue', 'green', 'amber', 'violet']);
       assert.equal(page.leadCards, 4); assert.equal(page.leadTables, 0);
-      for (const label of locale === 'en' ? ['Account information', 'Source and discovery task', 'Profile bio', 'Phone', 'Email', 'AI strategy fit', 'AI note', 'Follow-up note', 'Customer tags', 'Country / region', 'Mined at', 'Created at'] : ['账号信息', '来源与挖掘任务', '主页介绍', '手机号', '邮箱', 'AI策略匹配', 'AI备注', '跟进备注', '客户标签', '国家/地区', '挖掘时间', '创建时间']) assert.ok(page.leadCardLabels.some(heading => heading.startsWith(label)), label);
+      for (const label of locale === 'en' ? ['Account ID', 'Source and discovery task', 'Profile bio', 'Phone', 'Email', 'AI strategy fit', 'AI note', 'Follow-up note', 'Customer tags', 'Country / region', 'Mined at', 'Created at'] : ['账号ID', '来源与挖掘任务', '主页介绍', '手机号', '邮箱', 'AI策略匹配', 'AI备注', '跟进备注', '客户标签', '国家/地区', '挖掘时间', '创建时间']) assert.ok(page.leadCardLabels.some(heading => heading.startsWith(label)), label);
       assert.equal(page.customerCards, 1);
       assert.equal(page.leadHeaderDescription, 0); assert.equal(page.leadHeaderControls, 0); assert.equal(page.leadFieldCount, 6); assert.ok(page.leadTagChips > 0);
       if (page.path.includes('view=leads')) assert.equal(page.leadIntroDescription, '');
