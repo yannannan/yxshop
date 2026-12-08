@@ -12,6 +12,7 @@ import { StorefrontBanners } from "../components/storefront-banners";
 import { StorefrontHeader } from "../components/storefront-header";
 import { accountReturnPath } from "../lib/account";
 import { notifyAccountChanged } from "../lib/account-client";
+import { openSiteSupport } from "../lib/site-support";
 import { StoreProductCard } from "../components/store-product-card";
 import { HomepageCatalog } from "../components/homepage-catalog";
 import { CatalogPagination } from "../components/catalog-pagination";
@@ -75,7 +76,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
   const [authLoading, setAuthLoading] = useState(false);
   const [codeCooldown, setCodeCooldown] = useState(0);
   const [phoneRegistered, setPhoneRegistered] = useState<boolean | null>(null);
-  const [serviceOpen, setServiceOpen] = useState(false);
+
   const [providerApplicationOpen, setProviderApplicationOpen] = useState(false);
   const [providerApplicationVisited, setProviderApplicationVisited] = useState(false);
   const [channel, setChannel] = useState<"mall" | "technical">(initialChannel);
@@ -610,7 +611,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
                 <p>{t(isToolsCategory ? '联系在线客服，了解工具入口与使用方式。' : '查看购买说明，或联系售后确认商品是否适合你。')}</p>
               </div>
             </div>
-            <button onClick={() => setServiceOpen(true)}>{t("在线微信客服")}</button>
+            <button type="button" aria-haspopup="dialog" onClick={openSiteSupport}>{t("在线微信客服")}</button>
           </section>
           </>}
 
@@ -657,61 +658,6 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
         open={providerApplicationOpen}
         onClose={() => { setProviderApplicationVisited(true); setProviderApplicationOpen(false); }}
       />}
-
-      <div className="service-widget">
-        {serviceOpen && (
-          <section
-            className="service-panel"
-            role="dialog"
-            aria-label={t("在线微信客服")}
-          >
-            <button
-              className="service-close"
-              aria-label={t("关闭在线客服")}
-              onClick={() => setServiceOpen(false)}
-            >
-              ×
-            </button>
-            <span className="service-panel-kicker">ONLINE SERVICE</span>
-            <b>{homeCopy(home.support.title)}</b>
-            <p>{homeCopy(home.support.description)}</p>
-            <div className="service-qr service-qr-image">
-              <Image
-                unoptimized
-                src={home.support.image || "/customer-service-wechat.png"}
-                alt={t("在线微信客服二维码")}
-                width={190}
-                height={242}
-              />
-            </div>
-            <small>{homeCopy(home.support.hint)}</small>
-          </section>
-        )}
-        <button
-          className="service-float"
-          aria-expanded={serviceOpen}
-          onClick={() => setServiceOpen((value) => !value)}
-        >
-          <span className="wechat-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path
-                fill="currentColor"
-                d="M12.1 4.1C7.7 4.1 4.2 6.9 4.2 10.4c0 1.9 1 3.7 2.7 4.9l-.7 2.4 2.8-1.4c.9.3 1.9.4 3 .4 4.4 0 7.9-2.8 7.9-6.3s-3.5-6.3-7.9-6.3Z"
-              />
-              <path
-                fill="currentColor"
-                d="M19.8 13.1c0 2.7-2.7 4.9-6 4.9-.8 0-1.6-.1-2.3-.4l-2.1 1 .5-1.8c-1.3-.9-2.1-2.2-2.1-3.7 0-2.7 2.7-4.9 6-4.9s6 2.2 6 4.9Z"
-              />
-              <circle cx="8.8" cy="10" r=".9" fill="#22b96d" />
-              <circle cx="14" cy="10" r=".9" fill="#22b96d" />
-              <circle cx="11.9" cy="13.3" r=".8" fill="#22b96d" />
-              <circle cx="16" cy="13.3" r=".8" fill="#22b96d" />
-            </svg>
-          </span>
-          <b>{homeCopy(home.support.buttonLabel)}</b>
-          <small>{homeCopy(home.support.buttonHint)}</small>
-        </button>
-      </div>
 
       {authOpen && (
         <div

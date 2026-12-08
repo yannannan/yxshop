@@ -1,25 +1,12 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Editable homepage images are served directly. */
-import { useEffect, useId, useRef, useState } from 'react';
 import { StorefrontHeader } from './storefront-header';
 import { useI18n } from './language-provider';
-import { defaultHomepageContent, homepageEntries, homepageEntryHref, homeText, type HomepageContent, type HomeSupport } from '../lib/homepage-content';
-
-function SupportDialog({ close, support, locale }: { close: () => void; support: HomeSupport; locale: string }) {
-  const ref = useRef<HTMLDialogElement>(null), id = useId();
-  useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => { dialog?.close(); }; }, []);
-  return <dialog className="hp-support-dialog" ref={ref} aria-labelledby={id} onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
-    <button className="hp-dialog-close" type="button" aria-label={locale === 'en' ? 'Close support' : '关闭客服窗口'} onClick={close}><img src="/media/ai-workspace/icons/close.png" alt="" width={20} height={20} /></button>
-    <span className="hp-eyebrow">YUXING SUPPORT</span><h2 id={id}>{homeText(support.title, locale)}</h2><p>{homeText(support.description, locale)}</p>
-    <img className="hp-support-qr" src={support.image || '/customer-service-wechat.png'} alt={homeText(support.title, locale)} width={190} height={242} />
-    <small>{homeText(support.hint, locale)}</small>
-  </dialog>;
-}
+import { defaultHomepageContent, homepageEntries, homepageEntryHref, homeText, type HomepageContent } from '../lib/homepage-content';
 
 export function HomePortal({ content = defaultHomepageContent().tech }: { content?: HomepageContent['tech'] } = {}) {
-  const { locale } = useI18n(), [supportOpen, setSupportOpen] = useState(false);
+  const { locale } = useI18n();
   const tx = (zh: string, en: string) => locale === 'en' ? en : zh;
-  const { support } = content;
   return <div className="home-portal">
     <StorefrontHeader />
     <main className="hp-main hp-wrap">
@@ -38,8 +25,5 @@ export function HomePortal({ content = defaultHomepageContent().tech }: { conten
         <a className="hp-more" href={content.more.href}>{homeText(content.more.label, locale)}<img className="hp-arrow" src="/media/ai-workspace/icons/arrow.png" alt="" width={18} height={18} /></a>
       </section>
     </main>
-
-    <button className="hp-support-button" type="button" aria-haspopup="dialog" onClick={() => setSupportOpen(true)}><img src="/media/ai-workspace/icons/marketing.png" alt="" width={22} height={22} /><span>{homeText(support.buttonLabel, locale)}<small>{homeText(support.buttonHint, locale)}</small></span></button>
-    {supportOpen && <SupportDialog close={() => setSupportOpen(false)} support={support} locale={locale} />}
   </div>;
 }

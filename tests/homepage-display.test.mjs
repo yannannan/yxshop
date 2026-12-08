@@ -29,12 +29,13 @@ function load(file, mocks = {}, globals = {}) {
   }).outputText;
   const exports = {};
   vm.runInNewContext(code, {
-    exports, Response, URL, URLSearchParams, AbortController, structuredClone, setTimeout, clearTimeout, console: { error() {} }, ...globals,
+    exports, Response, URL, URLSearchParams, AbortController, Event, structuredClone, setTimeout, clearTimeout, console: { error() {} }, ...globals,
     require(name) {
       if (name in mocks) return mocks[name]; if (name === '../lib/tool-logos') return logoHelpers; if (name === './site-style-context') return { useSiteStyle: () => ({ style: 'classic' }) };
       if (name === '../lib/homepage-content' || name === '@/lib/homepage-content') return contentHelpers;
       if (name === '../lib/homepage-seo') return homepageSeo;
       if (name === '../lib/site-footer') return footerHelpers;
+      if (name === '../lib/site-support') return load('../lib/site-support.ts', {}, globals);
       if (name === './admin-homepage-content') return contentEditor; if (i18nMock(name)) return i18nMock(name); if (name === '../lib/account') return accountHelpers; if (name === '../lib/account-client') return { notifyAccountChanged() {} }; if (name === './account-menu') return { AccountMenu: () => null }; if (name === '../../../components/storefront-header') return { StorefrontHeader: () => null };
       if (['react', 'react/jsx-runtime'].includes(name)) return require(name);
       throw new Error(`Unexpected module: ${name}`);
@@ -362,6 +363,8 @@ function hookHost(file, name, mocks, globals = {}) {
   let cursor = 0, effectCursor = 0;
   const react = { ...React,
     useState(initial) { const i = cursor++; if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; if (!(i in states)) states[i] = { current: initial }; return states[i]; },
+    useId() { return 'hook-' + cursor++; },
     useMemo: fn => fn(), useCallback: fn => fn, useEffect(fn, deps) { const i = effectCursor++; if (!deps || !dependencies[i] || deps.some((value, index) => !Object.is(value, dependencies[i][index]))) effects.push(() => { cleanups[i]?.(); cleanups[i] = fn(); dependencies[i] = deps; }); },
   };
   const component = load(file, { ...mocks, react }, globals)[name];
@@ -552,18 +555,43 @@ test('首页有有效管理员Cookie保留账户菜单中的管理角色；全�
   assert.equal(elements(host.render()).find(node => node.type === storefrontHeader.StorefrontHeader).props.isAdmin,true);assert.equal((html.match(/class="product-card refined-card"/g)||[]).length,24);assert.equal((html.match(/class="tool-entry-card"/g)||[]).length, 8);
 });
 
-test('首页不再重复渲染手机二维码，独立的客服面板仍可打开和关闭', () => {
-  const host = storefrontHost();
-  let tree = host.render();
-  assert.ok(!markup(tree).includes('/mobile-access-qr.png'));
-  elements(tree).find(node => node.type === 'button' && node.props.className === 'service-float').props.onClick();
-  tree = host.render();
-  assert.ok(!elements(tree).some(node => node.props.className === 'mobile-access-floating'));
-  assert.ok(markup(tree).includes('/customer-service-wechat.png'));
-  elements(tree).find(node => node.type === 'button' && node.props.className === 'service-float').props.onClick();
-  tree = host.render();
-  assert.ok(!markup(tree).includes('/customer-service-wechat.png'));
-  assert.ok(!markup(tree).includes('/mobile-access-qr.png'));
+test('全站共用右下角客服，页尾与商城入口打开同一非模态面板，支持关闭、Escape与点外部关闭', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const windowEvents = new Map(), documentEvents = new Map(); let restored = 0;
+    class Element { isConnected = true; focus() { restored++; } }
+    const globals = {
+      window: { addEventListener: (type, fn) => windowEvents.set(type, fn), removeEventListener: type => windowEvents.delete(type), dispatchEvent: event => windowEvents.get(event.type)?.(event) },
+      document: { activeElement: new Element(), addEventListener: (type, fn) => documentEvents.set(type, fn), removeEventListener: type => documentEvents.delete(type) },
+      Node: Element, HTMLElement: Element,
+    };
+    const host = hookHost('../components/site-footer.tsx', 'SiteFooter', { 'next/navigation': { usePathname: () => '/tools' }, './language-provider': { useI18n: () => ({ locale }) } }, globals);
+    const props = { support: { ...contentHelpers.defaultHomepageContent().tech.support, image: '/custom-support.png' } };
+    const render = () => { const tree = host.render(props); host.mountEffects(); return tree; };
+    const trigger = tree => elements(tree).find(node => node.props.className === 'site-support-trigger');
+    let tree = render();
+    assert.equal(trigger(tree).props['aria-expanded'], false);
+    assert.equal(elements(tree).filter(node => node.props.className === 'site-support-widget').length, 1);
+    assert.ok(!markup(tree).includes('/custom-support.png'));
+    elements(tree).find(node => node.type === 'button' && textOf(node) === (locale === 'en' ? 'Contact support' : '联系客服')).props.onClick(); tree = render();
+    assert.equal(trigger(tree).props['aria-expanded'], true);
+    const panel = elements(tree).find(node => node.props.className === 'site-support-panel');
+    assert.equal(panel.type, 'section'); assert.equal(panel.props['aria-modal'], 'false');
+    assert.equal(panel.props.id, trigger(tree).props['aria-controls']);
+    assert.ok(markup(tree).includes('/custom-support.png'));
+    elements(tree).find(node => node.props.className === 'site-support-close').props.onClick(); tree = render();
+    assert.equal(trigger(tree).props['aria-expanded'], false); assert.equal(restored, 1); assert.equal(documentEvents.size, 0);
+    trigger(tree).props.onClick(); tree = render();
+    let prevented = false; documentEvents.get('keydown')({ key: 'Escape', preventDefault() { prevented = true; } }); tree = render();
+    assert.equal(prevented, true); assert.equal(trigger(tree).props['aria-expanded'], false);
+    const storefront = storefrontHost(globals); const storeTree = storefront.render();
+    assert.ok(!markup(storeTree).includes('class="service-widget"'));
+    assert.ok(!markup(storeTree).includes('/mobile-access-qr.png'));
+    elements(storeTree).find(node => node.type === 'button' && textOf(node) === '在线微信客服').props.onClick(); tree = render();
+    assert.equal(trigger(tree).props['aria-expanded'], true);
+    const beforeOutside = restored;
+    documentEvents.get('pointerdown')({ target: new Element() }); tree = render();
+    assert.equal(trigger(tree).props['aria-expanded'], false); assert.equal(restored, beforeOutside);
+  }
 });
 test('商品接口 HTTP 500 时首页明确提示读取失败，不能静默显示成只有工具',async()=>{
   const host=storefrontHost({window:{localStorage:{getItem:()=>null},location:{search:'',hash:''}},fetch:async url=>url==='/api/products'?new Response('server error',{status:500}):Response.json(url==='/api/tools'?tools:url==='/api/auth/session'?{authenticated:false}:[])});

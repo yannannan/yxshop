@@ -100,7 +100,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   const serviceDetail = path.startsWith('/service/') ? { text: $('.technical-provider-detail-layout').text(), images: $('img[src^="/technical-services/"]').map((_, image) => $(image).attr('src')).get() } : undefined;
   metadata.push({ path, serviceDetail, title: $('head title').text(), description: $('head meta[name="description"]').attr('content'), keywords: $('head meta[name="keywords"]').attr('content'), robots: $('head meta[name="robots"]').attr('content'), canonical: $('head link[rel="canonical"]').attr('href'), descriptionCount: $('head meta[name="description"]').length, keywordsCount: $('head meta[name="keywords"]').length, ogDescription: $('head meta[property="og:description"]').attr('content'), twitterDescription: $('head meta[name="twitter:description"]').attr('content') });
   const mobileAccessCount = (html.match(/data-mobile-access="true"/g) || []).length;
-  const portal = { siteStyle: $('body').attr('data-site-style'), directoryBreadcrumb: $('.tool-directory-breadcrumb').length > 0, toolLogos: $('.tool-entry-logo img').map((_,img) => $(img).attr('src')).get(), siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
+  const portal = { supportWidgetCount: $('.site-support-widget').length, oldSupportCount: $('.service-widget,.hp-support-button,.hp-support-dialog,.site-footer-dialog').length, siteStyle: $('body').attr('data-site-style'), directoryBreadcrumb: $('.tool-directory-breadcrumb').length > 0, toolLogos: $('.tool-entry-logo img').map((_,img) => $(img).attr('src')).get(), siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
   const stampSidebar = path.startsWith('/tools/stamp-maker.html') ? html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '' : '';
   const stampMenu = [...stampSidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)].map(match => match.slice(1));
   if (path === '/tools/document-signature.html' || path === '/tools/handprint-maker.html') {
@@ -241,12 +241,16 @@ test('站长旧链接实际生产渲染工作区，获客宣传及工作台中�
   assert.equal(redirect.pages[0].status, 308); assert.equal(redirect.pages[0].location, '/ai-leads');
 });
 
-test('全局手机入口在首页、目录、账户和独立工具只显示一次，后台不展示', { skip: needsBuild }, async () => {
-  const result = await renderPages(['/', '/tools', '/account', '/checkout/test-order', '/tools/image-processor.html', '/tools/document-signature.html', '/tools/handprint-maker.html', '/tools/c-drive-cleaner.html', '/admin']);
+test('全局手机与客服入口在两版各公共页面只显示一次，后台不展示', { skip: needsBuild }, async () => {
+  const paths = ['/', '/?channel=mall', '/tools', '/products', '/ai-leads', '/ai-leads/workspace', '/account', '/checkout/test-order', '/tools/image-processor.html', '/tools/document-signature.html', '/tools/handprint-maker.html', '/tools/c-drive-cleaner.html', '/admin'];
+  const result = await renderPages(paths.flatMap(path => ['classic', 'tech'].map(style => ({ path: path + (path.includes('?') ? '&' : '?') + 'style=' + style, authenticated: true }))));
   assert.deepEqual(result.errors, []);
   for (const page of result.pages) {
     assert.equal(page.status, 200, page.path);
-    assert.equal(page.mobileAccessCount, page.path === '/admin' ? 0 : 1, page.path);
+    const expected = page.path.startsWith('/admin') ? 0 : 1;
+    assert.equal(page.mobileAccessCount, expected, page.path);
+    assert.equal(page.supportWidgetCount, expected, page.path);
+    assert.equal(page.oldSupportCount, 0, page.path);
   }
 });
 
