@@ -14,6 +14,7 @@ export default async function AiLeadsWorkspacePage({ searchParams }: { searchPar
     redirect(aiLeadsSignInHref(`/ai-leads/workspace${query.size ? '?' + query : ''}`));
   }
   const agent = params?.agent;
-  const initialView = params?.view === 'tasks' || params?.view === 'history' ? 'history' : params?.view === 'customers' ? 'customers' : params?.view === 'leads' ? 'leads' : agent === 'social' || agent === 'marketing' || agent === 'website' ? agent : 'collect';
+  const dataView = params?.view;
+  const initialView = dataView === 'campaigns' || dataView === 'sites' || dataView === 'operations' || dataView === 'statistics' ? dataView : params?.view === 'tasks' || params?.view === 'history' ? 'history' : params?.view === 'customers' ? 'customers' : params?.view === 'leads' ? 'leads' : agent === 'social' || agent === 'marketing' || agent === 'website' ? agent : 'collect';
   return <AiLeadsWorkspace initialView={initialView} />;
 }

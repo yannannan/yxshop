@@ -55,13 +55,22 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}, props = {}) {
   };
 }
 function SignInDialog() { return null; }
+function studioHost(name, props = {}, locale = 'zh-CN') {
+  const slots = []; let cursor = 0;
+  const react = { ...React, useId: () => 'studio', useEffect() {},
+    useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; },
+  };
+  const component = load('../components/ai-workspace-studio.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-workspace-design': workspaceDesign })[name];
+  return { render() { cursor = 0; return component(props); } };
+}
 const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
 const findButton = (tree, label) => elements(tree).find(node => node.type === 'button' && text(node) === label);
 function openTaskStrategies(h, tree, locale = 'zh-CN') {
   elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'data').props.onClick();
   tree = h.render();
-  elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === (locale === 'en' ? 'My task strategies' : '我的任务策略')).props.onClick();
+  elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === (locale === 'en' ? 'My AI tasks' : '我的AI任务')).props.onClick();
   return h.render();
 }
 const change = (tree, name, value) => elements(tree).find(node => ['input', 'textarea'].includes(node.type) && node.props.name === name).props.onChange({ target: { value } });
@@ -451,7 +460,7 @@ test('左侧页签隔离智能体与获客数据，切换保留各组视图与�
     assert.equal(view(), 'leads'); assert.equal(panel('agents').props.hidden, true); assert.equal(panel('data').props.hidden, false);
     const dataMenu = elements(panel('data')).find(node => node.type === 'nav');
     assert.ok(!text(dataMenu).includes(locale === 'en' ? 'DATA & TASKS' : '数据与任务'));
-    assert.equal(elements(dataMenu).filter(node => node.props.className === 'ag-data-menu-icon').length, 3);
+    assert.equal(elements(dataMenu).filter(node => node.props.className === 'ag-data-menu-icon').length, 7);
     elements(panel('data')).find(node => node.props['aria-label'] === (locale === 'en' ? 'Customer management' : '客户管理')).props.onClick(); tree = h.render();
     assert.equal(view(), 'customers');
     tab('agents').props.onClick(); tree = h.render(); assert.equal(view(), 'collect');
@@ -463,10 +472,10 @@ test('左侧页签隔离智能体与获客数据，切换保留各组视图与�
 });
 
 test('数据深链默认打开数据页签，智能体深链默认打开智能体页签', () => {
-  for (const initialView of ['collect', 'history', 'social', 'marketing', 'website', 'leads', 'customers']) {
+  for (const initialView of ['collect', 'history', 'social', 'marketing', 'website', 'leads', 'customers', 'campaigns', 'sites', 'operations', 'statistics']) {
     const tree = host('workspace', 'en', {}, { initialView }).render();
     const selected = elements(tree).find(node => node.props.role === 'tab' && node.props['aria-selected']);
-    const section = ['leads', 'customers', 'history'].includes(initialView) ? 'data' : 'agents';
+    const section = ['leads', 'customers', 'history', 'campaigns', 'sites', 'operations', 'statistics'].includes(initialView) ? 'data' : 'agents';
     assert.equal(selected.props['data-sidebar-section'], section);
     assert.equal(selected.props.tabIndex, 0);
     assert.equal(elements(tree).find(node => node.type === 'main').props['data-workspace-view'], initialView);
@@ -478,7 +487,7 @@ test('数据深链默认打开数据页签，智能体深链默认打开智能�
 test('创建AI挖掘任务移除右上切换，策略列表位于获客数据并可载入配置返回创建界面', () => {
   for (const locale of ['zh-CN', 'en']) {
     const h = host('workspace', locale); let tree = h.render();
-    const taskLabel = locale === 'en' ? 'My task strategies' : '我的任务策略';
+    const taskLabel = locale === 'en' ? 'My AI tasks' : '我的AI任务';
     const createLabel = locale === 'en' ? 'Create AI discovery task' : '创建AI挖掘任务';
     const nav = () => elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === taskLabel);
     assert.ok(elements(tree).some(node => node.type === 'h2' && text(node) === createLabel));
@@ -489,7 +498,7 @@ test('创建AI挖掘任务移除右上切换，策略列表位于获客数据并
     assert.equal(nav().props['aria-current'], 'page');
     assert.ok(elements(tree).some(node => node.type === 'h1' && text(node) === taskLabel));
     assert.equal(elements(tree).find(node => node.props.role === 'tab' && node.props['aria-selected']).props['data-sidebar-section'], 'data');
-    assert.ok(markup(tree).includes(locale === 'en' ? 'No task strategies yet' : '还没有任务策略'));
+    assert.ok(markup(tree).includes(locale === 'en' ? 'No AI tasks yet' : '还没有AI任务'));
     findButton(tree, createLabel).props.onClick(); tree = h.render();
     assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '渠道合作');
     submit(tree); tree = h.render(); tree = h.finishPreview();
@@ -501,6 +510,77 @@ test('创建AI挖掘任务移除右上切换，策略列表位于获客数据并
     elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'data').props.onClick(); tree = h.render();
     assert.equal(nav().props['aria-current'], 'page');
   }
+});
+
+test('四类AI任务统一分类查询、状态与关键词组合筛选、详情和专属菜单，统计跟随记录变化', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const tr = (zh, en) => locale === 'en' ? en : zh;
+    assert.equal(workspaceDesign.workspaceAgents[0].detailZh, '跨平台检索高意向线索并线索归集');
+    change(tree, 'keyword', '眼科设备'); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
+    const inputs = [
+      { key: '1', agent: 'marketing', title: '海外合作营销', status: 'draft', parameters: [{ zh: '平台', en: 'Platform', value: 'Facebook' }] },
+      { key: '1', agent: 'website', title: '品牌建站任务', status: 'completed', parameters: [{ zh: '品牌', en: 'Brand', value: 'Northstar' }], websiteHtml: '<h1>Saved design</h1>' },
+      { key: '1', agent: 'social', title: '视频内容排期', status: 'scheduled', parameters: [{ zh: '计划时间', en: 'Planned time', value: '2026-12-09 10:00' }], output: '保存的运营文案\n第二行' },
+    ];
+    for (const input of inputs) { elements(tree).find(node => node.type.name === ({ marketing: 'WorkspaceMarketingPanel', website: 'WorkspaceWebsitePanel', social: 'WorkspaceSocialPanel' })[input.agent]).props.onTask(input); tree = h.render(); }
+    tree = openTaskStrategies(h, tree, locale);
+    const rows = () => elements(tree).filter(node => node.type === 'article' && node.props['data-task-id']);
+    const nav = label => elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === label);
+    const select = (name, value) => { elements(tree).find(node => node.type === 'select' && node.props.name === name).props.onChange({ target: { value } }); tree = h.render(); };
+    assert.equal(rows().length, 4); assert.equal(text(elements(nav(tr('我的AI任务', 'My AI tasks'))).find(node => node.type === 'small')), '4');
+    assert.ok(!markup(tree).includes('我的任务策略'));
+    for (const input of inputs) {
+      select('taskAgent', input.agent); assert.equal(rows().length, 1); assert.equal(rows()[0].props['data-task-agent'], input.agent);
+      findButton(rows()[0], tr('查看详情', 'View details')).props.onClick(); tree = h.render();
+      const details = elements(tree).find(node => node.props.className === 'al-panel al-task-detail');
+      assert.ok(text(details).includes(input.title)); assert.ok(text(details).includes(input.parameters[0].value));
+      if (input.output) assert.ok(text(details).includes(input.output));
+      if (input.websiteHtml) { const preview = elements(details).find(node => node.type === 'iframe'); assert.equal(preview.props.sandbox, ''); assert.equal(preview.props.srcDoc, input.websiteHtml); }
+      findButton(tree, tr('返回任务记录', 'Back to task records')).props.onClick(); tree = h.render();
+    }
+    findButton(tree, tr('重置筛选', 'Reset filters')).props.onClick(); tree = h.render();
+    elements(tree).find(node => node.props['aria-label'] === tr('搜索AI任务', 'Search AI tasks')).props.onChange({ target: { value: 'FACEBOOK' } }); tree = h.render();
+    assert.equal(rows().length, 1); select('taskStatus', 'scheduled'); assert.equal(rows().length, 0);
+    assert.ok(markup(tree).includes(tr('没有匹配的任务', 'No matching tasks')));
+    findButton(tree, tr('重置筛选', 'Reset filters')).props.onClick(); tree = h.render(); assert.equal(rows().length, 4);
+    for (const [zh, en, agent] of [['我的营销', 'My campaigns', 'marketing'], ['我的建站', 'My websites', 'website'], ['运营记录', 'Content records', 'social']]) {
+      nav(tr(zh, en)).props.onClick(); tree = h.render(); assert.equal(rows().length, 1); assert.equal(rows()[0].props['data-task-agent'], agent);
+    }
+    elements(tree).find(node => node.type.name === 'WorkspaceMarketingPanel').props.onTask({ ...inputs[0], status: 'paused' }); tree = h.render();
+    nav(tr('我的AI任务', 'My AI tasks')).props.onClick(); tree = h.render(); assert.equal(rows().length, 4);
+    select('taskStatus', 'paused'); assert.equal(rows().length, 1); assert.equal(rows()[0].props['data-task-agent'], 'marketing');
+    nav(tr('数据统计', 'Data statistics')).props.onClick(); tree = h.render();
+    const meters = elements(tree).filter(node => node.type === 'meter'); assert.equal(meters.length, 4); assert.ok(meters.every(node => node.props.value === 1 && node.props.max === 4));
+    const stats = elements(tree).find(node => node.type.name === 'WorkspaceStats'); assert.equal(stats.props.items[0].value, 4);
+    const paused = elements(tree).find(node => node.props.className === 'al-task-status-totals'); assert.ok(text(paused).includes(tr('已暂停1', 'Paused1')));
+  }
+});
+
+test('营销、运营与建站实际界面操作回传任务，保存和状态更新复用记录且保留原始配置', () => {
+  const captured = new Map();
+  const onTask = task => captured.set(task.agent + ':' + task.key, structuredClone(task));
+  const set = (tree, id, value) => elements(tree).find(node => node.props.id === 'studio-' + id).props.onChange({ target: { value } });
+  const social = studioHost('WorkspaceSocialPanel', { onTask }); let tree = social.render();
+  set(tree, 'brand', '宇星'); tree = social.render(); set(tree, 'topic', '跨境设备'); tree = social.render(); submit(tree); tree = social.render();
+  assert.equal(captured.size, 1); assert.ok(captured.get('social:1').output.includes('跨境设备'));
+  set(tree, 'brand', '另一个品牌'); tree = social.render();
+  elements(tree).find(node => node.props.type === 'datetime-local').props.onChange({ target: { value: '2026-12-09T10:00' } }); tree = social.render();
+  findButton(tree, '加入排期').props.onClick(); tree = social.render();
+  assert.equal(captured.size, 1); assert.equal(captured.get('social:1').status, 'scheduled'); assert.equal(captured.get('social:1').parameters[0].value, '宇星');
+  const marketing = studioHost('WorkspaceMarketingPanel', { customers: workspaceDesign.sampleCustomers, onTask }); tree = marketing.render();
+  findButton(tree, '创建营销计划').props.onClick(); tree = marketing.render(); set(tree, 'campaign', '合作营销'); tree = marketing.render();
+  elements(tree).find(node => node.props.type === 'checkbox').props.onChange(); tree = marketing.render(); submit(tree); tree = marketing.render();
+  assert.equal(captured.size, 2); assert.equal(captured.get('marketing:1').status, 'draft');
+  assert.ok(captured.get('marketing:1').parameters.some(value => value.value.includes(workspaceDesign.sampleCustomers[0].name)));
+  findButton(tree, '模拟运行').props.onClick(); tree = marketing.render(); assert.equal(captured.get('marketing:1').status, 'running');
+  findButton(tree, '暂停演示').props.onClick(); tree = marketing.render(); assert.equal(captured.get('marketing:1').status, 'paused'); assert.equal(captured.size, 2);
+  const website = studioHost('WorkspaceWebsitePanel', { onTask }); tree = website.render();
+  set(tree, 'brand', '品牌网站'); tree = website.render(); set(tree, 'business', '智能设备'); tree = website.render(); submit(tree); tree = website.render();
+  assert.equal(captured.size, 3); assert.ok(captured.get('website:1').websiteHtml.includes('智能设备'));
+  findButton(tree, '发布方案').props.onClick(); tree = website.render(); set(tree, 'domain', 'www.example.com'); tree = website.render();
+  elements(tree).filter(node => node.type === 'form').at(-1).props.onSubmit({ preventDefault() {} }); tree = website.render();
+  assert.equal(captured.size, 3); assert.ok(captured.get('website:1').parameters.some(value => value.value === 'www.example.com'));
 });
 
 test('左侧页签支持方向键、Home与End切换并同步焦点和选中状态', () => {
@@ -556,7 +636,7 @@ test('停止演示和组件卸载清理定时器，不产生未完成记录，�
   const cleanup = h.mountEffect(); assert.equal(h.timers.size, 1);
   flow(tree).props.onStop(); cleanup(); tree = h.render(); assert.equal(h.timers.size, 0);
   assert.equal(flow(tree).props.stage, null); assert.equal(flow(tree).props.preview, null);
-  tree = openTaskStrategies(h, tree); assert.ok(markup(tree).includes('还没有任务策略'));
+  tree = openTaskStrategies(h, tree); assert.ok(markup(tree).includes('还没有AI任务'));
   findButton(tree, '创建AI挖掘任务').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.equal(flow(tree).props.stage, 0);
   const unmount = h.mountEffect(); unmount(); assert.equal(h.timers.size, 0);
 });
@@ -744,7 +824,7 @@ test('十组中英文真实截图及二十个WebP交付变体完整入库，品�
 
 test('宣传页客户数据入口直达数据板块，智能体深层入口继续使用原有账号工作台', async () => {
  const Page=load('../app/ai-leads/workspace/page.tsx',{'@/lib/page-seo-server':{},'@/components/ai-leads-workspace':{AiLeadsWorkspace(){}}, 'next/headers':{headers:async()=>new Headers()}, 'next/navigation':{redirect(){throw Error('Authenticated user must enter workspace');}}, '@/lib/ai-leads-access':{canAccessAiLeads:async()=>true}, '@/lib/ai-leads-navigation':leadsNavigation}).default;
- for(const [query,view] of [[{view:'tasks'},'history'],[{view:'history'},'history'],[{view:'customers'},'customers'],[{view:'leads'},'leads'],[{agent:'social'},'social'],[{agent:'marketing'},'marketing'],[{agent:'website'},'website'],[{view:'unknown'},'collect']]) assert.equal((await Page({searchParams:Promise.resolve(query)})).props.initialView,view);
+ for(const [query,view] of [[{view:'tasks'},'history'],[{view:'history'},'history'],[{view:'campaigns'},'campaigns'],[{view:'sites'},'sites'],[{view:'operations'},'operations'],[{view:'statistics'},'statistics'],[{view:'customers'},'customers'],[{view:'leads'},'leads'],[{agent:'social'},'social'],[{agent:'marketing'},'marketing'],[{agent:'website'},'website'],[{view:'unknown'},'collect']]) assert.equal((await Page({searchParams:Promise.resolve(query)})).props.initialView,view);
  assert.ok(markup(host('landing').render()).includes('/ai-leads/workspace?view=customers'));
 });
 

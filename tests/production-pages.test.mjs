@@ -100,7 +100,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   const serviceDetail = path.startsWith('/service/') ? { text: $('.technical-provider-detail-layout').text(), images: $('img[src^="/technical-services/"]').map((_, image) => $(image).attr('src')).get() } : undefined;
   metadata.push({ path, serviceDetail, title: $('head title').text(), description: $('head meta[name="description"]').attr('content'), keywords: $('head meta[name="keywords"]').attr('content'), robots: $('head meta[name="robots"]').attr('content'), canonical: $('head link[rel="canonical"]').attr('href'), descriptionCount: $('head meta[name="description"]').length, keywordsCount: $('head meta[name="keywords"]').length, ogDescription: $('head meta[property="og:description"]').attr('content'), twitterDescription: $('head meta[name="twitter:description"]').attr('content') });
   const mobileAccessCount = (html.match(/data-mobile-access="true"/g) || []).length;
-  const portal = { supportWidgetCount: $('.site-support-widget').length, oldSupportCount: $('.service-widget,.hp-support-button,.hp-support-dialog,.site-footer-dialog').length, siteStyle: $('body').attr('data-site-style'), directoryBreadcrumb: $('.tool-directory-breadcrumb').length > 0, toolLogos: $('.tool-entry-logo img').map((_,img) => $(img).attr('src')).get(), siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
+  const portal = { workspaceDataMenus: $('.ag-data-nav>button').map((_, button) => $(button).attr('aria-label')).get(), supportWidgetCount: $('.site-support-widget').length, oldSupportCount: $('.service-widget,.hp-support-button,.hp-support-dialog,.site-footer-dialog').length, siteStyle: $('body').attr('data-site-style'), directoryBreadcrumb: $('.tool-directory-breadcrumb').length > 0, toolLogos: $('.tool-entry-logo img').map((_,img) => $(img).attr('src')).get(), siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
   const stampSidebar = path.startsWith('/tools/stamp-maker.html') ? html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '' : '';
   const stampMenu = [...stampSidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)].map(match => match.slice(1));
   if (path === '/tools/document-signature.html' || path === '/tools/handprint-maker.html') {
@@ -251,6 +251,21 @@ test('全局手机与客服入口在两版各公共页面只显示一次，后�
     assert.equal(page.mobileAccessCount, expected, page.path);
     assert.equal(page.supportWidgetCount, expected, page.path);
     assert.equal(page.oldSupportCount, 0, page.path);
+  }
+});
+
+test('我的AI任务与四个新增数据菜单在生产中英文入口可直接访问且保持七个菜单', { skip: needsBuild }, async () => {
+  const views = [['tasks', '我的AI任务', 'My AI tasks'], ['campaigns', '我的营销', 'My campaigns'], ['sites', '我的建站', 'My websites'], ['operations', '运营记录', 'Content records'], ['statistics', '数据统计', 'Data statistics']];
+  for (const locale of ['zh-CN', 'en']) {
+    const result = await renderPages(views.map(([view]) => ({ path: '/ai-leads/workspace?view=' + view, locale, authenticated: true })));
+    assert.deepEqual(result.errors, []);
+    result.pages.forEach((page, index) => {
+      assert.equal(page.status, 200, page.path);
+      assert.equal(page.mainHeading, views[index][locale === 'en' ? 2 : 1], page.path);
+      assert.equal(page.workspaceDataMenus.length, 7);
+      for (const [, zh, en] of views) assert.ok(page.workspaceDataMenus.includes(locale === 'en' ? en : zh));
+      assert.equal(page.supportWidgetCount, 1);
+    });
   }
 });
 

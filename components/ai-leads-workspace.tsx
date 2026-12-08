@@ -1,20 +1,21 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Official platform raster icons are served locally. */
 import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckIcon, CircleStackIcon, ClockIcon, MagnifyingGlassIcon, PlusIcon, SparklesIcon, TrashIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { AdjustmentsHorizontalIcon, ArrowRightIcon, ChartBarIcon, CheckIcon, CircleStackIcon, ClockIcon, DocumentTextIcon, GlobeAltIcon, MagnifyingGlassIcon, MegaphoneIcon, PlusIcon, SparklesIcon, TrashIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
 import { acquisitionDraftError, acquisitionDraftIssues, acquisitionStepAtPosition, acquisitionFields, acquisitionPlatforms, acquisitionQuantities, acquisitionPromptMaxLength, defaultAcquisitionExecution, acquisitionExecutionSummary, summarizeAcquisitionPrompt, type AcquisitionDraft, type AcquisitionExecution, type AcquisitionField, type AcquisitionIssueKey, type AcquisitionPlatform } from '../lib/ai-leads-design';
-import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, type WorkspaceProspect, type WorkspaceView } from '../lib/ai-workspace-design';
-import { WorkspaceAgentAvatar, WorkspaceIcon } from './ai-workspace-ui';
+import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, type WorkspaceProspect, type WorkspaceView, type StudioTaskInput, type StudioTaskRecord, type WorkspaceTaskStatus } from '../lib/ai-workspace-design';
+import { WorkspaceAgentAvatar, WorkspaceIcon, WorkspaceStats } from './ai-workspace-ui';
 import { WorkspaceDataPanel } from './ai-workspace-data';
 import { WorkspaceMarketingPanel, WorkspaceSocialPanel, WorkspaceWebsitePanel } from './ai-workspace-studio';
 import { AcquisitionFlow } from './ai-acquisition-flow';
 import { acquisitionFocusProducts, type AcquisitionFocusProduct } from '../lib/ai-leads-design';
 
-type TaskRecord = { id: number; draft: AcquisitionDraft; time: string; leadCount: number };
+type TaskRecord = { id: number; agent: 'collect'; draft: AcquisitionDraft; time: string; leadCount: number; updatedAt: number };
+type UnifiedTask = TaskRecord | StudioTaskRecord;
 type DeletedFocus = { product: AcquisitionFocusProduct; index: number; selectedIndex: number };
 type SidebarSection = 'agents' | 'data';
-function isDataView(view: WorkspaceView) { return view === 'leads' || view === 'customers' || view === 'history'; }
+function isDataView(view: WorkspaceView) { return ['leads', 'customers', 'history', 'campaigns', 'sites', 'operations', 'statistics'].includes(view); }
 export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: WorkspaceView } = {}) {
   const { locale } = useI18n(), id = useId();
   const tx = (zh: string, en: string) => locale === 'en' ? en : zh;
@@ -35,7 +36,9 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const focusInput = useRef<HTMLInputElement>(null), focusDialog = useRef<HTMLDialogElement>(null), focusAddButton = useRef<HTMLButtonElement>(null);
   const focusManageButton = useRef<HTMLButtonElement>(null), focusSequence = useRef(0);
   const [preview, setPreview] = useState<AcquisitionDraft | null>(null), [history, setHistory] = useState<TaskRecord[]>([]);
-  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [studioTasks, setStudioTasks] = useState<StudioTaskRecord[]>([]);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | string | null>(null);
+  const [taskAgent, setTaskAgent] = useState('all'), [taskSearch, setTaskSearch] = useState(''), [taskStatus, setTaskStatus] = useState('all');
   const [run, setRun] = useState<{ draft: AcquisitionDraft; stage: number } | null>(null);
   const [configurationStep, setConfigurationStep] = useState(0);
   const [attempted, setAttempted] = useState(false), [touched, setTouched] = useState<number[]>([]);
@@ -121,7 +124,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       const next = run.draft;
       const label = (zh: string, en: string) => locale === 'en' ? en : zh;
       setPreview(next); setRun(null);
-      setHistory(current => [{ id: (current[0]?.id || 0) + 1, draft: next, leadCount: Math.min(next.platforms.length, 3), time: new Date().toLocaleString(locale, { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }, ...current].slice(0, 20));
+      setHistory(current => [{ id: (current[0]?.id || 0) + 1, agent: 'collect' as const, updatedAt: Date.now(), draft: next, leadCount: Math.min(next.platforms.length, 3), time: new Date().toLocaleString(locale, { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }, ...current]);
       // The UI demonstration creates local sample records only, after its final stage.
       setLeads(current => {
         const sequence = current.filter(lead => lead.id.startsWith('preview-')).reduce((max, lead) => Math.max(max, Number(lead.id.split('-')[1]) || 0), 0) + 1;
@@ -137,7 +140,19 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     return () => window.clearTimeout(timer);
   }, [run, locale]);
   const visiblePlatforms = acquisitionPlatforms.filter(p => region === 'all' || p.region === region || p.region === 'both');
-  const selectedTask = history.find(record => record.id === selectedTaskId);
+  const tasks: UnifiedTask[] = [...history, ...studioTasks].sort((a, b) => b.updatedAt - a.updatedAt);
+  const selectedTask = tasks.find(record => record.id === selectedTaskId);
+  const taskViews = ['history', 'campaigns', 'sites', 'operations'];
+  const category = view === 'campaigns' ? 'marketing' : view === 'sites' ? 'website' : view === 'operations' ? 'social' : taskAgent;
+  const taskTitle = (record: UnifiedTask) => record.agent === 'collect' ? record.draft.keyword : record.title;
+  const taskState = (record: UnifiedTask): WorkspaceTaskStatus => record.agent === 'collect' ? 'completed' : record.status;
+  const statusNames: Record<WorkspaceTaskStatus, string> = { draft: tx('草稿', 'Draft'), running: tx('演示中', 'Simulating'), paused: tx('已暂停', 'Paused'), scheduled: tx('排期已保存', 'Schedule saved'), completed: tx('演示完成', 'Demo completed') };
+  const agentName = (agent: UnifiedTask['agent']) => { const item = workspaceAgents.find(value => value.key === agent)!; return locale === 'en' ? item.en : item.zh; };
+  const visibleTasks = tasks.filter(record => (category === 'all' || record.agent === category) && (taskStatus === 'all' || taskState(record) === taskStatus) && `${taskTitle(record)} ${agentName(record.agent)} ${record.agent === 'collect' ? record.draft.marketing : record.parameters.map(value => value.value).join(' ')}`.toLocaleLowerCase().includes(taskSearch.trim().toLocaleLowerCase()));
+  function recordStudioTask(task: StudioTaskInput) {
+    const record: StudioTaskRecord = { ...task, parameters: task.parameters.map(value => ({ ...value })), id: `${task.agent}:${task.key}`, time: new Date().toLocaleString(locale, { timeZone: 'Asia/Shanghai' }), updatedAt: Date.now() };
+    setStudioTasks(current => [record, ...current.filter(value => value.id !== record.id)]);
+  }
   const issues = acquisitionDraftIssues(draft);
   const issueStep: Record<AcquisitionIssueKey, number> = { keyword: 0, quantity: 0, platforms: 1, marketing: 1, fields: 2, execution: 3, startTime: 3, endTime: 3 };
   function touch(step: number) { setTouched(current => current.includes(step) ? current : [...current, step]); }
@@ -223,7 +238,11 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     website: [tx('AI智能建站', 'AI website builder'), tx('把企业与产品资料，变成清晰、专业的品牌网站。', 'Turn your business and products into a clear, professional website.')],
     leads: [tx('线索管理', 'Lead management'), tx('汇总来源、筛选价值，让有潜力的线索进入下一步。', 'Connect sources, review relevance and move promising leads forward.')],
     customers: [tx('客户管理', 'Customer management'), tx('统一客户资料与画像，让每一次跟进都有上下文。', 'Keep customer profiles and follow-up in one shared context.')],
-    history: [tx('我的任务策略', 'My task strategies'), tx('查看挖掘任务配置、执行策略与时间段，载入后可继续调整。', 'Review your discovery criteria, execution strategy and time window, then load a plan to continue editing.')],
+    history: [tx('我的AI任务', 'My AI tasks'), tx('汇总四大智能体的任务，按类型查询配置、执行情况与详情。', 'Browse tasks from all four agents by type, settings and execution status.')],
+    campaigns: [tx('我的营销', 'My campaigns'), tx('查看营销计划与任务状态，统一管理客户触达安排。', 'Review campaign plans and outreach task status.')],
+    sites: [tx('我的建站', 'My websites'), tx('查看建站任务、网站预览与发布方案。', 'Review website tasks, design previews and publishing plans.')],
+    operations: [tx('运营记录', 'Content records'), tx('查看内容草稿、生成记录与发布排期。', 'Review content drafts, generated copy and publishing schedules.')],
+    statistics: [tx('数据统计', 'Data statistics'), tx('汇总当前会话中的任务、线索与客户数据。', 'Summarize tasks, leads and customers from this session.')],
   };
   const [heading, description] = headings[view];
   function updateLead(record: WorkspaceProspect) { setLeads(current => current.map(value => value.id === record.id ? record : value)); }
@@ -246,9 +265,15 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       </nav></div>
       <div className="ag-sidebar-panel" role="tabpanel" id={`${id}-sidebar-data-panel`} aria-labelledby={`${id}-sidebar-data-tab`} hidden={sidebarSection !== 'data'}>
         <nav className="ag-data-nav" aria-label={tx('获客数据', 'Lead data')}>
-          <button type="button" aria-label={tx('线索管理', 'Lead management')} aria-current={view === 'leads' ? 'page' : undefined} onClick={() => selectView('leads')}><span className="ag-data-menu-icon"><CircleStackIcon className="ag-icon" aria-hidden="true" /></span><span className="ag-data-menu-label">{tx('线索管理', 'Lead management')}</span><small>{leads.length}</small></button>
-          <button type="button" aria-label={tx('客户管理', 'Customer management')} aria-current={view === 'customers' ? 'page' : undefined} onClick={() => selectView('customers')}><span className="ag-data-menu-icon"><UserGroupIcon className="ag-icon" aria-hidden="true" /></span><span className="ag-data-menu-label">{tx('客户管理', 'Customer management')}</span><small>{customers.length}</small></button>
-          <button type="button" aria-label={tx('我的任务策略', 'My task strategies')} aria-current={view === 'history' ? 'page' : undefined} onClick={() => selectView('history')}><span className="ag-data-menu-icon"><ClockIcon className="ag-icon" aria-hidden="true" /></span><span className="ag-data-menu-label">{tx('我的任务策略', 'My task strategies')}</span><small>{history.length}</small></button>
+          {[
+            { view: 'leads', label: tx('线索管理', 'Lead management'), count: leads.length, icon: <CircleStackIcon className="ag-icon" aria-hidden="true" /> },
+            { view: 'customers', label: tx('客户管理', 'Customer management'), count: customers.length, icon: <UserGroupIcon className="ag-icon" aria-hidden="true" /> },
+            { view: 'history', label: tx('我的AI任务', 'My AI tasks'), count: tasks.length, icon: <ClockIcon className="ag-icon" aria-hidden="true" /> },
+            { view: 'campaigns', label: tx('我的营销', 'My campaigns'), count: studioTasks.filter(task => task.agent === 'marketing').length, icon: <MegaphoneIcon className="ag-icon" aria-hidden="true" /> },
+            { view: 'sites', label: tx('我的建站', 'My websites'), count: studioTasks.filter(task => task.agent === 'website').length, icon: <GlobeAltIcon className="ag-icon" aria-hidden="true" /> },
+            { view: 'operations', label: tx('运营记录', 'Content records'), count: studioTasks.filter(task => task.agent === 'social').length, icon: <DocumentTextIcon className="ag-icon" aria-hidden="true" /> },
+            { view: 'statistics', label: tx('数据统计', 'Data statistics'), count: tasks.length, icon: <ChartBarIcon className="ag-icon" aria-hidden="true" /> },
+          ].map(item => <button type="button" key={item.view} aria-label={item.label} aria-current={view === item.view ? 'page' : undefined} onClick={() => selectView(item.view as WorkspaceView)}><span className="ag-data-menu-icon">{item.icon}</span><span className="ag-data-menu-label">{item.label}</span><small>{item.count}</small></button>)}
         </nav>
       </div>
       <div className="ag-sidebar-footer"><a href="/ai-leads"><WorkspaceIcon name="back" />{tx('返回产品介绍', 'Product overview')}</a></div>
@@ -287,12 +312,17 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         </fieldset></div>
         <footer className="al-conditions-footer"><span><CheckIcon />{tx('本次为执行演示，不扣积分；后台定时执行尚未接入。', 'Execution demo only. No points used; background scheduling is not connected.')}</span><button className="al-primary" type="submit" disabled={Boolean(run)}><SparklesIcon />{run ? tx('正在演示流程…', 'Running demo…') : tx('保存并执行方案', 'Save and execute plan')}<ArrowRightIcon /></button></footer>
       </form></div>}
-      {view === 'history' && !selectedTask && <section className="al-panel al-history" aria-labelledby={`${id}-tasks-title`}>
-        <header className="al-panel-header"><span><ClockIcon /><h2 id={`${id}-tasks-title`}>{tx('任务记录列表', 'Task records')}</h2></span><div className="al-task-actions"><small>{history.length} / 20</small><button type="button" className="al-table-action" onClick={() => selectView('collect')}>{tx('创建AI挖掘任务', 'Create AI discovery task')}<ArrowRightIcon /></button></div></header>
-        <p className="al-history-note">{tx('任务配置与执行情况在记录详情中查看，获得的线索统一进入线索管理。仅本次会话保留，刷新后清空。', 'Open a record for task settings and execution status. Discovered leads are kept in Lead management. Session only; cleared on reload.')}</p>
-        {history.length ? <div>{history.map(record => <article key={record.id} data-task-id={record.id}><span className="al-history-index">{String(record.id).padStart(2, '0')}</span><div><h3>{summarizeAcquisitionPrompt(record.draft.keyword)}</h3><p>{record.time} · {record.draft.platforms.length} {tx('个平台', 'platforms')} · {record.draft.quantity} {tx('条 / 次', 'leads per collection')} · {acquisitionExecutionSummary(record.draft.execution, locale)}</p></div><span className="al-mode-badge">{tx('演示完成', 'Demo completed')}</span><div className="al-history-actions"><button type="button" className="al-table-action" onClick={() => setSelectedTaskId(record.id)}>{tx('查看详情', 'View details')}</button><button type="button" className="al-table-action" onClick={() => restore(record)}>{tx('载入策略', 'Load strategy')}<ArrowRightIcon /></button></div></article>)}</div> : <div className="al-empty"><ClockIcon /><h3>{tx('还没有任务策略', 'No task strategies yet')}</h3><p>{tx('在创建AI挖掘任务中完成配置并点击“保存并执行方案”，策略会记录在这里。', 'Configure an AI discovery task and select “Save and execute plan” to add its strategy here.')}</p></div>}
+      {taskViews.includes(view) && !selectedTask && <section className="al-panel al-history" aria-labelledby={`${id}-tasks-title`}>
+        <header className="al-panel-header"><span><ClockIcon /><h2 id={`${id}-tasks-title`}>{view === 'history' ? tx('任务记录列表', 'Task records') : heading}</h2></span><div className="al-task-actions"><small>{visibleTasks.length} / {tasks.filter(task => category === 'all' || task.agent === category).length}</small><button type="button" className="al-table-action" onClick={() => selectView(view === 'campaigns' ? 'marketing' : view === 'sites' ? 'website' : view === 'operations' ? 'social' : 'collect')}>{view === 'history' ? tx('创建AI挖掘任务', 'Create AI discovery task') : tx('打开智能体', 'Open agent')}<ArrowRightIcon /></button></div></header>
+        <p className="al-history-note">{tx('这里汇总四大智能体的任务配置与执行情况，获得的线索统一进入线索管理。仅本次会话保留，刷新后清空。', 'Task settings and status from all four agents are kept here. Discovered leads go to Lead management. Session only; cleared on reload.')}</p>
+        <div className="al-task-filters"><label><MagnifyingGlassIcon aria-hidden="true" /><input aria-label={tx('搜索AI任务', 'Search AI tasks')} maxLength={200} value={taskSearch} onChange={event => setTaskSearch(event.target.value)} placeholder={tx('搜索任务名称、关键词或配置', 'Search task names, keywords or settings')} /></label>
+          {view === 'history' && <select name="taskAgent" aria-label={tx('筛选智能体类型', 'Filter agent type')} value={taskAgent} onChange={event => setTaskAgent(event.target.value)}><option value="all">{tx('全部智能体', 'All agents')}</option>{workspaceAgents.map(agent => <option key={agent.key} value={agent.key}>{locale === 'en' ? agent.en : agent.zh}</option>)}</select>}
+          <select name="taskStatus" aria-label={tx('筛选任务状态', 'Filter task status')} value={taskStatus} onChange={event => setTaskStatus(event.target.value)}><option value="all">{tx('全部状态', 'All statuses')}</option>{Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <button type="button" className="al-table-action" onClick={() => { setTaskAgent('all'); setTaskStatus('all'); setTaskSearch(''); }}>{tx('重置筛选', 'Reset filters')}</button>
+        </div>
+        {visibleTasks.length ? <div>{visibleTasks.map(record => <article key={record.id} data-task-id={record.id} data-task-agent={record.agent}><span className="al-history-index">{record.agent === 'collect' ? String(record.id).padStart(2, '0') : <WorkspaceIcon name={record.agent === 'social' ? 'content' : record.agent === 'marketing' ? 'marketing' : 'website'} />}</span><div><h3>{summarizeAcquisitionPrompt(taskTitle(record))}</h3><p>{agentName(record.agent)} · {record.time} · {record.agent === 'collect' ? `${record.draft.platforms.length} ${tx('个平台', 'platforms')} · ${record.draft.quantity} ${tx('条 / 次', 'leads per collection')} · ${acquisitionExecutionSummary(record.draft.execution, locale)}` : record.parameters.slice(0, 2).map(value => value.value).join(' · ')}</p></div><span className="al-mode-badge">{statusNames[taskState(record)]}</span><div className="al-history-actions"><button type="button" className="al-table-action" onClick={() => setSelectedTaskId(record.id)}>{tx('查看详情', 'View details')}</button><button type="button" className="al-table-action" onClick={() => record.agent === 'collect' ? restore(record) : selectView(record.agent)}>{record.agent === 'collect' ? tx('载入策略', 'Load strategy') : tx('打开智能体', 'Open agent')}<ArrowRightIcon /></button></div></article>)}</div> : <div className="al-empty"><ClockIcon /><h3>{tasks.length ? tx('没有匹配的任务', 'No matching tasks') : tx('还没有AI任务', 'No AI tasks yet')}</h3><p>{tx('创建或保存任意智能体任务后，可在这里分类查询并查看详情。', 'Create or save a task in any agent, then browse it here by type and open its details.')}</p></div>}
       </section>}
-      {view === 'history' && selectedTask && <section className="al-panel al-task-detail" aria-labelledby={`${id}-task-detail-title`}>
+      {taskViews.includes(view) && selectedTask?.agent === 'collect' && <section className="al-panel al-task-detail" aria-labelledby={`${id}-task-detail-title`}>
         <header className="al-panel-header"><span><ClockIcon /><h2 id={`${id}-task-detail-title`}>{tx('任务详情', 'Task details')}</h2></span><button type="button" className="al-table-action" onClick={() => setSelectedTaskId(null)}>{tx('返回任务记录', 'Back to task records')}</button></header>
         <dl className="al-task-detail-grid">
           <div><dt>{tx('任务编号', 'Task ID')}</dt><dd>#{String(selectedTask.id).padStart(2, '0')}</dd></div>
@@ -308,9 +338,23 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         </dl>
         <footer className="al-task-detail-actions"><p>{tx('当前为前端执行演示，线索为示例数据；任务和变更仅在本次会话保留。', 'This is a frontend execution demo with sample leads. Tasks and changes last for this session only.')}</p><div><button type="button" className="al-table-action" onClick={() => restore(selectedTask)}>{tx('载入策略', 'Load strategy')}</button><button type="button" className="al-primary" onClick={() => selectView('leads')}>{tx('查看线索管理', 'Open Lead management')}<ArrowRightIcon /></button></div></footer>
       </section>}
-      <div hidden={view !== 'social'}><WorkspaceSocialPanel /></div>
-      <div hidden={view !== 'marketing'}><WorkspaceMarketingPanel customers={customers} /></div>
-      <div hidden={view !== 'website'}><WorkspaceWebsitePanel /></div>
+      {taskViews.includes(view) && selectedTask && selectedTask.agent !== 'collect' && <section className="al-panel al-task-detail" aria-labelledby={`${id}-studio-task-title`}>
+        <header className="al-panel-header"><span><ClockIcon /><h2 id={`${id}-studio-task-title`}>{tx('任务详情', 'Task details')}</h2></span><button type="button" className="al-table-action" onClick={() => setSelectedTaskId(null)}>{tx('返回任务记录', 'Back to task records')}</button></header>
+        <dl className="al-task-detail-grid"><div><dt>{tx('任务名称', 'Task name')}</dt><dd>{selectedTask.title}</dd></div><div><dt>{tx('所属智能体', 'Agent')}</dt><dd>{agentName(selectedTask.agent)}</dd></div><div><dt>{tx('任务状态', 'Task status')}</dt><dd>{statusNames[selectedTask.status]}</dd></div><div><dt>{tx('最近更新（北京时间）', 'Updated at (UTC+8)')}</dt><dd>{selectedTask.time}</dd></div>
+          {selectedTask.parameters.map((parameter, index) => <div key={index}><dt>{locale === 'en' ? parameter.en : parameter.zh}</dt><dd>{parameter.value || tx('未填写', 'Not specified')}</dd></div>)}
+          {selectedTask.output && <div className="al-task-prompt"><dt>{tx('内容与执行资料', 'Content and execution context')}</dt><dd>{selectedTask.output}</dd></div>}
+        </dl>
+        {selectedTask.websiteHtml && <div className="al-task-site-preview"><h3>{tx('网站设计预览', 'Website design preview')}</h3><iframe title={tx('任务网站预览', 'Task website preview')} sandbox="" srcDoc={selectedTask.websiteHtml} /></div>}
+        <footer className="al-task-detail-actions"><p>{tx('任务和内容仅在本次会话保留，未向平台发送消息、发布内容或部署网站。', 'Tasks and content last for this session only. No messages, posts or websites are published.')}</p><button type="button" className="al-primary" onClick={() => selectView(selectedTask.agent)}>{tx('打开智能体', 'Open agent')}<ArrowRightIcon /></button></footer>
+      </section>}
+      {view === 'statistics' && <div className="al-task-statistics">
+        <WorkspaceStats items={[{ label: tx('AI任务总数', 'AI tasks'), value: tasks.length, detail: tx('四大智能体任务汇总', 'Across all four agents') }, { label: tx('线索总数', 'Leads'), value: leads.length, detail: tx('来自线索管理', 'From Lead management') }, { label: tx('客户总数', 'Customers'), value: customers.length, detail: tx('来自客户管理', 'From Customer management') }]} />
+        <section className="al-panel"><header className="al-panel-header"><span><ChartBarIcon /><h2>{tx('智能体任务分布', 'Tasks by agent')}</h2></span><small>{tx('本次会话', 'This session')}</small></header><div className="al-agent-stat-grid">{workspaceAgents.map(agent => { const count = tasks.filter(task => task.agent === agent.key).length; return <article key={agent.key}><h3>{agentName(agent.key)}</h3><strong>{count}</strong><meter aria-label={agentName(agent.key)} min={0} max={Math.max(1, tasks.length)} value={count} /><button type="button" className="al-table-action" onClick={() => { selectView('history'); setTaskAgent(agent.key); setTaskStatus('all'); setTaskSearch(''); }}>{tx('查看任务', 'View tasks')}<ArrowRightIcon /></button></article>; })}</div></section>
+        <section className="al-panel"><header className="al-panel-header"><span><ClockIcon /><h2>{tx('任务状态汇总', 'Tasks by status')}</h2></span></header><dl className="al-task-status-totals">{Object.entries(statusNames).map(([value, label]) => <div key={value}><dt>{label}</dt><dd>{tasks.filter(task => taskState(task) === value).length}</dd></div>)}</dl><p className="al-history-note">{tx('以上为前端会话记录统计，不包含真实采集量、发送量或经营收益。', 'These totals describe frontend session records, without live collection, message delivery or revenue.')}</p></section>
+      </div>}
+      <div hidden={view !== 'social'}><WorkspaceSocialPanel onTask={recordStudioTask} /></div>
+      <div hidden={view !== 'marketing'}><WorkspaceMarketingPanel customers={customers} onTask={recordStudioTask} /></div>
+      <div hidden={view !== 'website'}><WorkspaceWebsitePanel onTask={recordStudioTask} /></div>
       <div hidden={view !== 'leads'}><WorkspaceDataPanel kind="leads" records={leads} onUpdate={updateLead} onConvert={convertToCustomer} /></div>
       <div hidden={view !== 'customers'}><WorkspaceDataPanel kind="customers" records={customers} onUpdate={updateCustomer} /></div>
       {(addingFocus || managingFocus) && <dialog ref={focusDialog} id={`${id}-focus-dialog`} className="al-focus-dialog" aria-labelledby={`${id}-focus-title`} onCancel={cancelFocus} onClick={event => {

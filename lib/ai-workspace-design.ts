@@ -1,5 +1,12 @@
 // Local sample data for the interface prototype. No platform or model is called.
-export type WorkspaceView = 'collect' | 'social' | 'marketing' | 'website' | 'leads' | 'customers' | 'history';
+export type WorkspaceView = 'collect' | 'social' | 'marketing' | 'website' | 'leads' | 'customers' | 'history' | 'campaigns' | 'sites' | 'operations' | 'statistics';
+export type WorkspaceTaskStatus = 'draft' | 'running' | 'paused' | 'scheduled' | 'completed';
+export type StudioTaskInput = {
+  key: string; agent: 'social' | 'marketing' | 'website'; title: string; status: WorkspaceTaskStatus;
+  parameters: { zh: string; en: string; value: string }[]; output?: string; websiteHtml?: string;
+};
+export type StudioTaskRecord = StudioTaskInput & { id: string; time: string; updatedAt: number };
+export type StudioTaskSink = (task: StudioTaskInput) => void;
 export type LocalizedText = { zh: string; en: string };
 export type ProspectStatus = 'new' | 'qualified' | 'followup' | 'converted';
 export type WorkspaceProspect = {
@@ -10,8 +17,8 @@ export const workspaceAgents = [
   {
     key: 'collect', avatar: 'market-advisor', zh: 'AI智能获客', en: 'AI prospecting',
     roleZh: '市场拓展智能体', roleEn: 'Market intelligence agent',
-    detailZh: '通过AI提示词和挖掘策略，跨平台检索高意向线索筛选。',
-    detailEn: 'Use AI prompts and discovery strategies to search across platforms and qualify high-intent leads.',
+    detailZh: '跨平台检索高意向线索并线索归集',
+    detailEn: 'Search across platforms for high-intent leads and bring them together.',
     skillsZh: ['关键词分析', '精准筛选', '线索归集'], skillsEn: ['Keywords', 'Qualification', 'Lead capture'],
   },
   {
