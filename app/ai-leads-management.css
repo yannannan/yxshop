@@ -183,8 +183,8 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tags
 .lm-table tbody :is(td,th) { padding:15px 12px; border-bottom:1px solid #dee7f1; background:var(--lm-row-bg); color:var(--lm-ink); font-weight:400; vertical-align:middle; line-height:1.7; overflow-wrap:anywhere; }
 .lm-table tbody tr:last-child :is(td,th) { border-bottom:0; }
 .lm-table .lm-selection { position:sticky; left:0; z-index:2; text-align:center; }
-.lm-table .lm-account-column { position:sticky; left:44px; z-index:2; border-right:1px solid #d9e4f1; }
-.lm-table .lm-actions-column { position:sticky; right:0; z-index:2; border-left:0; box-shadow:-1px 0 #bdcde0,-3px 0 7px #18335306; }
+.lm-table .lm-account-column { position:sticky; left:44px; z-index:2; border-right:0; }
+.lm-table .lm-actions-column { position:sticky; right:0; z-index:2; border-left:0; box-shadow:-3px 0 7px #18335306; }
 .lm-table thead :is(.lm-selection,.lm-account-column,.lm-actions-column) { z-index:3; }
 .lm-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .lm-account { display:flex; align-items:center; gap:10px; }
@@ -262,8 +262,4 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tabl
 .lm-table-tools>.lm-text-button { min-height:30px; padding:4px 9px; border:1px solid #b5c7de; border-radius:5px; background:#fff; font-size:12px; }
 .lm-table-tools>.lm-text-button:hover:not(:disabled) { background:#e7effb; border-color:#809fc7; }
 
-/* Continuous column dividers align with the draggable header boundaries. */
-.lm-table thead th:not(:last-child) { border-right:1px solid #8199b2; }
-.lm-table tbody :is(td,th):not(:last-child) { border-right:1px solid #cbd8e8; }
-.lm-table thead .lm-actions-column { box-shadow:-1px 0 #8199b2,-3px 0 7px #18335306; }
 .lm-table-scroll[data-resizing] * { cursor:col-resize; }
