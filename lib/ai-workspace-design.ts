@@ -15,18 +15,18 @@ export const workspaceAgents = [
     skillsZh: ['关键词分析', '精准筛选', '线索归集'], skillsEn: ['Keywords', 'Qualification', 'Lead capture'],
   },
   {
-    key: 'social', avatar: 'content-strategist', zh: 'AI新媒体运营', en: 'AI social media',
-    roleZh: '内容运营智能体', roleEn: 'Content operations agent',
-    detailZh: '统筹品牌选题、内容创作与多平台自动化发布计划。',
-    detailEn: 'Coordinate brand content and publishing workflows.',
-    skillsZh: ['选题策划', '内容生成', '发布排期'], skillsEn: ['Ideation', 'Content', 'Scheduling'],
-  },
-  {
     key: 'marketing', avatar: 'campaign-advisor', zh: 'AI自动化营销', en: 'AI marketing',
     roleZh: '营销协同智能体', roleEn: 'Marketing workflow agent',
     detailZh: '结合客户画像，编排精准触达、会话互动与持续跟进。',
     detailEn: 'Orchestrate outreach, conversations and follow-up.',
     skillsZh: ['策略编排', '会话协同', '客户跟进'], skillsEn: ['Outreach', 'Conversations', 'Follow-up'],
+  },
+  {
+    key: 'social', avatar: 'content-strategist', zh: 'AI新媒体运营', en: 'AI social media',
+    roleZh: '内容运营智能体', roleEn: 'Content operations agent',
+    detailZh: '统筹品牌选题、内容创作与多平台自动化发布计划。',
+    detailEn: 'Coordinate brand content and publishing workflows.',
+    skillsZh: ['选题策划', '内容生成', '发布排期'], skillsEn: ['Ideation', 'Content', 'Scheduling'],
   },
   {
     key: 'website', avatar: 'website-architect', zh: 'AI智能建站', en: 'AI website builder',
