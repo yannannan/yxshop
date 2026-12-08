@@ -583,6 +583,80 @@ test('营销、运营与建站实际界面操作回传任务，保存和状态�
   assert.equal(captured.size, 3); assert.ok(captured.get('website:1').parameters.some(value => value.value === 'www.example.com'));
 });
 
+test('数据菜单排序支持键盘、完成、取消和恢复默认，排序不跳页也不改写数据', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale, {}, { initialView: 'leads' }); let tree = h.render();
+    const tr = (zh, en) => locale === 'en' ? en : zh;
+    const nav = () => elements(tree).find(node => node.props.className === 'ag-data-nav');
+    const buttons = () => elements(nav()).filter(node => node.type === 'button');
+    const order = () => buttons().map(node => node.props['data-data-menu-key']);
+    const main = () => elements(tree).find(node => node.type === 'main').props['data-workspace-view'];
+    const key = (view, value) => { let prevented = false; buttons().find(node => node.props['data-data-menu-key'] === view).props.onKeyDown({ key: value, preventDefault() { prevented = true; } }); tree = h.render(); return prevented; };
+    const counts = Object.fromEntries(buttons().map(node => [node.props['data-data-menu-key'], text(elements(node).find(child => child.type === 'small'))]));
+    assert.equal(key('leads', 'ArrowRight'), false); assert.deepEqual(order(), [...workspaceDesign.workspaceDataMenuOrder]);
+    findButton(tree, tr('调整顺序', 'Reorder')).props.onClick(); tree = h.render(); assert.equal(nav().props['data-editing'], true);
+    assert.equal(elements(nav()).filter(node => node.props.className === 'ag-data-menu-grip').length, 7);
+    buttons().find(node => node.props['data-data-menu-key'] === 'customers').props.onClick(); tree = h.render(); assert.equal(main(), 'leads');
+    assert.equal(key('statistics', 'Home'), true); assert.equal(order()[0], 'statistics');
+    key('statistics', 'ArrowDown'); assert.equal(order()[2], 'statistics');
+    key('statistics', 'ArrowLeft'); assert.equal(order()[1], 'statistics');
+    const committed = order(); findButton(tree, tr('完成', 'Done')).props.onClick(); tree = h.render(); assert.equal(nav().props['data-editing'], false);
+    assert.ok(text(elements(tree).find(node => node.props.className === 'ag-data-sort-status')).includes(tr('菜单顺序已更新', 'Menu order updated')));
+    findButton(tree, tr('调整顺序', 'Reorder')).props.onClick(); tree = h.render(); key('leads', 'End');
+    findButton(tree, tr('取消', 'Cancel')).props.onClick(); tree = h.render(); assert.deepEqual(order(), committed);
+    elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'agents').props.onClick(); tree = h.render();
+    elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'data').props.onClick(); tree = h.render(); assert.deepEqual(order(), committed);
+    findButton(tree, tr('调整顺序', 'Reorder')).props.onClick(); tree = h.render();
+    findButton(tree, tr('恢复默认', 'Reset')).props.onClick(); tree = h.render(); assert.deepEqual(order(), [...workspaceDesign.workspaceDataMenuOrder]);
+    key('leads', 'Escape'); assert.deepEqual(order(), committed); assert.equal(nav().props['data-editing'], false);
+    findButton(tree, tr('调整顺序', 'Reorder')).props.onClick(); tree = h.render();
+    findButton(tree, tr('恢复默认', 'Reset')).props.onClick(); tree = h.render(); findButton(tree, tr('完成', 'Done')).props.onClick(); tree = h.render();
+    assert.deepEqual(order(), [...workspaceDesign.workspaceDataMenuOrder]);
+    assert.deepEqual(Object.fromEntries(buttons().map(node => [node.props['data-data-menu-key'], text(elements(node).find(child => child.type === 'small'))])), counts);
+    buttons().find(node => node.props['data-data-menu-key'] === 'customers').props.onClick(); tree = h.render(); assert.equal(main(), 'customers');
+    const fresh = host('workspace', locale, {}, { initialView: 'leads' }).render();
+    assert.deepEqual(elements(fresh).filter(node => node.props['data-data-menu-key']).map(node => node.props['data-data-menu-key']), [...workspaceDesign.workspaceDataMenuOrder]);
+  }
+});
+
+test('鼠标和触控拖动有浮层和目标反馈，松开才排序，取消、丢失捕获或移出菜单均可撤销', () => {
+  const targets = new Map(); let hit = null, captured = false;
+  const navElement = { contains: element => [...targets.values()].includes(element), getBoundingClientRect: () => ({ top: 80, bottom: 400 }), scrollTop: 0 };
+  const source = { parentElement: navElement, getBoundingClientRect: () => ({ left: 10, top: 100, width: 158, height: 48 }), setPointerCapture() { captured = true; }, hasPointerCapture() { return captured; }, releasePointerCapture() { captured = false; } };
+  for (const key of workspaceDesign.workspaceDataMenuOrder) { const target = { dataset: { dataMenuKey: key }, closest() { return this; } }; targets.set(key, target); }
+  const h = host('workspace', 'zh-CN', { document: { elementFromPoint: () => hit } }, { initialView: 'leads' }); let tree = h.render();
+  const button = key => elements(tree).find(node => node.props['data-data-menu-key'] === key);
+  const nav = () => elements(tree).find(node => node.props.className === 'ag-data-nav');
+  const order = () => elements(nav()).filter(node => node.type === 'button').map(node => node.props['data-data-menu-key']);
+  const pointer = (overrides = {}) => ({ pointerId: 3, pointerType: 'mouse', button: 0, isPrimary: true, clientX: 20, clientY: 110, currentTarget: source, preventDefault() {}, ...overrides });
+  findButton(tree, '调整顺序').props.onClick(); tree = h.render();
+  button('leads').props.onPointerDown(pointer({ button: 2 })); assert.equal(captured, false);
+  button('leads').props.onPointerDown(pointer()); tree = h.render(); assert.equal(captured, true);
+  button('leads').props.onPointerMove(pointer({ clientX: 22, clientY: 112 })); tree = h.render(); assert.ok(!elements(tree).some(node => node.props.className === 'ag-data-drag-preview'));
+  hit = targets.get('sites'); button('leads').props.onPointerMove(pointer({ clientX: 200, clientY: 220 })); tree = h.render();
+  assert.deepEqual(order(), [...workspaceDesign.workspaceDataMenuOrder]); assert.equal(button('sites').props['data-drop-target'], true);
+  const ghost = elements(tree).find(node => node.props.className === 'ag-data-drag-preview'); assert.ok(ghost); assert.equal(ghost.props['aria-hidden'], 'true');
+  button('leads').props.onPointerUp(pointer({ pointerId: 99 })); tree = h.render(); assert.equal(captured, true);
+  button('leads').props.onPointerUp(pointer({ clientX: 200, clientY: 220 })); tree = h.render();
+  assert.equal(captured, false); assert.deepEqual(order(), ['customers', 'history', 'campaigns', 'sites', 'leads', 'operations', 'statistics']);
+  assert.ok(!elements(tree).some(node => node.props.className === 'ag-data-drag-preview'));
+  const committed = order();
+  for (const cancel of ['onPointerCancel', 'onLostPointerCapture', 'outside', 'escape']) {
+    hit = targets.get('statistics'); button('customers').props.onPointerDown(pointer({ pointerType: 'touch' }));
+    button('customers').props.onPointerMove(pointer({ pointerType: 'touch', clientX: 200, clientY: 300 })); tree = h.render();
+    if (cancel === 'outside') { hit = null; button('customers').props.onPointerUp(pointer({ clientX: 500, clientY: 600 })); }
+    else if (cancel === 'escape') button('customers').props.onKeyDown({ key: 'Escape', preventDefault() {} });
+    else button('customers').props[cancel](pointer());
+    tree = h.render(); assert.deepEqual(order(), committed); assert.equal(captured, false); assert.ok(!elements(tree).some(node => node.props.className === 'ag-data-drag-preview'));
+  }
+  findButton(tree, '完成').props.onClick(); tree = h.render();
+  findButton(tree, '调整顺序').props.onClick(); tree = h.render();
+  button('leads').props.onKeyDown({ key: 'Home', preventDefault() {} }); tree = h.render();
+  elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'agents').props.onClick(); tree = h.render();
+  elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'data').props.onClick(); tree = h.render();
+  assert.deepEqual(order(), committed); assert.equal(nav().props['data-editing'], false);
+});
+
 test('左侧页签支持方向键、Home与End切换并同步焦点和选中状态', () => {
   const h = host(); let tree = h.render();
   for (const [key, section] of [['ArrowRight', 'data'], ['ArrowRight', 'agents'], ['End', 'data'], ['Home', 'agents'], ['ArrowLeft', 'data']]) {

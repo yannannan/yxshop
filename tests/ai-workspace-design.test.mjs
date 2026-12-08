@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convertProspect, filterProspects, sampleCustomers, sampleProspects, websitePreview } from '../lib/ai-workspace-design.ts';
+import { convertProspect, filterProspects, sampleCustomers, sampleProspects, websitePreview, workspaceDataMenuOrder, reorderWorkspaceDataMenu } from '../lib/ai-workspace-design.ts';
+
+test('菜单排序移动目标位置并保留全部菜单，不改写原数组，未知菜单不影响顺序', () => {
+  const original = [...workspaceDataMenuOrder];
+  const moved = reorderWorkspaceDataMenu(original, 'statistics', 'customers');
+  assert.deepEqual(moved, ['leads', 'statistics', 'customers', 'history', 'campaigns', 'sites', 'operations']);
+  assert.deepEqual(original, [...workspaceDataMenuOrder]); assert.equal(new Set(moved).size, original.length);
+  assert.deepEqual(reorderWorkspaceDataMenu(moved, 'statistics', 'operations'), ['leads', 'customers', 'history', 'campaigns', 'sites', 'operations', 'statistics']);
+  assert.deepEqual(reorderWorkspaceDataMenu(original, 'unknown', 'leads'), original);
+  assert.deepEqual(reorderWorkspaceDataMenu(original, 'leads', 'leads'), original);
+});
 
 test('线索转客户保留来源与备注，重复操作不增加客户也不改写原始数据', () => {
   const prospect = { ...sampleProspects[0], note: 'Follow up next week' };

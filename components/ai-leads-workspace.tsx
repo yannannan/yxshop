@@ -1,10 +1,10 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Official platform raster icons are served locally. */
-import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { AdjustmentsHorizontalIcon, ArrowRightIcon, ChartBarIcon, CheckIcon, CircleStackIcon, ClockIcon, DocumentTextIcon, GlobeAltIcon, MagnifyingGlassIcon, MegaphoneIcon, PlusIcon, SparklesIcon, TrashIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
 import { acquisitionDraftError, acquisitionDraftIssues, acquisitionStepAtPosition, acquisitionFields, acquisitionPlatforms, acquisitionQuantities, acquisitionPromptMaxLength, defaultAcquisitionExecution, acquisitionExecutionSummary, summarizeAcquisitionPrompt, type AcquisitionDraft, type AcquisitionExecution, type AcquisitionField, type AcquisitionIssueKey, type AcquisitionPlatform } from '../lib/ai-leads-design';
-import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, type WorkspaceProspect, type WorkspaceView, type StudioTaskInput, type StudioTaskRecord, type WorkspaceTaskStatus } from '../lib/ai-workspace-design';
+import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, workspaceDataMenuOrder, reorderWorkspaceDataMenu, type WorkspaceDataView, type WorkspaceProspect, type WorkspaceView, type StudioTaskInput, type StudioTaskRecord, type WorkspaceTaskStatus } from '../lib/ai-workspace-design';
 import { WorkspaceAgentAvatar, WorkspaceIcon, WorkspaceStats } from './ai-workspace-ui';
 import { WorkspaceDataPanel } from './ai-workspace-data';
 import { WorkspaceMarketingPanel, WorkspaceSocialPanel, WorkspaceWebsitePanel } from './ai-workspace-studio';
@@ -15,6 +15,9 @@ type TaskRecord = { id: number; agent: 'collect'; draft: AcquisitionDraft; time:
 type UnifiedTask = TaskRecord | StudioTaskRecord;
 type DeletedFocus = { product: AcquisitionFocusProduct; index: number; selectedIndex: number };
 type SidebarSection = 'agents' | 'data';
+type DataMenuItem = { view: WorkspaceDataView; label: string; count: number; icon: ReactNode };
+type MenuDrag = { pointerId: number; key: WorkspaceDataView; element: HTMLButtonElement; startX: number; startY: number; offsetX: number; offsetY: number; width: number; height: number; moved: boolean; target: WorkspaceDataView | null };
+type MenuDragPreview = { key: WorkspaceDataView; target: WorkspaceDataView | null; left: number; top: number; width: number; height: number };
 function isDataView(view: WorkspaceView) { return ['leads', 'customers', 'history', 'campaigns', 'sites', 'operations', 'statistics'].includes(view); }
 export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: WorkspaceView } = {}) {
   const { locale } = useI18n(), id = useId();
@@ -25,6 +28,11 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     agents: isDataView(initialView) ? 'collect' : initialView,
     data: isDataView(initialView) ? initialView : 'leads',
   });
+  const [dataMenuOrder, setDataMenuOrder] = useState<WorkspaceDataView[]>([...workspaceDataMenuOrder]);
+  const [editingDataMenu, setEditingDataMenu] = useState(false), [menuSortMessage, setMenuSortMessage] = useState('');
+  const [menuDragPreview, setMenuDragPreview] = useState<MenuDragPreview | null>(null);
+  const menuSortSnapshot = useRef<WorkspaceDataView[]>([...workspaceDataMenuOrder]), menuDrag = useRef<MenuDrag | null>(null);
+  const menuSortButton = useRef<HTMLButtonElement>(null), dataMenuNav = useRef<HTMLElement>(null), restoreMenuSortFocus = useRef(false);
   const [keyword, setKeyword] = useState(''), [quantity, setQuantity] = useState(20);
   const [platforms, setPlatforms] = useState<AcquisitionPlatform[]>(['douyin', 'facebook', 'alibaba']);
   const [fields, setFields] = useState<AcquisitionField[]>(['avatar', 'name']);
@@ -45,11 +53,12 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const [leads, setLeads] = useState<WorkspaceProspect[]>(sampleProspects);
   const [customers, setCustomers] = useState<WorkspaceProspect[]>(sampleCustomers);
   function selectView(next: WorkspaceView) {
+    cancelMenuDrag();
     const section = isDataView(next) ? 'data' : 'agents';
     setSidebarViews(current => ({ ...current, [section]: next }));
     setView(next); setSelectedTaskId(null);
   }
-  function switchSidebar(section: SidebarSection) { if (section !== sidebarSection) selectView(sidebarViews[section]); }
+  function switchSidebar(section: SidebarSection) { if (section !== sidebarSection) { if (editingDataMenu) finishMenuSort(false, false); selectView(sidebarViews[section]); } }
   function navigateSidebar(event: KeyboardEvent<HTMLButtonElement>) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
@@ -57,6 +66,10 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     switchSidebar(section);
     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-sidebar-section="${section}"]`)?.focus();
   }
+  useEffect(() => {
+    if (editingDataMenu) (dataMenuNav.current?.querySelector<HTMLButtonElement>('[aria-current="page"]') || dataMenuNav.current?.querySelector<HTMLButtonElement>('button'))?.focus();
+    else if (restoreMenuSortFocus.current) { menuSortButton.current?.focus(); restoreMenuSortFocus.current = false; }
+  }, [editingDataMenu]);
   useEffect(() => { window.scrollTo(0, 0); }, [view, selectedTaskId]);
   const selectedFocusProducts = selectedFocusIds.map(key => focusProducts.find(product => product.id === key)).filter((product): product is AcquisitionFocusProduct => Boolean(product));
   const draft: AcquisitionDraft = { keyword, quantity, platforms, fields, execution, focusProducts: selectedFocusProducts, marketing: selectedFocusProducts.map(product => locale === 'en' ? product.en : product.zh).join(' / ') };
@@ -245,6 +258,61 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     statistics: [tx('数据统计', 'Data statistics'), tx('汇总当前会话中的任务、线索与客户数据。', 'Summarize tasks, leads and customers from this session.')],
   };
   const [heading, description] = headings[view];
+  const dataMenuItems: DataMenuItem[] = [
+    { view: 'leads', label: tx('线索管理', 'Lead management'), count: leads.length, icon: <CircleStackIcon className="ag-icon" aria-hidden="true" /> },
+    { view: 'customers', label: tx('客户管理', 'Customer management'), count: customers.length, icon: <UserGroupIcon className="ag-icon" aria-hidden="true" /> },
+    { view: 'history', label: tx('我的AI任务', 'My AI tasks'), count: tasks.length, icon: <ClockIcon className="ag-icon" aria-hidden="true" /> },
+    { view: 'campaigns', label: tx('我的营销', 'My campaigns'), count: studioTasks.filter(task => task.agent === 'marketing').length, icon: <MegaphoneIcon className="ag-icon" aria-hidden="true" /> },
+    { view: 'sites', label: tx('我的建站', 'My websites'), count: studioTasks.filter(task => task.agent === 'website').length, icon: <GlobeAltIcon className="ag-icon" aria-hidden="true" /> },
+    { view: 'operations', label: tx('运营记录', 'Content records'), count: studioTasks.filter(task => task.agent === 'social').length, icon: <DocumentTextIcon className="ag-icon" aria-hidden="true" /> },
+    { view: 'statistics', label: tx('数据统计', 'Data statistics'), count: tasks.length, icon: <ChartBarIcon className="ag-icon" aria-hidden="true" /> },
+  ];
+  const sortedDataMenu = dataMenuOrder.map(key => dataMenuItems.find(item => item.view === key)!);
+  const draggedMenuItem = dataMenuItems.find(item => item.view === menuDragPreview?.key);
+  function cancelMenuDrag() {
+    const drag = menuDrag.current; menuDrag.current = null; setMenuDragPreview(null);
+    if (drag?.element.hasPointerCapture?.(drag.pointerId)) drag.element.releasePointerCapture(drag.pointerId);
+  }
+  function startMenuSort() { menuSortSnapshot.current = [...dataMenuOrder]; setEditingDataMenu(true); setMenuSortMessage(tx('已进入排序模式。拖动菜单，或使用方向键调整位置。', 'Sort mode. Drag a menu item or use the arrow keys to move it.')); }
+  function finishMenuSort(save: boolean, restoreFocus = true) { cancelMenuDrag(); if (!save) setDataMenuOrder([...menuSortSnapshot.current]); restoreMenuSortFocus.current = restoreFocus; setEditingDataMenu(false); setMenuSortMessage(save ? tx('菜单顺序已更新，在本次页面中保留。', 'Menu order updated for this page session.') : tx('已取消排序，恢复调整前的顺序。', 'Sorting canceled. The previous order is restored.')); }
+  function moveMenuItem(source: WorkspaceDataView, target: WorkspaceDataView) {
+    const next = reorderWorkspaceDataMenu(dataMenuOrder, source, target); setDataMenuOrder(next);
+    const label = dataMenuItems.find(item => item.view === source)!.label;
+    setMenuSortMessage(tx(`${label}已移到第${next.indexOf(source) + 1}位，共${next.length}项。`, `${label} moved to position ${next.indexOf(source) + 1} of ${next.length}.`));
+  }
+  function startMenuDrag(event: PointerEvent<HTMLButtonElement>, key: WorkspaceDataView) {
+    if (!editingDataMenu || event.button !== 0 || event.isPrimary === false || menuDrag.current) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    menuDrag.current = { pointerId: event.pointerId, key, element: event.currentTarget, startX: event.clientX, startY: event.clientY, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, width: rect.width, height: rect.height, moved: false, target: key };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveMenuDrag(event: PointerEvent<HTMLButtonElement>) {
+    const drag = menuDrag.current; if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+    drag.moved = true; event.preventDefault();
+    const nav = drag.element.parentElement;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLButtonElement>('button[data-data-menu-key]');
+    const targetKey = target?.dataset.dataMenuKey as WorkspaceDataView | undefined;
+    drag.target = target && nav?.contains(target) && targetKey && dataMenuOrder.includes(targetKey) ? targetKey : null;
+    if (nav) { const rect = nav.getBoundingClientRect(); if (event.clientY < rect.top + 24) nav.scrollTop -= 12; else if (event.clientY > rect.bottom - 24) nav.scrollTop += 12; }
+    setMenuDragPreview({ key: drag.key, target: drag.target, left: event.clientX - drag.offsetX, top: event.clientY - drag.offsetY, width: drag.width, height: drag.height });
+  }
+  function endMenuDrag(event: PointerEvent<HTMLButtonElement>, canceled = false) {
+    const drag = menuDrag.current; if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!canceled && drag.moved) moveMenuDrag(event);
+    cancelMenuDrag();
+    if (!canceled && drag.moved && drag.target) moveMenuItem(drag.key, drag.target);
+    else if (drag.moved) setMenuSortMessage(tx('拖动已取消，菜单顺序保持原样。', 'Drag canceled. Menu order is unchanged.'));
+  }
+  function menuSortKey(event: KeyboardEvent<HTMLButtonElement>, key: WorkspaceDataView) {
+    if (!editingDataMenu) return;
+    if (event.key === 'Escape') { event.preventDefault(); if (menuDrag.current) cancelMenuDrag(); else finishMenuSort(false); return; }
+    if (menuDrag.current) return;
+    const index = dataMenuOrder.indexOf(key), offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 };
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? dataMenuOrder.length - 1 : event.key in offsets ? index + offsets[event.key] : -1;
+    if (!(event.key in offsets) && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault(); if (next >= 0 && next < dataMenuOrder.length) moveMenuItem(key, dataMenuOrder[next]);
+  }
   function updateLead(record: WorkspaceProspect) { setLeads(current => current.map(value => value.id === record.id ? record : value)); }
   function updateCustomer(record: WorkspaceProspect) { setCustomers(current => current.map(value => value.id === record.id ? record : value)); }
   function convertToCustomer(record: WorkspaceProspect) { setCustomers(current => convertProspect(current, record)); updateLead({ ...record, status: 'converted' }); }
@@ -264,20 +332,19 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         })}</div>
       </nav></div>
       <div className="ag-sidebar-panel" role="tabpanel" id={`${id}-sidebar-data-panel`} aria-labelledby={`${id}-sidebar-data-tab`} hidden={sidebarSection !== 'data'}>
-        <nav className="ag-data-nav" aria-label={tx('获客数据', 'Lead data')}>
-          {[
-            { view: 'leads', label: tx('线索管理', 'Lead management'), count: leads.length, icon: <CircleStackIcon className="ag-icon" aria-hidden="true" /> },
-            { view: 'customers', label: tx('客户管理', 'Customer management'), count: customers.length, icon: <UserGroupIcon className="ag-icon" aria-hidden="true" /> },
-            { view: 'history', label: tx('我的AI任务', 'My AI tasks'), count: tasks.length, icon: <ClockIcon className="ag-icon" aria-hidden="true" /> },
-            { view: 'campaigns', label: tx('我的营销', 'My campaigns'), count: studioTasks.filter(task => task.agent === 'marketing').length, icon: <MegaphoneIcon className="ag-icon" aria-hidden="true" /> },
-            { view: 'sites', label: tx('我的建站', 'My websites'), count: studioTasks.filter(task => task.agent === 'website').length, icon: <GlobeAltIcon className="ag-icon" aria-hidden="true" /> },
-            { view: 'operations', label: tx('运营记录', 'Content records'), count: studioTasks.filter(task => task.agent === 'social').length, icon: <DocumentTextIcon className="ag-icon" aria-hidden="true" /> },
-            { view: 'statistics', label: tx('数据统计', 'Data statistics'), count: tasks.length, icon: <ChartBarIcon className="ag-icon" aria-hidden="true" /> },
-          ].map(item => <button type="button" key={item.view} aria-label={item.label} aria-current={view === item.view ? 'page' : undefined} onClick={() => selectView(item.view as WorkspaceView)}><span className="ag-data-menu-icon">{item.icon}</span><span className="ag-data-menu-label">{item.label}</span><small>{item.count}</small></button>)}
+        <div className="ag-data-sort-toolbar"><span>{editingDataMenu ? tx('拖动调整位置', 'Drag to reorder') : tx('自定义菜单顺序', 'Arrange your menu')}</span><div>{editingDataMenu ? <><button type="button" onClick={() => { cancelMenuDrag(); setDataMenuOrder([...workspaceDataMenuOrder]); setMenuSortMessage(tx('已恢复默认顺序，点击完成应用。', 'Default order restored. Select Done to apply.')); }}>{tx('恢复默认', 'Reset')}</button><button type="button" onClick={() => finishMenuSort(false)}>{tx('取消', 'Cancel')}</button><button type="button" className="ag-sort-done" onClick={() => finishMenuSort(true)}><CheckIcon aria-hidden="true" />{tx('完成', 'Done')}</button></> : <button type="button" ref={menuSortButton} onClick={startMenuSort}><AdjustmentsHorizontalIcon aria-hidden="true" />{tx('调整顺序', 'Reorder')}</button>}</div></div>
+        {editingDataMenu && <p className="ag-data-sort-help" id={`${id}-menu-sort-help`}>{tx('拖动菜单卡片，或聚焦后使用方向键调整；Esc 取消。', 'Drag a card or focus it and use arrow keys. Esc cancels.')}</p>}
+        <span className="ag-data-sort-status" role="status" aria-live="polite" aria-atomic="true">{menuSortMessage}</span>
+        <nav className="ag-data-nav" ref={dataMenuNav} aria-label={tx('获客数据', 'Lead data')} data-editing={editingDataMenu}>
+          {sortedDataMenu.map(item => <button type="button" key={item.view} data-data-menu-key={item.view} data-dragging={menuDragPreview?.key === item.view} data-drop-target={menuDragPreview?.target === item.view && menuDragPreview.key !== item.view} aria-label={item.label} aria-current={view === item.view ? 'page' : undefined} aria-describedby={editingDataMenu ? `${id}-menu-sort-help` : undefined} aria-roledescription={editingDataMenu ? tx('可排序菜单项', 'Sortable menu item') : undefined} onClick={() => { if (!editingDataMenu) selectView(item.view); }} onPointerDown={event => startMenuDrag(event, item.view)} onPointerMove={moveMenuDrag} onPointerUp={event => endMenuDrag(event)} onPointerCancel={event => endMenuDrag(event, true)} onLostPointerCapture={event => endMenuDrag(event, true)} onKeyDown={event => menuSortKey(event, item.view)}>
+            {editingDataMenu && <span className="ag-data-menu-grip" aria-hidden="true"><svg viewBox="0 0 10 18" width={10} height={18} fill="currentColor"><circle cx="2" cy="4" r="1.3"/><circle cx="8" cy="4" r="1.3"/><circle cx="2" cy="9" r="1.3"/><circle cx="8" cy="9" r="1.3"/><circle cx="2" cy="14" r="1.3"/><circle cx="8" cy="14" r="1.3"/></svg></span>}
+            <span className="ag-data-menu-icon">{item.icon}</span><span className="ag-data-menu-label">{item.label}</span><small>{item.count}</small>
+          </button>)}
         </nav>
       </div>
       <div className="ag-sidebar-footer"><a href="/ai-leads"><WorkspaceIcon name="back" />{tx('返回产品介绍', 'Product overview')}</a></div>
     </aside>
+    {menuDragPreview && draggedMenuItem && <div className="ag-data-drag-preview" aria-hidden="true" style={{ left: menuDragPreview.left, top: menuDragPreview.top, width: menuDragPreview.width, height: menuDragPreview.height }}><span className="ag-data-menu-icon">{draggedMenuItem.icon}</span><strong>{draggedMenuItem.label}</strong><small>{draggedMenuItem.count}</small></div>}
     <main className="al-workspace-main ag-main" id={`${id}-workspace`} data-workspace-view={view}>
       {view === 'collect' && <AcquisitionFlow draft={draft} preview={preview} stage={run?.stage ?? null} activeStep={configurationStep} locale={locale} onStop={() => setRun(null)} onOpenTasks={() => selectView('history')} issues={stepIssues} flowId={`${id}-flow`} />}
       <div className="ag-workspace-intro"><header className="al-workspace-heading ag-workspace-heading"><div><span className="ag-eyebrow">{sidebarSection === 'data' ? 'PLATFORM DATA' : 'AGENT WORKSPACE'}</span><h1>{heading}</h1><p>{description}</p></div><span className="ag-badge ag-preview-badge">{tx('交互设计预览', 'Interactive prototype')}</span></header>

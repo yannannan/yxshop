@@ -1,5 +1,13 @@
 // Local sample data for the interface prototype. No platform or model is called.
 export type WorkspaceView = 'collect' | 'social' | 'marketing' | 'website' | 'leads' | 'customers' | 'history' | 'campaigns' | 'sites' | 'operations' | 'statistics';
+export const workspaceDataMenuOrder = ['leads', 'customers', 'history', 'campaigns', 'sites', 'operations', 'statistics'] as const;
+export type WorkspaceDataView = typeof workspaceDataMenuOrder[number];
+export function reorderWorkspaceDataMenu(order: readonly WorkspaceDataView[], source: WorkspaceDataView, target: WorkspaceDataView) {
+  const next = [...order], from = next.indexOf(source), to = next.indexOf(target);
+  if (from < 0 || to < 0 || from === to) return next;
+  next.splice(from, 1); next.splice(to, 0, source);
+  return next;
+}
 export type WorkspaceTaskStatus = 'draft' | 'running' | 'paused' | 'scheduled' | 'completed';
 export type StudioTaskInput = {
   key: string; agent: 'social' | 'marketing' | 'website'; title: string; status: WorkspaceTaskStatus;
