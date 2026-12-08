@@ -253,7 +253,7 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tabl
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table thead th>small { color:#d8e4f2; }
 
 .lm-column-resizer { position:absolute; top:7px; bottom:7px; right:-1px; z-index:4; display:block; width:12px; cursor:col-resize; touch-action:none; user-select:none; }
-.lm-column-resizer::after { content:''; position:absolute; top:5px; bottom:5px; left:5px; width:2px; border-radius:2px; background:#c8d7e9; opacity:0; }
+.lm-column-resizer::after { content:''; position:absolute; top:5px; bottom:5px; left:5px; width:2px; border-radius:2px; background:#d8e5f4; opacity:.85; }
 .lm-column-resizer:hover::after,.lm-column-resizer:focus-visible::after { width:3px; background:#fff; opacity:1; }
 .lm-column-resizer:focus-visible { outline:2px solid #93baf3; outline-offset:-1px; }
 .lm-table-scroll[data-resizing] { cursor:col-resize; user-select:none; }
@@ -270,3 +270,24 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tabl
 /* Keep boundaries on the two fixed identity columns and before the actions. */
 .lm-table thead :is(.lm-selection,.lm-account-column) { border-right-color:#859bb3; }
 .lm-table thead .lm-actions-column { border-left-color:#859bb3; }
+
+/* Paint fixed-column boundaries inside each cell so sticky cells retain them. */
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table :is(.lm-selection,.lm-account-column) { border-right:0; box-shadow:inset -1px 0 #aabed5; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table .lm-actions-column { border-left:0; box-shadow:inset 1px 0 #aabed5; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table thead :is(.lm-selection,.lm-account-column) { box-shadow:inset -1px 0 #91abc6; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table thead .lm-actions-column { box-shadow:inset 1px 0 #91abc6; }
+.lm-actions-heading { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-fields-trigger { display:inline-flex; align-items:center; justify-content:center; gap:3px; min-height:27px; padding:4px 6px; border:1px solid #a6bdd7; border-radius:5px; background:#ffffff18; color:#fff; font:inherit; font-size:11px; font-weight:500; cursor:pointer; }
+.lm-fields-trigger>svg { width:12px; height:12px; flex:none; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-fields-trigger:hover { background:#ffffff30; }
+.lm-field-settings[data-fields-popover] { position:fixed; z-index:3000; display:block; box-sizing:border-box; overflow:auto; margin:0; padding:10px; border:1px solid #afc2da; border-radius:9px; background:#fff; color:var(--ui-ink,#183353); box-shadow:0 10px 30px #1833532b; font:inherit; font-size:13px; line-height:1.6; }
+.lm-field-settings[data-fields-popover]>header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:3px 3px 9px; border-bottom:1px solid #e0e8f3; }
+.lm-field-settings[data-fields-popover]>header>strong { font-size:13px; font-weight:650; }
+.lm-field-settings[data-fields-popover]>header>button { display:grid; place-items:center; width:26px; height:26px; padding:5px; border:0; border-radius:4px; background:#f0f4fa; color:inherit; cursor:pointer; }
+.lm-field-settings[data-fields-popover]>header>button>svg { width:16px; height:16px; }
+.lm-field-settings[data-fields-popover]>div { display:grid; gap:2px; width:100%; margin-top:7px; }
+.lm-field-settings[data-fields-popover] label { display:flex; align-items:center; gap:9px; min-height:34px; padding:6px 8px; border:0; border-radius:5px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.lm-field-settings[data-fields-popover] label:hover { background:#edf3fc; }
+.lm-field-settings[data-fields-popover] label small { margin-left:auto; color:inherit; font-size:11px; }
+.lm-field-settings[data-fields-popover] input[type=checkbox] { width:16px; height:16px; margin:0; accent-color:#2864b5; }
+.lm-field-settings[data-fields-popover] :is(button,input):focus-visible { outline:2px solid #6b9bea; outline-offset:2px; }

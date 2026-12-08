@@ -1,7 +1,8 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- Lead avatars and platform artwork use direct image URLs. */
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, SparklesIcon, Square3Stack3DIcon } from '@heroicons/react/24/outline';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { AdjustmentsHorizontalIcon, ArrowRightIcon, CheckCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, SparklesIcon, Square3Stack3DIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
 import { LeadTagList, LeadTagsEditor } from './ai-lead-tags';
 import { WorkspaceDialog } from './ai-workspace-ui';
@@ -19,7 +20,7 @@ const leadTableColumns = {
   notes: { width:300, min:200, max:880, zh:'AI备注 / 跟进备注', en:'AI note / Follow-up note' },
   time: { width:190, min:175, max:420, zh:'挖掘 / 创建时间', en:'Mined / created at' },
   status: { width:145, min:145, max:280, zh:'线索状态', en:'Lead status' },
-  actions: { width:145, min:125, max:280, zh:'操作', en:'Actions' },
+  actions: { width:180, min:160, max:320, zh:'操作', en:'Actions' },
 } as const;
 type LeadColumnKey = keyof typeof leadTableColumns;
 type LeadColumnWidths = Partial<Record<LeadColumnKey, number>>;
@@ -34,6 +35,39 @@ export function WorkspaceLeadsPanel({ records, onUpdate, onConvert, onOpenTask }
   const [detailId, setDetailId] = useState<string | null>(null), [detailTab, setDetailTab] = useState('fields'), [note, setNote] = useState(''), [tagDraft, setTagDraft] = useState<LocalizedText[]>([]), [notice, setNotice] = useState('');
   const [columnWidths, setColumnWidths] = useState<LeadColumnWidths>({}), [resizingColumn, setResizingColumn] = useState<LeadColumnKey | null>(null);
   const columnDrag = useRef<ColumnDrag | null>(null);
+  const [fieldsOpen, setFieldsOpen] = useState(false), [fieldsPosition, setFieldsPosition] = useState<CSSProperties>({});
+  const fieldsTrigger = useRef<HTMLButtonElement | null>(null), fieldsPopup = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!fieldsOpen) return;
+    const close = (focus=false) => { setFieldsOpen(false); if (focus && fieldsTrigger.current?.isConnected) fieldsTrigger.current.focus(); };
+    const outside = (event:Event) => {
+      const target = event.target;
+      if (target instanceof Node && !fieldsPopup.current?.contains(target) && !fieldsTrigger.current?.contains(target)) close();
+    };
+    const key = (event:globalThis.KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); } };
+    const reposition = (event:Event) => { if (event.type === 'scroll' && event.target instanceof Node && fieldsPopup.current?.contains(event.target)) return; close(); };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', key, true);
+    window.addEventListener('resize', reposition);
+    window.addEventListener('scroll', reposition, true);
+    fieldsPopup.current?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', key, true);
+      window.removeEventListener('resize', reposition);
+      window.removeEventListener('scroll', reposition, true);
+    };
+  }, [fieldsOpen]);
+  function toggleFields(event:MouseEvent<HTMLButtonElement>) {
+    if (fieldsOpen) { setFieldsOpen(false); return; }
+    fieldsTrigger.current = event.currentTarget;
+    const rect = event.currentTarget.getBoundingClientRect(), width = Math.min(248, Math.max(0, window.innerWidth - 24)), height = Math.min(310, Math.max(0, window.innerHeight - 24));
+    const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
+    const top = rect.bottom + height + 8 < window.innerHeight ? rect.bottom + 6 : Math.max(12, rect.top - height - 6);
+    setFieldsPosition({ top, left, width, maxHeight:height }); setFieldsOpen(true);
+  }
   const counts = managedLeadCounts(records), filtered = filterManagedLeads(records, filters, locale);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize)), currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -88,7 +122,7 @@ export function WorkspaceLeadsPanel({ records, onUpdate, onConvert, onOpenTask }
   function tableHeading(key:LeadColumnKey) {
     const column = leadTableColumns[key];
     const subtitle = key === 'account' ? [tx('名称','Name'), shown('accountId') && tx('账号ID','Account ID')].filter(Boolean).join(' · ') : key === 'source' ? tx('AI策略匹配','AI strategy fit') : key === 'contacts' ? [shown('phone') && tx('手机号','Phone'), shown('email') && tx('邮箱','Email')].filter(Boolean).join(' · ') : key === 'time' ? tx('北京时间 UTC+8','UTC+8') : '';
-    return <th key={key} scope="col" data-column-key={key} className={key === 'account' ? 'lm-account-column' : key === 'actions' ? 'lm-actions-column' : undefined}><span className="lm-heading-label">{tx(column.zh,column.en)}</span>{subtitle && <small>{subtitle}</small>}<span className="lm-column-resizer" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={tx(`调整${column.zh}列宽`,`Resize ${column.en} column`)} aria-controls={id + '-table'} aria-valuemin={column.min} aria-valuemax={column.max} aria-valuenow={widthOf(key)} aria-valuetext={tx(`${widthOf(key)}像素`,`${widthOf(key)} pixels`)} title={tx('拖动调整列宽；左右方向键微调，双击恢复该列默认宽度。','Drag to resize; use arrow keys to adjust, or double-click to reset this column.')} onPointerDown={event => startColumnResize(event,key)} onPointerMove={moveColumnResize} onPointerUp={event => finishColumnResize(event)} onPointerCancel={event => finishColumnResize(event,true)} onLostPointerCapture={event => finishColumnResize(event,true)} onKeyDown={event => columnResizeKey(event,key)} onDoubleClick={event => { if (!columnDrag.current) setColumnWidths({ ...measuredWidths(event.currentTarget), [key]:column.width }); }} /></th>;
+    return <th key={key} scope="col" data-column-key={key} className={key === 'account' ? 'lm-account-column' : key === 'actions' ? 'lm-actions-column' : undefined}>{key === 'actions' ? <span className="lm-actions-heading"><span className="lm-heading-label">{tx(column.zh,column.en)}</span><button ref={fieldsTrigger} type="button" className="lm-fields-trigger" aria-label={tx('字段展示','Display fields')} aria-haspopup="dialog" aria-expanded={fieldsOpen} aria-controls={id + '-fields'} onClick={toggleFields}>{tx('字段展示','Fields')}<ChevronDownIcon aria-hidden="true" /></button></span> : <span className="lm-heading-label">{tx(column.zh,column.en)}</span>}{subtitle && <small>{subtitle}</small>}<span className="lm-column-resizer" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={tx(`调整${column.zh}列宽`,`Resize ${column.en} column`)} aria-controls={id + '-table'} aria-valuemin={column.min} aria-valuemax={column.max} aria-valuenow={widthOf(key)} aria-valuetext={tx(`${widthOf(key)}像素`,`${widthOf(key)} pixels`)} title={tx('拖动调整列宽；左右方向键微调，双击恢复该列默认宽度。','Drag to resize; use arrow keys to adjust, or double-click to reset this column.')} onPointerDown={event => startColumnResize(event,key)} onPointerMove={moveColumnResize} onPointerUp={event => finishColumnResize(event)} onPointerCancel={event => finishColumnResize(event,true)} onLostPointerCapture={event => finishColumnResize(event,true)} onKeyDown={event => columnResizeKey(event,key)} onDoubleClick={event => { if (!columnDrag.current) setColumnWidths({ ...measuredWidths(event.currentTarget), [key]:column.width }); }} /></th>;
   }
   function filter(patch: Partial<LeadFilters>) { setFilters(current => ({ ...current, ...patch })); setPage(1); setSelectedIds([]); }
   function resetFilters() { setFilters({ ...defaultLeadFilters }); setPage(1); setSelectedIds([]); }
@@ -115,7 +149,6 @@ export function WorkspaceLeadsPanel({ records, onUpdate, onConvert, onOpenTask }
       <div className="lm-filter-conditions" role="group" aria-labelledby={id + '-filters'}>
         <div className="lm-filter-heading"><h3 id={id + '-filters'}>{tx('筛选条件', 'Filters')}</h3><button type="button" className="lm-text-button" onClick={resetFilters}>{tx('清除筛选', 'Clear filters')}</button></div>
       <div className="lm-filter-row"><label className="lm-search"><MagnifyingGlassIcon aria-hidden="true" /><input aria-label={tx('搜索线索', 'Search leads')} value={filters.search} maxLength={200} onChange={event => filter({ search: event.target.value })} placeholder={tx('搜索账号、标签、国家、备注或联系方式', 'Search accounts, tags, countries, notes or contacts')} /></label><select aria-label={tx('筛选来源平台', 'Filter source platform')} value={filters.platform} onChange={event => filter({ platform: event.target.value })}><option value="all">{tx('全部来源平台', 'All source platforms')}</option>{[...new Set(records.map(record => record.platform))].map(value => <option value={value} key={value}>{value}</option>)}</select><select aria-label={tx('筛选来源任务', 'Filter source task')} value={filters.task} onChange={event => filter({ task: event.target.value })}><option value="all">{tx('全部挖掘任务', 'All discovery tasks')}</option>{taskOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select><select aria-label={tx('筛选客户标签', 'Filter customer tags')} value={filters.tag} onChange={event => filter({ tag: event.target.value })}><option value="all">{tx('全部客户标签', 'All customer tags')}</option>{[...new Map(records.flatMap(record => record.tags || []).map(tag => [tag.zh, tag])).values()].map(tag => <option key={tag.zh} value={tag.zh}>{locale === 'en' ? tag.en : tag.zh}</option>)}</select></div>
-      <div className="lm-field-settings" id={id + '-fields'}><strong>{tx('展示字段', 'Display fields')}</strong><div>{acquisitionFields.map(field => <label key={field.id}><input type="checkbox" checked={shown(field.id)} disabled={field.id === 'name'} onChange={() => setVisibleFields(current => current.includes(field.id) ? current.filter(value => value !== field.id) : [...current, field.id])} />{locale === 'en' ? field.en : field.zh}{field.id === 'name' && <small>{tx('固定', 'Required')}</small>}</label>)}</div></div>
       <div className="lm-status-row"><div className="lm-status-tabs" role="group" aria-label={tx('筛选线索状态', 'Filter lead status')}>{[['all', tx('全部线索', 'All leads')], ...statuses].map(([value, label]) => <button type="button" key={value} aria-pressed={filters.status === value} onClick={() => filter({ status: value })}>{label}<small>{value === 'all' ? records.length : records.filter(record => record.status === value).length}</small></button>)}</div><select aria-label={tx('线索排序', 'Sort leads')} value={filters.sort} onChange={event => filter({ sort: event.target.value })}><option value="recent">{tx('挖掘时间优先', 'Most recently mined')}</option><option value="created">{tx('创建时间优先', 'Most recently created')}</option><option value="score">{tx('匹配评分优先', 'Highest match first')}</option><option value="name">{tx('账号名称排序', 'Account name')}</option></select></div>
       </div>
       <div className="lm-result-bar"><div className="lm-results-summary">
@@ -149,6 +182,10 @@ export function WorkspaceLeadsPanel({ records, onUpdate, onConvert, onOpenTask }
         </div>}
       <footer className="lm-pagination"><span>{tx(`共 ${filtered.length} 条`, `${filtered.length} leads`)} · {currentPage}/{totalPages}</span><div><select aria-label={tx('每页线索数量', 'Leads per page')} value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); setSelectedIds([]); }}>{[10, 20, 50].map(value => <option key={value} value={value}>{value} {tx('条/页', 'per page')}</option>)}</select><button type="button" aria-label={tx('上一页线索', 'Previous lead page')} disabled={currentPage === 1} onClick={() => { setPage(currentPage - 1); setSelectedIds([]); }}><ChevronLeftIcon /></button><button type="button" aria-label={tx('下一页线索', 'Next lead page')} disabled={currentPage === totalPages} onClick={() => { setPage(currentPage + 1); setSelectedIds([]); }}><ChevronRightIcon /></button></div></footer>
     </section>
+    {fieldsOpen && createPortal(<div ref={fieldsPopup} id={id + '-fields'} className="lm-field-settings" data-fields-popover="true" role="dialog" aria-modal="false" aria-labelledby={id + '-fields-title'} style={fieldsPosition}>
+      <header><strong id={id + '-fields-title'}>{tx('字段展示','Display fields')}</strong><button type="button" aria-label={tx('关闭字段展示','Close display fields')} onClick={() => { setFieldsOpen(false); fieldsTrigger.current?.focus(); }}><XMarkIcon aria-hidden="true" /></button></header>
+      <div>{acquisitionFields.map(field => <label key={field.id}><input type="checkbox" checked={shown(field.id)} disabled={field.id === 'name'} onChange={() => setVisibleFields(current => current.includes(field.id) ? current.filter(value => value !== field.id) : [...current, field.id])} />{locale === 'en' ? field.en : field.zh}{field.id === 'name' && <small>{tx('固定', 'Required')}</small>}</label>)}</div>
+    </div>, document.body)}
     {detail && <WorkspaceDialog title={tx('AI线索详情', 'AI lead details')} onClose={() => setDetailId(null)}><div className="lm-detail-heading">{avatar(detail)}<div><h3>{accountName(detail)}</h3>{platform(detail)}<span className="lm-demo-badge">{tx('示例资料', 'Sample profile')}</span></div></div><div className="lm-detail-tabs" role="group" aria-label={tx('线索详情分类', 'Lead detail sections')}>{[['fields', tx('挖掘信息', 'Discovery data')], ['strategy', tx('匹配与策略', 'Fit and strategy')], ['activity', tx('跟进记录', 'Follow-up')]].map(([value, label]) => <button type="button" key={value} aria-pressed={detailTab === value} onClick={() => setDetailTab(value)}>{label}</button>)}</div>
       {detailTab === 'fields' ? <><dl className="lm-detail-grid">{acquisitionFields.map(field => <div key={field.id} data-field={field.id}><dt>{locale === 'en' ? field.en : field.zh}</dt><dd data-field-state={leadFieldState(detail, field.id, locale).state}>{field.id === 'avatar' ? <>{avatar(detail)}<small>{leadFieldState(detail, 'avatar', locale).value ? tx('已获取', 'Available') : fieldText(detail, 'avatar')}</small></> : fieldText(detail, field.id)}</dd></div>)}<div><dt>{tx('行业与地区', 'Industry and region')}</dt><dd>{locale === 'en' ? detail.industry.en + ' · ' + detail.region.en : detail.industry.zh + ' · ' + detail.region.zh}</dd></div><div><dt>{tx('来源任务', 'Source task')}</dt><dd>{taskButton(detail)}</dd></div><div data-lead-meta="country"><dt>{tx('国家', 'Country')}</dt><dd>{country(detail)}</dd></div><div data-lead-meta="mined"><dt>{tx('挖掘时间（北京时间）', 'Mined at (UTC+8)')}</dt><dd>{time(detail, true)}</dd></div><div data-lead-meta="created"><dt>{tx('创建时间（北京时间）', 'Created at (UTC+8)')}</dt><dd>{time(detail, true, 'created')}</dd></div></dl></> : detailTab === 'strategy' ? <div className="lm-strategy-detail"><span className="lm-demo-badge">{tx('AI匹配分析 · 演示', 'AI fit analysis · Demo')}</span><h4>{detail.score > 0 ? `${detail.score}%` : tx('待分析', 'Not analyzed')}</h4><p>{locale === 'en' ? detail.interest.en : detail.interest.zh}</p><dl><div><dt>{tx('原始挖掘提示词', 'Original discovery prompt')}</dt><dd className="lm-prompt-detail">{detail.discovery?.prompt || tx('未记录', 'Not recorded')}</dd></div><div><dt>{tx('关注产品与筛选条件', 'Products and discovery filters')}</dt><dd>{detail.discovery?.focusProducts?.map(value => locale === 'en' ? value.en : value.zh).join(' / ') || tx('未设置', 'Not specified')}</dd></div><div><dt>{tx('执行策略', 'Execution strategy')}</dt><dd>{detail.discovery ? acquisitionExecutionSummary(detail.discovery.execution, locale) : tx('未记录', 'Not recorded')}</dd></div><div><dt>{tx('勾选的挖掘字段', 'Requested discovery fields')}</dt><dd>{acquisitionFields.filter(field => leadFieldState(detail, field.id).requested).map(field => locale === 'en' ? field.en : field.zh).join(' / ')}</dd></div></dl><small>{tx('评分和意向摘要用于展示分析形式，正式判断需结合来源资料。', 'Scores and intent summaries illustrate the analysis format. Verify the source before making a decision.')}</small></div> : <div className="lm-followup"><ClockIcon /><div><strong>{tx('线索已归集', 'Lead collected')}</strong><p>{time(detail)} · {detail.platform}</p><p>{detail.note || tx('尚未填写跟进备注。', 'No follow-up note yet.')}</p></div></div>}
       <section className="lm-ai-note"><h4>{tx('AI备注', 'AI note')}</h4><p>{(locale === 'en' ? detail.aiNote?.en : detail.aiNote?.zh) || tx('尚未生成AI备注。', 'No AI note yet.')}</p></section>

@@ -25,6 +25,7 @@ function load(file, mocks = {}, globals = {}) {
     fetch() { throw Error('UI preview must not send collection requests'); },
     ...globals,
     require(name) { if (name in mocks) return mocks[name];
+      if (name === 'react-dom') return { createPortal: children => children };
       if (['react', 'react/jsx-runtime', '@heroicons/react/24/outline'].includes(name)) return require(name);
       if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio', './ai-acquisition-flow', './ai-workspace-leads', './ai-lead-tags'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
       if (name === '../lib/ai-lead-management') return leadManagement;
@@ -40,8 +41,8 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}, props = {}) {
   let cursor = 0; const slots = [];
   let timerId = 0; const timers = new Map();
   const timerWindow = { setTimeout(fn, delay) { timers.set(++timerId, { fn, delay }); return timerId; }, clearTimeout(id) { timers.delete(id); }, matchMedia() { return { matches: false }; } };
-  let effect;
-  const react = { ...React, useId() { cursor++; return 'leads-ui'; }, useEffect(callback) { effect = callback; },
+  let effect, renderingRoot = false;
+  const react = { ...React, useId() { cursor++; return 'leads-ui'; }, useEffect(callback) { if (renderingRoot) effect = callback; },
     useRef(value) { const index = cursor++; if (!(index in slots)) slots[index] = { current: value }; return slots[index]; },
     useState(value) { const index = cursor++; if (!(index in slots)) slots[index] = value;
       return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }]; },
@@ -51,7 +52,7 @@ function host(name = 'workspace', locale = 'zh-CN', globals = {}, props = {}) {
     '../lib/ai-leads-navigation': leadsNavigation, './account-sign-in-dialog': { AccountSignInDialog: SignInDialog },
     './site-style-context': { useSiteStyle: () => ({ preview: globals.sitePreview }) }, '../lib/site-style': siteStyles }, { window: timerWindow, ...globals });
   const Component = exported[name === 'workspace' ? 'AiLeadsWorkspace' : 'AiLeadsLanding'];
-  return { render() { cursor = 0; return Component(props); }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; }, timers,
+  return { render() { cursor = 0; renderingRoot = true; try { return Component(props); } finally { renderingRoot = false; } }, mountEffect() { return effect?.(); }, setLocale(next) { locale = next; }, timers,
     tick() { const cleanup = effect?.(); const pending = [...timers.entries()][0]; if (pending) { timers.delete(pending[0]); pending[1].fn(); } cleanup?.(); },
     finishPreview() { let tree; for (let stage = 0; stage < 4; stage++) { this.tick(); tree = this.render(); } return tree; },
   };
@@ -66,14 +67,34 @@ function studioHost(name, props = {}, locale = 'zh-CN') {
   const component = load('../components/ai-workspace-studio.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-workspace-design': workspaceDesign })[name];
   return { render() { cursor = 0; return component(props); } };
 }
+class LeadUiNode {
+  constructor(rect = { top:250, bottom:280, right:1200 }) { this.rect = rect; this.isConnected = true; this.children = new Set(); this.focused = false; }
+  contains(node) { return node === this || this.children.has(node); }
+  focus() { this.focused = true; }
+  getBoundingClientRect() { return this.rect; }
+  querySelector() { return this.firstInput; }
+}
 function leadPanelHost(initialRecords, locale = 'zh-CN') {
-  const slots = [], updates = [], conversions = [], tasks = []; let cursor = 0, records = structuredClone(initialRecords);
-  const react = { ...React, useId: () => 'lead-panel', useEffect() {},
+  const slots = [], updates = [], conversions = [], tasks = []; let cursor = 0, records = structuredClone(initialRecords), effect, cleanup;
+  const docEvents = new Map(), windowEvents = new Map();
+  const surface = events => ({ addEventListener(type, callback) { if (!events.has(type)) events.set(type, new Set()); events.get(type).add(callback); }, removeEventListener(type, callback) { events.get(type)?.delete(callback); } });
+  const uiWindow = { innerWidth:1280, innerHeight:900, ...surface(windowEvents) }, uiDocument = { body:{}, ...surface(docEvents) };
+  const react = { ...React, useId: () => 'lead-panel', useEffect(callback) { effect = callback; },
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
     useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; },
   };
-  const component = load('../components/ai-workspace-leads.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design }).WorkspaceLeadsPanel;
-  return { records: () => records, updates, conversions, tasks, render() { cursor = 0; return component({ records, onUpdate(record) { updates.push(record); records = records.map(value => value.id === record.id ? record : value); }, onConvert(record) { conversions.push(record.id); records = records.map(value => value.id === record.id ? { ...record, status: 'converted' } : value); }, onOpenTask: id => tasks.push(id) }); } };
+  const component = load('../components/ai-workspace-leads.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design }, { document:uiDocument, window:uiWindow, Node:LeadUiNode }).WorkspaceLeadsPanel;
+  return { records: () => records, updates, conversions, tasks, uiWindow,
+    runEffect() { cleanup?.(); cleanup = effect?.(); }, dispose() { cleanup?.(); cleanup = undefined; },
+    listeners: () => [...docEvents.values(), ...windowEvents.values()].reduce((sum, values) => sum + values.size, 0),
+    dispatchDocument(type, event) { for (const callback of docEvents.get(type) || []) callback({ type, ...event }); },
+    dispatchWindow(type, event) { for (const callback of windowEvents.get(type) || []) callback({ type, ...event }); },
+    render() { cursor = 0; return component({ records, onUpdate(record) { updates.push(record); records = records.map(value => value.id === record.id ? record : value); }, onConvert(record) { conversions.push(record.id); records = records.map(value => value.id === record.id ? { ...record, status: 'converted' } : value); }, onOpenTask: id => tasks.push(id) }); }
+  };
+}
+function openLeadFields(h, tree, button = new LeadUiNode()) {
+  elements(tree).find(node => node.props.className === 'lm-fields-trigger').props.onClick({ currentTarget:button });
+  return h.render();
 }
 function tagEditorHost(locale = 'zh-CN') {
   const slots = []; let cursor = 0, tags = [];
@@ -695,6 +716,7 @@ test('线索管理四色统计、组合筛选与六项字段展示，中英文�
     findButton(tree, tr('重置筛选', 'Reset filters')).props.onClick(); tree = h.render(); assert.equal(rows().length, 4);
     elements(tree).find(node => node.props['aria-label'] === tr('筛选来源任务', 'Filter source task')).props.onChange({ target: { value: 'task:2' } }); tree = h.render(); assert.equal(rows().length, 2);
     findButton(tree, tr('清除筛选', 'Clear filters')).props.onClick(); tree = h.render();
+    tree = openLeadFields(h, tree);
     const settings = elements(tree).find(node => node.props.className === 'lm-field-settings'); assert.equal(elements(settings).filter(node => node.type === 'input').length, 6);
     const emailLabel = elements(settings).find(node => node.type === 'label' && text(node) === tr('邮箱', 'Email'));
     elements(emailLabel).find(node => node.type === 'input').props.onChange(); tree = h.render();
@@ -1136,7 +1158,7 @@ test('标签编辑支持多项、去重、删除和输入法，回车添加不�
 test('线索备注和多标签可保存及筛选，转换客户保留草稿标签、AI备注、国家与原始时间', () => {
   const record = structuredClone(workspaceDesign.sampleProspects[0]); record.status = 'new';
   const h = leadPanelHost([record]); let tree = h.render();
-  assert.ok(!findButton(tree, '字段展示')); assert.ok(!text(elements(tree).find(node => node.props.className === 'lm-pool-heading')).includes('示例数据'));
+  assert.ok(elements(tree).some(node => node.props.className === 'lm-fields-trigger')); assert.ok(!elements(tree).some(node => node.props.className === 'lm-field-settings')); assert.ok(!text(elements(tree).find(node => node.props.className === 'lm-pool-heading')).includes('示例数据'));
   const card = elements(tree).find(node => node.props.className === 'lm-table');
   for (const label of ['AI备注', '跟进备注', '客户标签', '国家/地区', '挖掘时间', '创建时间']) assert.ok(text(card).includes(label));
   findButton(tree, '查看详情').props.onClick(); tree = h.render();
@@ -1195,6 +1217,7 @@ test('线索表格保留完整资料和行标题，隐藏字段同步收窄表�
     elements(rows()[0]).find(node => node.type === 'select').props.onChange({ target: { value: 'followup' } }); tree = h.render();
     assert.equal(h.records().find(record => record.id === firstId).status, 'followup');
     const widthBefore = table().props.style.minWidth;
+    tree = openLeadFields(h, tree);
     const settings = elements(tree).find(node => node.props.className === 'lm-field-settings');
     const label = elements(settings).find(node => node.type === 'label' && text(node) === tr('主页介绍', 'Profile bio'));
     elements(label).find(node => node.type === 'input').props.onChange(); tree = h.render();
@@ -1213,7 +1236,7 @@ function columnSizingHarness(h) {
   const width = key => columns().find(node => node.props['data-column-key'] === key)?.props.style.width;
   const target = { focus() {}, closest() { return { querySelectorAll() { return columns().map(column => ({ dataset: { columnKey: column.props['data-column-key'] }, getBoundingClientRect() { return { width: measured[column.props['data-column-key']] ?? column.props.style.width }; } })); } }; }, setPointerCapture(id) { captured = true; captureId = id; }, hasPointerCapture(id) { return captured && id === captureId; }, releasePointerCapture() { captured = false; } };
   const pointer = (pointerId, clientX, extra = {}) => ({ pointerId, clientX, button: 0, isPrimary: true, currentTarget: target, preventDefault() {}, ...extra });
-  return { handle, width, measured, pointer, captured: () => captured, tree: () => tree, render() { tree = h.render(); return tree; }, key(key, column, shiftKey = false) { let prevented = false; handle(column).props.onKeyDown({ key, shiftKey, currentTarget: target, preventDefault() { prevented = true; }, stopPropagation() {} }); this.render(); return prevented; } };
+  return { handle, width, measured, pointer, captured: () => captured, tree: () => tree, openFields() { tree = openLeadFields(h, tree); return tree; }, render() { tree = h.render(); return tree; }, key(key, column, shiftKey = false) { let prevented = false; handle(column).props.onKeyDown({ key, shiftKey, currentTarget: target, preventDefault() { prevented = true; }, stopPropagation() {} }); this.render(); return prevented; } };
 }
 
 test('表头拖动按实际列宽起算，支持范围限制、取消及丢失捕获，拖动不改写线索', () => {
@@ -1254,6 +1277,7 @@ test('列宽可用键盘微调、双击及按钮恢复，筛选和字段隐藏�
     r.key('ArrowRight', 'notes'); assert.equal(r.width('notes'), r.handle('notes').props['aria-valuemax']);
     r.handle('notes').props.onDoubleClick(r.pointer(9, 0)); r.render(); assert.equal(r.width('notes'), 300); assert.equal(r.width('account'), 246);
     r.key('ArrowRight', 'notes');
+    r.openFields();
     const settings = elements(r.tree()).find(node => node.props.className === 'lm-field-settings');
     const bio = elements(settings).find(node => node.type === 'label' && text(node) === tr('主页介绍', 'Profile bio'));
     elements(bio).find(node => node.type === 'input').props.onChange(); r.render(); assert.equal(r.width('bio'), undefined); assert.equal(r.width('notes'), 316);
@@ -1262,4 +1286,50 @@ test('列宽可用键盘微调、双击及按钮恢复，筛选和字段隐藏�
     assert.equal(r.width('account'), 230); assert.equal(r.width('notes'), 300); assert.equal(r.width('bio'), undefined);
     assert.equal(findButton(r.tree(), tr('恢复列宽', 'Reset widths')).props.disabled, true);
   }
+});
+
+function bindFieldPopup(tree) {
+  const popup = elements(tree).find(node => node.props['data-fields-popover']);
+  const node = new LeadUiNode(), input = new LeadUiNode(); node.firstInput = input; node.children.add(input); popup.props.ref.current = node;
+  return { popup, node, input };
+}
+test('字段展示位于操作表头右侧，下拉中可连续勾选，Esc和外部点击关闭并清理监听', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const tr = (zh, en) => locale === 'en' ? en : zh;
+    const h = leadPanelHost(workspaceDesign.sampleProspects, locale); let tree = h.render();
+    const action = elements(tree).find(node => node.type === 'th' && node.props['data-column-key'] === 'actions');
+    assert.ok(elements(action).some(node => node.props.className === 'lm-fields-trigger'));
+    assert.ok(!elements(elements(tree).find(node => node.props.className === 'lm-filter-conditions')).some(node => node.props.className === 'lm-field-settings'));
+    const trigger = new LeadUiNode(); tree = openLeadFields(h, tree, trigger);
+    let bound = bindFieldPopup(tree); assert.equal(bound.popup.props.role, 'dialog');
+    assert.equal(elements(bound.popup).filter(node => node.type === 'input').length, 6);
+    assert.ok(elements(bound.popup).some(node => node.type === 'input' && node.props.disabled));
+    assert.ok(!elements(elements(tree).find(node => node.props.className === 'lm-panel')).some(node => node.props['data-fields-popover']));
+    h.runEffect(); assert.equal(h.listeners(), 5); assert.equal(bound.input.focused, true);
+    for (const [zh, en] of [['邮箱', 'Email'], ['手机号', 'Phone number']]) {
+      const popup = elements(tree).find(node => node.props['data-fields-popover']);
+      const label = elements(popup).find(node => node.type === 'label' && text(node) === tr(zh, en));
+      elements(label).find(node => node.type === 'input').props.onChange(); tree = h.render();
+      assert.equal(elements(tree).find(node => node.props.className === 'lm-fields-trigger').props['aria-expanded'], true);
+    }
+    assert.ok(!elements(tree).some(node => node.type === 'th' && node.props['data-column-key'] === 'contacts'));
+    h.dispatchDocument('pointerdown', { target:bound.input }); tree = h.render(); assert.ok(elements(tree).some(node => node.props['data-fields-popover']));
+    let prevented = false; h.dispatchDocument('keydown', { key:'Escape', preventDefault() { prevented = true; }, stopPropagation() {} }); tree = h.render(); h.runEffect();
+    assert.equal(prevented, true); assert.equal(trigger.focused, true); assert.equal(h.listeners(), 0); assert.ok(!elements(tree).some(node => node.props['data-fields-popover']));
+    trigger.focused = false; tree = openLeadFields(h, tree, trigger); bound = bindFieldPopup(tree); h.runEffect();
+    h.dispatchDocument('pointerdown', { target:new LeadUiNode() }); tree = h.render(); h.runEffect(); assert.equal(trigger.focused, false); assert.equal(h.listeners(), 0);
+    tree = openLeadFields(h, tree, trigger); bindFieldPopup(tree); h.runEffect(); h.dispose(); assert.equal(h.listeners(), 0);
+  }
+});
+
+test('字段下拉贴合表头并限制在视口内，滚动下拉内容保持打开，页面滚动或缩放关闭', () => {
+  const h = leadPanelHost(workspaceDesign.sampleProspects); h.uiWindow.innerWidth = 280; h.uiWindow.innerHeight = 320;
+  let tree = openLeadFields(h, h.render(), new LeadUiNode({ top:290, bottom:318, right:275 }));
+  let bound = bindFieldPopup(tree); h.runEffect();
+  const style = bound.popup.props.style;
+  assert.ok(style.left >= 0 && style.left + style.width <= 280); assert.ok(style.top >= 0 && style.top + style.maxHeight <= 320);
+  h.dispatchWindow('scroll', { target:bound.node }); tree = h.render(); assert.ok(elements(tree).some(node => node.props['data-fields-popover']));
+  h.dispatchWindow('scroll', { target:new LeadUiNode() }); tree = h.render(); h.runEffect(); assert.ok(!elements(tree).some(node => node.props['data-fields-popover']));
+  tree = openLeadFields(h, tree); bound = bindFieldPopup(tree); h.runEffect(); h.dispatchWindow('resize', {}); tree = h.render(); h.runEffect();
+  assert.ok(!elements(tree).some(node => node.props['data-fields-popover'])); assert.equal(h.listeners(), 0);
 });
