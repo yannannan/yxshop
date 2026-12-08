@@ -184,7 +184,7 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tags
 .lm-table tbody tr:last-child :is(td,th) { border-bottom:0; }
 .lm-table .lm-selection { position:sticky; left:0; z-index:2; text-align:center; }
 .lm-table .lm-account-column { position:sticky; left:44px; z-index:2; border-right:0; }
-.lm-table .lm-actions-column { position:sticky; right:0; z-index:2; border-left:0; box-shadow:-3px 0 7px #18335306; }
+.lm-table .lm-actions-column { position:sticky; right:0; z-index:2; border-left:0; box-shadow:none; }
 .lm-table thead :is(.lm-selection,.lm-account-column,.lm-actions-column) { z-index:3; }
 .lm-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .lm-account { display:flex; align-items:center; gap:10px; }
@@ -253,7 +253,7 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tabl
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table thead th>small { color:#d8e4f2; }
 
 .lm-column-resizer { position:absolute; top:7px; bottom:7px; right:-1px; z-index:4; display:block; width:12px; cursor:col-resize; touch-action:none; user-select:none; }
-.lm-column-resizer::after { content:''; position:absolute; top:5px; bottom:5px; left:5px; width:2px; border-radius:2px; background:#c8d7e9; opacity:.65; }
+.lm-column-resizer::after { content:''; position:absolute; top:5px; bottom:5px; left:5px; width:2px; border-radius:2px; background:#c8d7e9; opacity:0; }
 .lm-column-resizer:hover::after,.lm-column-resizer:focus-visible::after { width:3px; background:#fff; opacity:1; }
 .lm-column-resizer:focus-visible { outline:2px solid #93baf3; outline-offset:-1px; }
 .lm-table-scroll[data-resizing] { cursor:col-resize; user-select:none; }
@@ -263,3 +263,6 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tabl
 .lm-table-tools>.lm-text-button:hover:not(:disabled) { background:#e7effb; border-color:#809fc7; }
 
 .lm-table-scroll[data-resizing] * { cursor:col-resize; }
+
+/* Fixed columns have no permanent edge rule or shadow. */
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table :is(th,td) { border-left:0; border-right:0; box-shadow:none; }
