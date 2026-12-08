@@ -182,7 +182,7 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tags
 .lm-table tbody tr[data-selected=true] { --lm-row-bg:#dce8fb; }
 .lm-table tbody :is(td,th) { padding:15px 12px; border-bottom:1px solid #dee7f1; background:var(--lm-row-bg); color:var(--lm-ink); font-weight:400; vertical-align:middle; line-height:1.7; overflow-wrap:anywhere; }
 .lm-table tbody tr:last-child :is(td,th) { border-bottom:0; }
-.lm-table .lm-selection { position:sticky; left:0; z-index:2; border-right:1px solid #c6d4e5; text-align:center; }
+.lm-table .lm-selection { position:sticky; left:0; z-index:2; border-right:0; text-align:center; }
 .lm-table .lm-account-column { position:sticky; left:44px; z-index:2; border-right:1px solid #c6d4e5; }
 .lm-table .lm-actions-column { position:sticky; right:0; z-index:2; border-left:1px solid #c6d4e5; box-shadow:none; }
 .lm-table thead :is(.lm-selection,.lm-account-column,.lm-actions-column) { z-index:3; }
@@ -267,14 +267,14 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-tabl
 /* Fixed columns have no permanent edge rule or shadow. */
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table :is(th,td) { border-left:0; border-right:0; box-shadow:none; }
 
-/* Keep boundaries on the two fixed identity columns and before the actions. */
-.lm-table thead :is(.lm-selection,.lm-account-column) { border-right-color:#859bb3; }
+/* Keep boundaries after account information and before the actions. */
+.lm-table thead .lm-account-column { border-right-color:#859bb3; }
 .lm-table thead .lm-actions-column { border-left-color:#859bb3; }
 
 /* Paint fixed-column boundaries inside each cell so sticky cells retain them. */
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table :is(.lm-selection,.lm-account-column) { border-right:0; box-shadow:inset -1px 0 #aabed5; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table .lm-account-column { border-right:0; box-shadow:inset -1px 0 #aabed5; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table .lm-actions-column { border-left:0; box-shadow:inset 1px 0 #aabed5; }
-body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table thead :is(.lm-selection,.lm-account-column) { box-shadow:inset -1px 0 #91abc6; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table thead .lm-account-column { box-shadow:inset -1px 0 #91abc6; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-table thead .lm-actions-column { box-shadow:inset 1px 0 #91abc6; }
 .lm-actions-heading { display:flex; align-items:center; gap:6px; white-space:nowrap; }
 body[data-site-style]:not(:has([data-admin-ui])) .ag-main .lm-workspace .lm-fields-trigger { display:inline-flex; align-items:center; justify-content:center; gap:3px; min-height:27px; padding:4px 6px; border:1px solid #a6bdd7; border-radius:5px; background:#ffffff18; color:#fff; font:inherit; font-size:11px; font-weight:500; cursor:pointer; }
