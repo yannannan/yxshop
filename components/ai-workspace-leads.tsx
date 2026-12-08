@@ -57,41 +57,41 @@ export function WorkspaceLeadsPanel({ records, onUpdate, onConvert, onOpenTask }
       </div><small>{tx('匹配评分为演示；未勾选与未获取字段会分别标注。', 'Scores are illustrative. Unselected and unavailable fields are labeled separately.')}</small></div>
       {selected.length > 0 && <div className="lm-batch-bar"><strong>{tx(`已选 ${selected.length} 条`, `${selected.length} selected`)}</strong><button type="button" onClick={() => batch('qualified')}>{tx('标为有效线索', 'Mark qualified')}</button><button type="button" onClick={() => batch('followup')}>{tx('加入待跟进', 'Mark for follow-up')}</button><button type="button" disabled={!onConvert || selected.every(record => record.status === 'converted')} onClick={() => { selected.filter(record => record.status !== 'converted').forEach(convert); setSelectedIds([]); }}>{tx('转为客户', 'Convert to customers')}</button><button type="button" onClick={() => setSelectedIds([])}>{tx('取消选择', 'Clear selection')}</button></div>}
       {notice && <p className="lm-notice" role="status"><CheckCircleIcon aria-hidden="true" />{notice}</p>}
-      {!pageRows.length ? <div className="lm-empty"><MagnifyingGlassIcon /><h3>{tx('没有匹配的线索', 'No matching leads')}</h3><p>{tx('调整来源、任务或状态筛选，查看其他线索。', 'Try another platform, task or status filter.')}</p><button type="button" className="lm-button" onClick={resetFilters}>{tx('重置筛选', 'Reset filters')}</button></div> : <>
-        <div className="lm-card-list" role="list" aria-label={tx('线索名片列表', 'Lead business cards')}>
-          {pageRows.map(record => {
-            const coverage = leadFieldCoverage(record), cardId = `${id}-card-${record.id}`;
-            return <article role="listitem" className="lm-lead-card" key={record.id} data-lead-id={record.id} data-selected={selectedIds.includes(record.id)} aria-labelledby={cardId + '-name'}>
-              <header className="lm-card-header">
-                <div className="lm-card-identity">
-                  <input type="checkbox" aria-label={tx(`选择线索 ${record.name}`, `Select lead ${record.name}`)} checked={selectedIds.includes(record.id)} onChange={() => setSelectedIds(current => current.includes(record.id) ? current.filter(value => value !== record.id) : [...current, record.id])} />
-                  {shown('avatar') && avatar(record)}
-                  <div><h3 id={cardId + '-name'}><button type="button" className="lm-record-name" onClick={() => open(record)}>{accountName(record)}</button></h3><p>{locale === 'en' ? record.industry.en : record.industry.zh}</p><div className="lm-card-tags"><span>{tx('客户标签', 'Customer tags')}</span><LeadTagList tags={record.tags || []} max={20} /></div></div>
-                </div>
-                <div className="lm-card-state">
-                  <div className="lm-card-score" data-tone={record.score >= 85 ? 'high' : 'normal'}><SparklesIcon aria-hidden="true" /><span>{tx('AI策略匹配', 'AI strategy fit')}</span><strong>{record.score > 0 ? `${record.score}%` : tx('待分析', 'Not analyzed')}</strong></div>
-                  <select className="lm-row-status" aria-label={record.name + tx('的线索状态', ' lead status')} data-status={record.status} value={record.status} disabled={record.status === 'converted'} onChange={event => event.target.value === 'converted' ? convert(record) : onUpdate({ ...record, status: event.target.value as ProspectStatus })}>{statuses.map(([value, label]) => <option key={value} value={value} disabled={value === 'converted' && record.status !== 'converted'}>{label}</option>)}</select>
-                </div>
-              </header>
-              <dl className="lm-card-facts">
-                {shown('accountId') && <div data-lead-field="accountId"><dt>{tx('账号ID', 'Account ID')}</dt><dd>{fieldText(record, 'accountId')}</dd></div>}
-                <div><dt>{tx('国家/地区', 'Country / region')}</dt><dd>{country(record)} · {locale === 'en' ? record.region.en : record.region.zh}</dd></div>
-                {shown('phone') && <div data-lead-field="phone"><dt><PhoneIcon aria-hidden="true" />{tx('手机号', 'Phone')}</dt><dd>{fieldText(record, 'phone')}</dd></div>}
-                {shown('email') && <div data-lead-field="email"><dt><EnvelopeIcon aria-hidden="true" />{tx('邮箱', 'Email')}</dt><dd>{fieldText(record, 'email')}</dd></div>}
-                <div className="lm-card-wide"><dt>{tx('来源与挖掘任务', 'Source and discovery task')}</dt><dd className="lm-card-source-inline">{platform(record)}{taskButton(record)}<small>{tx(`字段 ${coverage.available}/${coverage.requested} 已获取`, `${coverage.available}/${coverage.requested} fields available`)}</small></dd></div>
-                {shown('bio') && <div className="lm-card-wide" data-lead-field="bio"><dt>{tx('主页介绍', 'Profile bio')}</dt><dd>{fieldText(record, 'bio')}</dd></div>}
-                <div className="lm-card-wide"><dt>{tx('挖掘提示词', 'Discovery prompt')}</dt><dd title={record.discovery?.prompt}>{summarizeAcquisitionPrompt(record.discovery?.prompt || (locale === 'en' ? record.interest.en : record.interest.zh), 120)}</dd></div>
-                <div className="lm-card-wide"><dt><SparklesIcon aria-hidden="true" />{tx('AI备注', 'AI note')}</dt><dd>{(locale === 'en' ? record.aiNote?.en : record.aiNote?.zh) || tx('尚未生成AI备注。', 'No AI note yet.')}</dd></div>
-                <div className="lm-card-wide"><dt>{tx('跟进备注', 'Follow-up note')}</dt><dd>{record.note || tx('尚未填写跟进备注。', 'No follow-up note yet.')}</dd></div>
-              </dl>
-              <footer className="lm-card-footer">
-                <div className="lm-card-times"><span><ClockIcon aria-hidden="true" />{tx('挖掘时间', 'Mined at')}<time dateTime={leadTimestamp(record, 'mined') || undefined}>{time(record, true)}</time></span><span>{tx('创建时间', 'Created at')}<time dateTime={leadTimestamp(record, 'created') || undefined}>{time(record, true, 'created')}</time></span><small>{tx('北京时间 UTC+8', 'UTC+8')}</small></div>
-                <div className="lm-card-actions"><button type="button" className="lm-button" onClick={() => open(record)}>{tx('查看详情', 'View details')}<ArrowRightIcon aria-hidden="true" /></button>{record.status !== 'converted' && <button type="button" className="lm-button lm-button-primary" disabled={!onConvert} onClick={() => convert(record)}>{tx('转为客户', 'Convert')}</button>}</div>
-              </footer>
-            </article>;
-          })}
-        </div>
-      </>}
+      {!pageRows.length ? <div className="lm-empty"><MagnifyingGlassIcon /><h3>{tx('没有匹配的线索', 'No matching leads')}</h3><p>{tx('调整来源、任务或状态筛选，查看其他线索。', 'Try another platform, task or status filter.')}</p><button type="button" className="lm-button" onClick={resetFilters}>{tx('重置筛选', 'Reset filters')}</button></div> :
+        <div className="lm-table-scroll" tabIndex={0} aria-label={tx('线索表格，可横向滚动查看全部字段', 'Lead table; scroll horizontally to view all fields')}>
+          <table className="lm-table" aria-label={tx('线索列表', 'Lead list')} style={{ minWidth: 1574 + (shown('bio') ? 220 : 0) + (shown('phone') || shown('email') ? 220 : 0) }}>
+            <colgroup><col style={{ width:44 }} /><col style={{ width:230 }} /><col style={{ width:130 }} /><col style={{ width:230 }} />{shown('bio') && <col style={{ width:220 }} />}{(shown('phone') || shown('email')) && <col style={{ width:220 }} />}<col style={{ width:160 }} /><col style={{ width:300 }} /><col style={{ width:190 }} /><col style={{ width:145 }} /><col style={{ width:145 }} /></colgroup>
+            <thead><tr>
+              <th scope="col" className="lm-selection"><span className="lm-sr-only">{tx('选择', 'Selection')}</span></th>
+              <th scope="col" className="lm-account-column">{tx('账号信息', 'Account information')}<small>{[tx('名称', 'Name'), shown('accountId') && tx('账号ID', 'Account ID')].filter(Boolean).join(' · ')}</small></th>
+              <th scope="col">{tx('国家/地区', 'Country / region')}</th>
+              <th scope="col">{tx('来源与挖掘任务', 'Source and discovery task')}<small>{tx('AI策略匹配', 'AI strategy fit')}</small></th>
+              {shown('bio') && <th scope="col">{tx('主页介绍', 'Profile bio')}</th>}
+              {(shown('phone') || shown('email')) && <th scope="col">{tx('联系方式', 'Contact information')}<small>{[shown('phone') && tx('手机号', 'Phone'), shown('email') && tx('邮箱', 'Email')].filter(Boolean).join(' · ')}</small></th>}
+              <th scope="col">{tx('客户标签', 'Customer tags')}</th>
+              <th scope="col">{tx('AI备注 / 跟进备注', 'AI note / Follow-up note')}</th>
+              <th scope="col">{tx('挖掘 / 创建时间', 'Mined / created at')}<small>{tx('北京时间 UTC+8', 'UTC+8')}</small></th>
+              <th scope="col">{tx('线索状态', 'Lead status')}</th>
+              <th scope="col" className="lm-actions-column">{tx('操作', 'Actions')}</th>
+            </tr></thead>
+            <tbody>{pageRows.map(record => {
+              const coverage = leadFieldCoverage(record), aiNote = (locale === 'en' ? record.aiNote?.en : record.aiNote?.zh) || tx('尚未生成AI备注。', 'No AI note yet.');
+              return <tr key={record.id} data-lead-id={record.id} data-selected={selectedIds.includes(record.id)}>
+                <td className="lm-selection"><input type="checkbox" aria-label={tx(`选择线索 ${record.name}`, `Select lead ${record.name}`)} checked={selectedIds.includes(record.id)} onChange={() => setSelectedIds(current => current.includes(record.id) ? current.filter(value => value !== record.id) : [...current, record.id])} /></td>
+                <th scope="row" className="lm-account-column"><div className="lm-account">{shown('avatar') && avatar(record)}<div><button type="button" className="lm-record-name" onClick={() => open(record)}>{accountName(record)}</button>{shown('accountId') && <small data-lead-field="accountId">ID: {fieldText(record, 'accountId')}</small>}<span>{locale === 'en' ? record.industry.en : record.industry.zh}</span></div></div></th>
+                <td><div className="lm-location"><strong>{country(record)}</strong><span>{locale === 'en' ? record.region.en : record.region.zh}</span></div></td>
+                <td><div className="lm-source-cell">{platform(record)}{taskButton(record)}<div className="lm-fit-line"><span className="lm-match" data-tone={record.score >= 85 ? 'high' : 'normal'}><SparklesIcon aria-hidden="true" />AI {record.score > 0 ? `${record.score}%` : tx('待分析', 'Not analyzed')}</span></div><small>{tx(`字段 ${coverage.available}/${coverage.requested} 已获取`, `${coverage.available}/${coverage.requested} fields available`)}</small></div></td>
+                {shown('bio') && <td data-lead-field="bio"><p className="lm-cell-preview" title={fieldText(record, 'bio')}>{fieldText(record, 'bio')}</p></td>}
+                {(shown('phone') || shown('email')) && <td><div className="lm-contact-cell">{shown('phone') && <span data-lead-field="phone"><PhoneIcon aria-hidden="true" />{fieldText(record, 'phone')}</span>}{shown('email') && <span data-lead-field="email"><EnvelopeIcon aria-hidden="true" />{fieldText(record, 'email')}</span>}</div></td>}
+                <td><LeadTagList tags={record.tags || []} max={3} /></td>
+                <td><div className="lm-remark-cell"><strong>{tx('AI备注', 'AI note')}</strong><p className="lm-cell-preview" title={aiNote}>{aiNote}</p><strong>{tx('跟进备注', 'Follow-up note')}</strong><p className="lm-cell-preview lm-followup-preview" title={record.note}>{record.note || tx('待填写', 'Not added')}</p></div></td>
+                <td><div className="lm-time-cell"><span>{tx('挖掘时间', 'Mined at')}<time dateTime={leadTimestamp(record, 'mined') || undefined}>{time(record, true)}</time></span><span>{tx('创建时间', 'Created at')}<time dateTime={leadTimestamp(record, 'created') || undefined}>{time(record, true, 'created')}</time></span></div></td>
+                <td><select className="lm-row-status" aria-label={record.name + tx('的线索状态', ' lead status')} data-status={record.status} value={record.status} disabled={record.status === 'converted'} onChange={event => event.target.value === 'converted' ? convert(record) : onUpdate({ ...record, status: event.target.value as ProspectStatus })}>{statuses.map(([value, label]) => <option key={value} value={value} disabled={value === 'converted' && record.status !== 'converted'}>{label}</option>)}</select></td>
+                <td className="lm-actions-column"><div className="lm-row-actions"><button type="button" className="lm-button" onClick={() => open(record)}>{tx('查看详情', 'View details')}</button>{record.status !== 'converted' && <button type="button" className="lm-button lm-button-primary" disabled={!onConvert} onClick={() => convert(record)}>{tx('转为客户', 'Convert')}</button>}</div></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}
       <footer className="lm-pagination"><span>{tx(`共 ${filtered.length} 条`, `${filtered.length} leads`)} · {currentPage}/{totalPages}</span><div><select aria-label={tx('每页线索数量', 'Leads per page')} value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); setSelectedIds([]); }}>{[10, 20, 50].map(value => <option key={value} value={value}>{value} {tx('条/页', 'per page')}</option>)}</select><button type="button" aria-label={tx('上一页线索', 'Previous lead page')} disabled={currentPage === 1} onClick={() => { setPage(currentPage - 1); setSelectedIds([]); }}><ChevronLeftIcon /></button><button type="button" aria-label={tx('下一页线索', 'Next lead page')} disabled={currentPage === totalPages} onClick={() => { setPage(currentPage + 1); setSelectedIds([]); }}><ChevronRightIcon /></button></div></footer>
     </section>
     {detail && <WorkspaceDialog title={tx('AI线索详情', 'AI lead details')} onClose={() => setDetailId(null)}><div className="lm-detail-heading">{avatar(detail)}<div><h3>{accountName(detail)}</h3>{platform(detail)}<span className="lm-demo-badge">{tx('示例资料', 'Sample profile')}</span></div></div><div className="lm-detail-tabs" role="group" aria-label={tx('线索详情分类', 'Lead detail sections')}>{[['fields', tx('挖掘信息', 'Discovery data')], ['strategy', tx('匹配与策略', 'Fit and strategy')], ['activity', tx('跟进记录', 'Follow-up')]].map(([value, label]) => <button type="button" key={value} aria-pressed={detailTab === value} onClick={() => setDetailTab(value)}>{label}</button>)}</div>

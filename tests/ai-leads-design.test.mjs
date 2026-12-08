@@ -685,7 +685,7 @@ test('线索管理四色统计、组合筛选与六项字段展示，中英文�
     const tr = (zh, en) => locale === 'en' ? en : zh;
     const records = workspaceDesign.sampleProspects.map((record, index) => ({ ...record, discovery: { ...record.discovery, taskId: index % 2 + 1, taskTitle: '渠道任务' + (index % 2 + 1), prompt: '完整提示词\n' + record.discovery.prompt } }));
     const h = leadPanelHost(records, locale); let tree = h.render();
-    const rows = () => elements(tree).filter(node => node.type === 'article' && node.props['data-lead-id']);
+    const rows = () => elements(tree).filter(node => node.type === 'tr' && node.props['data-lead-id']);
     const metric = tone => elements(tree).find(node => node.props.className === 'lm-metric' && node.props['data-tone'] === tone);
     assert.deepEqual(['blue', 'green', 'amber', 'violet'].map(tone => text(elements(metric(tone)).find(node => node.type === 'strong'))), ['4', '3', '1', '4']);
     assert.equal(rows().length, 4); metric('green').props.onClick(); tree = h.render(); assert.equal(rows().length, 3);
@@ -698,7 +698,7 @@ test('线索管理四色统计、组合筛选与六项字段展示，中英文�
     const settings = elements(tree).find(node => node.props.className === 'lm-field-settings'); assert.equal(elements(settings).filter(node => node.type === 'input').length, 6);
     const emailLabel = elements(settings).find(node => node.type === 'label' && text(node) === tr('邮箱', 'Email'));
     elements(emailLabel).find(node => node.type === 'input').props.onChange(); tree = h.render();
-    assert.ok(!text(elements(tree).find(node => node.props.className === 'lm-card-list')).includes('mobility@example.com'));
+    assert.ok(!text(elements(tree).find(node => node.props.className === 'lm-table')).includes('mobility@example.com'));
     assert.ok(elements(settings).some(node => node.type === 'input' && node.props.disabled));
     findButton(tree, tr('查看详情', 'View details')).props.onClick(); tree = h.render();
     const fields = elements(tree).filter(node => node.props['data-field']); assert.equal(fields.length, 6);
@@ -715,7 +715,7 @@ test('线索管理四色统计、组合筛选与六项字段展示，中英文�
 test('线索分页与批量操作只处理当前页，筛选清空选择，转客户保留已挖掘资料', () => {
   const records = Array.from({ length: 27 }, (_, index) => ({ ...workspaceDesign.sampleProspects[index % 4], id: 'lead-' + index, name: '演示企业 ' + index, status: index === 0 ? 'converted' : 'new' }));
   const h = leadPanelHost(records); let tree = h.render();
-  const rows = () => elements(tree).filter(node => node.type === 'article' && node.props['data-lead-id']);
+  const rows = () => elements(tree).filter(node => node.type === 'tr' && node.props['data-lead-id']);
   const selectAll = () => elements(tree).find(node => node.props['aria-label'] === '选择当前页全部线索');
   assert.equal(rows().length, 10); selectAll().props.onChange({ target: { checked: true } }); tree = h.render();
   findButton(tree, '加入待跟进').props.onClick(); tree = h.render();
@@ -766,7 +766,7 @@ test('英文营销预设和管理视图均显示英文，搜索词保留用户�
   const h = host('workspace', 'en'); let tree = h.render(); change(tree, 'keyword', '眼科设备'); tree = h.render();
   selectFocusProduct(tree, 'ophthalmic'); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
   assert.ok(markup(tree).includes('Ophthalmic equipment')); assert.ok(markup(tree).includes('眼科设备'));
-  elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === 'Lead management').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('Lead business cards'));
+  elements(tree).find(node => node.type === 'button' && node.props['aria-label'] === 'Lead management').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('Lead list'));
   assert.ok(!markup(tree).includes('意向客户'));
 });
 
@@ -1137,7 +1137,7 @@ test('线索备注和多标签可保存及筛选，转换客户保留草稿标�
   const record = structuredClone(workspaceDesign.sampleProspects[0]); record.status = 'new';
   const h = leadPanelHost([record]); let tree = h.render();
   assert.ok(!findButton(tree, '字段展示')); assert.ok(!text(elements(tree).find(node => node.props.className === 'lm-pool-heading')).includes('示例数据'));
-  const card = elements(tree).find(node => node.props.className === 'lm-lead-card');
+  const card = elements(tree).find(node => node.props.className === 'lm-table');
   for (const label of ['AI备注', '跟进备注', '客户标签', '国家/地区', '挖掘时间', '创建时间']) assert.ok(text(card).includes(label));
   findButton(tree, '查看详情').props.onClick(); tree = h.render();
   assert.ok(text(elements(tree).find(node => node.props.className === 'lm-ai-note')).includes(record.aiNote.zh));
@@ -1168,34 +1168,39 @@ test('客户卡片和列表携带多标签，客户详情编辑备注与标签�
   assert.ok(elements(tree).some(node => node.type === 'th' && text(node) === '客户标签'));
 });
 
-test('单列线索名片有独立名称与完整资料，隐藏字段仅作用于名片，状态和选择仍可操作', () => {
+test('线索表格保留完整资料和行标题，隐藏字段同步收窄表格，状态与选择仍可操作', () => {
   for (const locale of ['zh-CN', 'en']) {
     const tr = (zh, en) => locale === 'en' ? en : zh;
     const records = workspaceDesign.sampleProspects, h = leadPanelHost(records, locale); let tree = h.render();
-    const cards = () => elements(tree).filter(node => node.props.className === 'lm-lead-card');
-    assert.equal(cards().length, records.length);
-    assert.equal(elements(tree).find(node => node.props.className === 'lm-card-list').props.role, 'list');
-    assert.ok(!elements(tree).some(node => node.type === 'table'));
-    for (let index = 0; index < cards().length; index++) {
-      const card = cards()[index], record = records[index];
-      assert.equal(card.type, 'article'); assert.equal(card.props.role, 'listitem');
-      assert.ok(elements(card).some(node => node.type === 'h3' && node.props.id === card.props['aria-labelledby']));
-      for (const value of [record.accountId, record.email, record.platform, locale === 'en' ? record.country.en : record.country.zh, locale === 'en' ? record.aiNote.en : record.aiNote.zh]) assert.ok(text(card).includes(value));
-      assert.equal(elements(card).filter(node => node.type === 'time').length, 2);
-      assert.equal(elements(card).find(node => node.type.name === 'LeadTagList').props.max, 20);
+    const rows = () => elements(tree).filter(node => node.type === 'tr' && node.props['data-lead-id']);
+    const table = () => elements(tree).find(node => node.type === 'table');
+    assert.equal(rows().length, records.length);
+    assert.equal(table().props['aria-label'], tr('线索列表', 'Lead list'));
+    assert.equal(elements(tree).find(node => node.props.className === 'lm-table-scroll').props.tabIndex, 0);
+    const head = elements(tree).find(node => node.type === 'thead');
+    assert.ok(elements(head).filter(node => node.type === 'th').every(node => node.props.scope === 'col'));
+    for (let index = 0; index < rows().length; index++) {
+      const row = rows()[index], record = records[index];
+      assert.equal(row.type, 'tr');
+      assert.ok(elements(row).some(node => node.type === 'th' && node.props.scope === 'row' && text(node).includes(record.name.replace(' · 示例', ''))));
+      for (const value of [record.accountId, record.email, record.platform, locale === 'en' ? record.country.en : record.country.zh, locale === 'en' ? record.aiNote.en : record.aiNote.zh]) assert.ok(text(row).includes(value));
+      assert.equal(elements(row).filter(node => node.type === 'time').length, 2);
+      assert.equal(elements(row).find(node => node.type.name === 'LeadTagList').props.max, 3);
       const coverage = leadManagement.leadFieldCoverage(record);
-      assert.ok(text(card).includes(tr(`字段 ${coverage.available}/${coverage.requested} 已获取`, `${coverage.available}/${coverage.requested} fields available`)));
+      assert.ok(text(row).includes(tr(`字段 ${coverage.available}/${coverage.requested} 已获取`, `${coverage.available}/${coverage.requested} fields available`)));
     }
-    const firstId = cards()[0].props['data-lead-id'];
-    elements(cards()[0]).find(node => node.type === 'input').props.onChange(); tree = h.render();
-    assert.equal(cards()[0].props['data-selected'], true);
-    elements(cards()[0]).find(node => node.type === 'select').props.onChange({ target: { value: 'followup' } }); tree = h.render();
+    const firstId = rows()[0].props['data-lead-id'];
+    elements(rows()[0]).find(node => node.type === 'input').props.onChange(); tree = h.render();
+    assert.equal(rows()[0].props['data-selected'], true);
+    elements(rows()[0]).find(node => node.type === 'select').props.onChange({ target: { value: 'followup' } }); tree = h.render();
     assert.equal(h.records().find(record => record.id === firstId).status, 'followup');
+    const widthBefore = table().props.style.minWidth;
     const settings = elements(tree).find(node => node.props.className === 'lm-field-settings');
     const label = elements(settings).find(node => node.type === 'label' && text(node) === tr('主页介绍', 'Profile bio'));
     elements(label).find(node => node.type === 'input').props.onChange(); tree = h.render();
-    assert.ok(!elements(cards()[0]).some(node => node.props['data-lead-field'] === 'bio'));
-    findButton(cards()[0], tr('查看详情', 'View details')).props.onClick(); tree = h.render();
+    assert.ok(!elements(rows()[0]).some(node => node.props['data-lead-field'] === 'bio'));
+    assert.ok(table().props.style.minWidth < widthBefore);
+    findButton(rows()[0], tr('查看详情', 'View details')).props.onClick(); tree = h.render();
     assert.ok(elements(tree).some(node => node.props['data-field'] === 'bio'));
   }
 });
