@@ -221,35 +221,87 @@ test('自动轮播六秒切换，悬停、焦点、隐藏页面和减少动态�
   cleanup(); assert.equal(timers.size, 0); assert.deepEqual(Object.keys(listeners), []); assert.deepEqual(Object.keys(motionListeners), []);
 });
 
-test('工作台默认头像与名称、数量选择与营销条件均可用，预览不请求网络或扣费', () => {
-  const h = host(); let tree = h.render();
-  const field = name => elements(tree).find(node => node.props.name === 'fields' && node.props.value === name);
-  assert.equal(field('avatar').props.checked, true); assert.equal(field('name').props.checked, true); assert.equal(field('phone').props.checked, false);
-  submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请先输入 AI 挖掘关键提示词。'));
-  change(tree, 'keyword', '眼科设备'); tree = h.render();
-  elements(tree).find(node => node.type === 'select' && node.props.id.endsWith('-quantity')).props.onChange({ target: { value: '100' } });
-  tree = h.render(); tree = addFocusProduct(h, tree, '海外代理商');
-  for (const name of ['accountId', 'phone', 'bio', 'email']) { field(name).props.onChange(); tree = h.render(); }
-  submit(tree); tree = h.render(); tree = h.finishPreview(); const html = markup(tree);
-  assert.ok(html.includes('contact@example.com')); assert.ok(html.includes('海外代理商')); assert.ok(html.includes('最多3条结构示例')); assert.ok(html.includes('待接入'));
-  assert.equal(elements(tree).filter(node => node.type === 'tbody').flatMap(node => elements(node).filter(node => node.type === 'tr')).length, 3);
-  tree = openTaskStrategies(h, tree); assert.ok(markup(tree).includes('100 条 / 次')); assert.ok(markup(tree).includes('眼科设备'));
-  findButton(tree, '载入策略').props.onClick(); tree = h.render(); assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '眼科设备');
-  findButton(tree, '查看画像').props.onClick(); tree = h.render(); assert.ok(markup(tree).includes('客户画像示例'));
-  const status = elements(tree).find(node => node.type === 'select' && node.props['aria-label']?.includes('线索分类'));
-  status.props.onChange({ target: { value: 'followup' } }); tree = h.render();
-  assert.ok(elements(tree).some(node => node.type === 'select' && node.props.value === 'followup'));
-  assert.ok(!markup(host().render()).includes('contact@example.com'), 'a fresh page has no stored demo leads');
+test('任务配置保存在任务记录详情，创建页不展示线索，示例线索统一进入线索管理', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = host('workspace', locale); let tree = h.render();
+    const title = (zh, en) => locale === 'en' ? en : zh;
+    const field = name => elements(tree).find(node => node.props.name === 'fields' && node.props.value === name);
+    const dataPanel = () => elements(tree).find(node => node.props.kind === 'leads');
+    assert.equal(field('avatar').props.checked, true); assert.equal(field('name').props.checked, true);
+    const initialLeads = dataPanel().props.records.length;
+    submit(tree); tree = h.render(); assert.ok(flow(tree).props.issues[0]);
+    change(tree, 'keyword', '眼科设备\n寻找海外代理商'); tree = h.render();
+    elements(tree).find(node => node.type === 'select' && node.props.name === 'quantity').props.onChange({ target: { value: '100' } }); tree = h.render(); tree = addFocusProduct(h, tree, '海外代理商', locale);
+    for (const name of ['accountId', 'phone', 'bio', 'email']) { field(name).props.onChange(); tree = h.render(); }
+    submit(tree); tree = h.render();
+    assert.equal(dataPanel().props.records.length, initialLeads);
+    tree = h.finishPreview();
+    assert.ok(!elements(tree).some(node => ['al-panel al-results', 'al-panel al-profile'].includes(node.props.className)));
+    assert.ok(!markup(tree).includes('Sample lead preview')); assert.ok(!markup(tree).includes('线索结果预览'));
+    assert.equal(dataPanel().props.records.length, initialLeads + 3);
+    assert.equal(dataPanel().props.records.filter(record => record.id.startsWith('preview-')).length, 3);
+    const completedFlow = markup(flow(tree)); assert.ok(!completedFlow.includes('href="#'));
+    assert.ok(completedFlow.includes(title('查看任务记录', 'View task records')));
+    flow(tree).props.onOpenTasks(); tree = h.render();
+    assert.ok(markup(tree).includes(title('任务记录列表', 'Task records')));
+    assert.ok(markup(tree).includes(title('100 条 / 次', '100 leads per collection')));
+    findButton(tree, title('查看详情', 'View details')).props.onClick(); tree = h.render();
+    const details = elements(tree).find(node => node.props.className === 'al-panel al-task-detail');
+    assert.ok(details); assert.ok(text(details).includes('眼科设备\n寻找海外代理商'));
+    assert.ok(text(details).includes('海外代理商')); assert.ok(text(details).includes(title('演示完成', 'Demo completed')));
+    assert.ok(text(details).includes(title('3 条演示线索', '3 sample leads')));
+    for (const f of design.acquisitionFields) assert.ok(text(details).includes(locale === 'en' ? f.en : f.zh));
+    assert.equal(elements(details).filter(node => node.type === 'table').length, 0);
+    findButton(tree, title('返回任务记录', 'Back to task records')).props.onClick(); tree = h.render();
+    assert.equal(elements(tree).filter(node => node.type === 'article' && node.props['data-task-id']).length, 1);
+    findButton(tree, title('查看详情', 'View details')).props.onClick(); tree = h.render();
+    findButton(tree, title('查看线索管理', 'Open Lead management')).props.onClick(); tree = h.render();
+    assert.equal(elements(tree).find(node => node.type === 'main').props['data-workspace-view'], 'leads');
+    assert.equal(dataPanel().props.records.length, initialLeads + 3);
+    tree = openTaskStrategies(h, tree, locale);
+    findButton(tree, title('载入策略', 'Load strategy')).props.onClick(); tree = h.render();
+    assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '眼科设备\n寻找海外代理商');
+    assert.equal(flow(tree).props.stage, null); assert.equal(dataPanel().props.records.length, initialLeads + 3);
+    assert.equal(elements(host().render()).find(node => node.props.kind === 'leads').props.records.length, initialLeads);
+  }
 });
 
-test('清空平台或字段提示条件缺失，取消字段后预览不显示该字段', () => {
+test('平台与精度条件校验保留，任务详情仅显示保存时选择的字段', () => {
   const h = host(); let tree = h.render(); change(tree, 'keyword', '电动车'); tree = h.render();
   findButton(tree, '清空选择').props.onClick(); tree = h.render(); submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个平台。'));
   elements(tree).find(node => node.props.name === 'platforms' && node.props.value === 'jd').props.onChange(); tree = h.render();
   for (const name of ['avatar', 'name']) { elements(tree).find(node => node.props.name === 'fields' && node.props.value === name).props.onChange(); tree = h.render(); }
   submit(tree); tree = h.render(); assert.ok(markup(tree).includes('请至少选择一个展示字段。'));
   elements(tree).find(node => node.props.name === 'fields' && node.props.value === 'email').props.onChange(); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
-  const table = elements(tree).find(node => node.type === 'table'); assert.ok(markup(table).includes('contact@example.com')); assert.ok(!markup(table).includes('企业线索示例'));
+  tree = openTaskStrategies(h, tree); findButton(tree, '查看详情').props.onClick(); tree = h.render();
+  const grid = elements(tree).find(node => node.props.className === 'al-task-detail-grid');
+  const precision = React.Children.toArray(grid.props.children).find(node => elements(node).some(child => child.type === 'dt' && text(child) === '线索挖掘-精度配置'));
+  assert.equal(text(precision), '线索挖掘-精度配置邮箱');
+});
+test('任务详情按记录保留完整配置与执行时间段，修改新任务不会覆盖历史详情', () => {
+  const h = host(); let tree = h.render();
+  const prompt = '第一份任务\n' + '筛选渠道客户'.repeat(400);
+  change(tree, 'keyword', prompt); tree = h.render();
+  elements(tree).find(node => node.props.name === 'execution' && node.props.value === 'daily').props.onChange(); tree = h.render();
+  change(tree, 'startTime', '21:30'); tree = h.render(); change(tree, 'endTime', '03:15'); tree = h.render();
+  submit(tree); tree = h.render(); tree = h.finishPreview();
+  change(tree, 'keyword', '第二份任务'); tree = h.render();
+  elements(tree).find(node => node.props.name === 'execution' && node.props.value === 'immediate').props.onChange(); tree = h.render();
+  submit(tree); tree = h.render(); tree = h.finishPreview();
+  tree = openTaskStrategies(h, tree);
+  const rows = elements(tree).filter(node => node.type === 'article' && node.props['data-task-id']);
+  assert.equal(rows.length, 2);
+  findButton(rows.find(node => node.props['data-task-id'] === 1), '查看详情').props.onClick(); tree = h.render();
+  let details = elements(tree).find(node => node.props.className === 'al-panel al-task-detail');
+  assert.ok(text(details).includes(prompt)); assert.ok(text(details).includes('21:30')); assert.ok(text(details).includes('03:15'));
+  assert.ok(!text(details).includes('第二份任务'));
+  findButton(tree, '返回任务记录').props.onClick(); tree = h.render();
+  findButton(elements(tree).find(node => node.type === 'article' && node.props['data-task-id'] === 2), '查看详情').props.onClick(); tree = h.render();
+  details = elements(tree).find(node => node.props.className === 'al-panel al-task-detail');
+  assert.ok(text(details).includes('第二份任务')); assert.ok(text(details).includes('立即执行')); assert.ok(!text(details).includes('21:30'));
+  findButton(tree, '载入策略').props.onClick(); tree = h.render();
+  assert.equal(elements(tree).find(node => node.props.name === 'keyword').props.value, '第二份任务');
+  assert.equal(flow(tree).props.stage, null);
 });
 
 test('关注产品下拉追加勾选名称，新增时校验并自动入选，重复名称不重复添加且可取消重选', () => {

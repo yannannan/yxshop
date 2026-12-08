@@ -94,3 +94,18 @@ body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-platform-clear:hov
 @media(max-width:600px) {
   body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-platform-actions { width:100%; justify-content:space-between; margin-left:0; }
 }
+/* Task configuration stays in task details; discovered records belong to Lead management. */
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-history article>.al-history-actions { display:flex; flex:0 0 auto; align-items:center; flex-wrap:wrap; gap:12px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:0; padding:24px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-grid>div { min-width:0; padding:16px; border:1px solid var(--ui-line,#d9e5f3); border-radius:10px; background:var(--ui-soft,#edf5ff); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-grid dt { margin-bottom:8px; color:var(--ui-muted,#586f8a); font-size:12px; line-height:1.6; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-grid dd { margin:0; color:var(--ui-ink,#183353); font-size:14px; line-height:1.8; overflow-wrap:anywhere; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-grid>.al-task-prompt { grid-column:1/-1; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-prompt dd { max-height:300px; overflow-y:auto; white-space:pre-wrap; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-tags { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-tags>span { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border:1px solid var(--ui-line,#d9e5f3); border-radius:6px; background:#fff; font-size:12px; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-tags img { flex:none; width:18px; height:18px; object-fit:contain; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:20px 24px; border-top:1px solid var(--ui-line,#d9e5f3); }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-actions p { flex:1 1 260px; margin:0; color:var(--ui-muted,#586f8a); font-size:12px; line-height:1.8; }
+body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-actions>div { display:flex; align-items:center; flex-wrap:wrap; gap:18px; }
+@media(max-width:640px) { body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-grid { grid-template-columns:1fr; gap:12px; padding:16px; } body[data-site-style]:not(:has([data-admin-ui])) .ag-main .al-task-detail-actions { padding:16px; } }

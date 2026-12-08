@@ -11,7 +11,7 @@ import { WorkspaceMarketingPanel, WorkspaceSocialPanel, WorkspaceWebsitePanel } 
 import { AcquisitionFlow } from './ai-acquisition-flow';
 import { acquisitionFocusProducts, type AcquisitionFocusProduct } from '../lib/ai-leads-design';
 
-type PreviewRecord = { id: number; draft: AcquisitionDraft; time: string };
+type TaskRecord = { id: number; draft: AcquisitionDraft; time: string; leadCount: number };
 type DeletedFocus = { product: AcquisitionFocusProduct; index: number; selectedIndex: number };
 type SidebarSection = 'agents' | 'data';
 function isDataView(view: WorkspaceView) { return view === 'leads' || view === 'customers' || view === 'history'; }
@@ -34,18 +34,17 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const [managingFocus, setManagingFocus] = useState(false), [deletedFocus, setDeletedFocus] = useState<DeletedFocus | null>(null);
   const focusInput = useRef<HTMLInputElement>(null), focusDialog = useRef<HTMLDialogElement>(null), focusAddButton = useRef<HTMLButtonElement>(null);
   const focusManageButton = useRef<HTMLButtonElement>(null), focusSequence = useRef(0);
-  const [preview, setPreview] = useState<AcquisitionDraft | null>(null), [history, setHistory] = useState<PreviewRecord[]>([]);
+  const [preview, setPreview] = useState<AcquisitionDraft | null>(null), [history, setHistory] = useState<TaskRecord[]>([]);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [run, setRun] = useState<{ draft: AcquisitionDraft; stage: number } | null>(null);
   const [configurationStep, setConfigurationStep] = useState(0);
-  const [profile, setProfile] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false), [touched, setTouched] = useState<number[]>([]);
-  const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [leads, setLeads] = useState<WorkspaceProspect[]>(sampleProspects);
   const [customers, setCustomers] = useState<WorkspaceProspect[]>(sampleCustomers);
   function selectView(next: WorkspaceView) {
     const section = isDataView(next) ? 'data' : 'agents';
     setSidebarViews(current => ({ ...current, [section]: next }));
-    setView(next); setProfile(null);
+    setView(next); setSelectedTaskId(null);
   }
   function switchSidebar(section: SidebarSection) { if (section !== sidebarSection) selectView(sidebarViews[section]); }
   function navigateSidebar(event: KeyboardEvent<HTMLButtonElement>) {
@@ -55,7 +54,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     switchSidebar(section);
     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-sidebar-section="${section}"]`)?.focus();
   }
-  useEffect(() => { window.scrollTo(0, 0); }, [view]);
+  useEffect(() => { window.scrollTo(0, 0); }, [view, selectedTaskId]);
   const selectedFocusProducts = selectedFocusIds.map(key => focusProducts.find(product => product.id === key)).filter((product): product is AcquisitionFocusProduct => Boolean(product));
   const draft: AcquisitionDraft = { keyword, quantity, platforms, fields, execution, focusProducts: selectedFocusProducts, marketing: selectedFocusProducts.map(product => locale === 'en' ? product.en : product.zh).join(' / ') };
   useEffect(() => {
@@ -121,8 +120,8 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       if (run.stage < 3) { setRun({ ...run, stage: run.stage + 1 }); return; }
       const next = run.draft;
       const label = (zh: string, en: string) => locale === 'en' ? en : zh;
-      setPreview(next); setProfile(null); setStatuses({}); setRun(null);
-      setHistory(current => [{ id: (current[0]?.id || 0) + 1, draft: next, time: new Date().toLocaleTimeString(locale, { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit' }) }, ...current].slice(0, 20));
+      setPreview(next); setRun(null);
+      setHistory(current => [{ id: (current[0]?.id || 0) + 1, draft: next, leadCount: Math.min(next.platforms.length, 3), time: new Date().toLocaleString(locale, { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }, ...current].slice(0, 20));
       // The UI demonstration creates local sample records only, after its final stage.
       setLeads(current => {
         const sequence = current.filter(lead => lead.id.startsWith('preview-')).reduce((max, lead) => Math.max(max, Number(lead.id.split('-')[1]) || 0), 0) + 1;
@@ -138,9 +137,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     return () => window.clearTimeout(timer);
   }, [run, locale]);
   const visiblePlatforms = acquisitionPlatforms.filter(p => region === 'all' || p.region === region || p.region === 'both');
-  const samplePlatforms = preview ? acquisitionPlatforms.filter(p => preview.platforms.includes(p.id)).slice(0, 3) : [];
-  const selectedProfile = samplePlatforms.find(p => p.id === profile);
-  const statusNames = [['new', tx('待分类', 'Uncategorized')], ['qualified', tx('意向客户', 'Potential customer')], ['followup', tx('待跟进', 'To follow up')]];
+  const selectedTask = history.find(record => record.id === selectedTaskId);
   const issues = acquisitionDraftIssues(draft);
   const issueStep: Record<AcquisitionIssueKey, number> = { keyword: 0, quantity: 0, platforms: 1, marketing: 1, fields: 2, execution: 3, startTime: 3, endTime: 3 };
   function touch(step: number) { setTouched(current => current.includes(step) ? current : [...current, step]); }
@@ -210,22 +207,14 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     const next = { ...draft, keyword: keyword.trim(), platforms: [...platforms], fields: [...fields], execution: { ...execution } };
     setRun({ draft: next, stage: 0 });
   }
-  function restore(record: PreviewRecord) {
+  function restore(record: TaskRecord) {
     setRun(null);
     setKeyword(record.draft.keyword); setQuantity(record.draft.quantity); setPlatforms([...record.draft.platforms]); setFields([...record.draft.fields]);
     setExecution({ ...(record.draft.execution ?? defaultAcquisitionExecution) });
     const restoredFocus = record.draft.focusProducts ?? (record.draft.marketing ? [{ id: `restored-focus-${record.id}`, zh: record.draft.marketing, en: record.draft.marketing }] : []);
     setFocusProducts(current => [...current, ...restoredFocus.filter(product => !current.some(item => item.id === product.id))]);
     setSelectedFocusIds(restoredFocus.map(product => product.id)); cancelFocus();
-    setPreview(record.draft); setStatuses({}); selectView('collect'); setAttempted(false); setTouched([]);
-  }
-  function sampleValue(field: AcquisitionField, index: number) {
-    if (field === 'name') return tx(`企业线索示例 ${index + 1}`, `Sample business lead ${index + 1}`);
-    if (field === 'accountId') return `demo_account_0${index + 1}`;
-    if (field === 'phone') return tx('待接入', 'Not connected');
-    if (field === 'email') return 'contact@example.com';
-    if (field === 'bio') return preview?.marketing || tx('企业主页介绍示例', 'Sample business profile');
-    return '';
+    setPreview(record.draft); selectView('collect'); setAttempted(false); setTouched([]);
   }
   const headings = {
     collect: [tx('AI智能线索挖掘', 'AI lead discovery'), tx('从目标市场出发，发现值得建立联系的下一位客户。', 'Start with your market. Discover your next meaningful business connection.')],
@@ -265,7 +254,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       <div className="ag-sidebar-footer"><a href="/ai-leads"><WorkspaceIcon name="back" />{tx('返回产品介绍', 'Product overview')}</a></div>
     </aside>
     <main className="al-workspace-main ag-main" id={`${id}-workspace`} data-workspace-view={view}>
-      {view === 'collect' && <AcquisitionFlow draft={draft} preview={preview} stage={run?.stage ?? null} activeStep={configurationStep} locale={locale} onStop={() => setRun(null)} issues={stepIssues} resultsId={`${id}-results`} />}
+      {view === 'collect' && <AcquisitionFlow draft={draft} preview={preview} stage={run?.stage ?? null} activeStep={configurationStep} locale={locale} onStop={() => setRun(null)} onOpenTasks={() => selectView('history')} issues={stepIssues} flowId={`${id}-flow`} />}
       <div className="ag-workspace-intro"><header className="al-workspace-heading ag-workspace-heading"><div><span className="ag-eyebrow">{sidebarSection === 'data' ? 'PLATFORM DATA' : 'AGENT WORKSPACE'}</span><h1>{heading}</h1><p>{description}</p></div><span className="ag-badge ag-preview-badge">{tx('交互设计预览', 'Interactive prototype')}</span></header>
       </div>
       {view === 'collect' && <div className="al-conditions-layout"><form className="al-panel al-conditions" noValidate onSubmit={submit} aria-busy={Boolean(run)} aria-labelledby={`${id}-conditions`}>
@@ -298,11 +287,27 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
         </fieldset></div>
         <footer className="al-conditions-footer"><span><CheckIcon />{tx('本次为执行演示，不扣积分；后台定时执行尚未接入。', 'Execution demo only. No points used; background scheduling is not connected.')}</span><button className="al-primary" type="submit" disabled={Boolean(run)}><SparklesIcon />{run ? tx('正在演示流程…', 'Running demo…') : tx('保存并执行方案', 'Save and execute plan')}<ArrowRightIcon /></button></footer>
       </form></div>}
-      {view === 'collect' && <section className="al-panel al-results" aria-labelledby={`${id}-results`}><header className="al-panel-header"><span><UserGroupIcon /><h2 id={`${id}-results`}>{tx('线索结果预览', 'Sample lead preview')}</h2></span><small>{preview ? `${samplePlatforms.length} ${tx('条示例', 'sample leads')}` : tx('等待预览', 'Awaiting preview')}</small></header>
-        {!preview ? <div className="al-empty"><MagnifyingGlassIcon /><h3>{tx('先定义目标，再发现机会。', 'Define your target. Explore the possibilities.')}</h3><p>{tx('在获客工作台输入关键词并预览方案，这里将展示示例线索。', 'Enter a keyword in the workspace and preview a plan to see sample leads here.')}</p></div> : <><p className="al-result-caption" role="status">{tx('以下为最近一次已完成的方案预览，最多3条结构示例；修改条件后需重新预览。不代表真实采集结果或所选采集数量。', 'Below is the last completed preview, with up to 3 illustrative rows. Preview again after changing criteria. These are not real collection results or the requested collection volume.')}</p><div className="al-table-scroll"><table><thead><tr>{preview.fields.map(field => <th key={field}>{locale === 'en' ? acquisitionFields.find(f => f.id === field)!.en : acquisitionFields.find(f => f.id === field)!.zh}</th>)}<th>{tx('来源平台', 'Platform')}</th><th>{tx('线索分类', 'Category')}</th><th>{tx('操作', 'Action')}</th></tr></thead><tbody>{samplePlatforms.map((p, index) => <tr key={p.id}>{preview.fields.map(field => <td key={field}>{field === 'avatar' ? <span className="al-sample-avatar" aria-label={tx('示例头像', 'Sample avatar')}>0{index + 1}</span> : sampleValue(field, index)}</td>)}<td><span className="al-table-platform"><i style={{ color: p.color }}>{p.mark}</i>{locale === 'en' ? p.en : p.zh}</span></td><td><select aria-label={`${locale === 'en' ? p.en : p.zh} ${tx('线索分类', 'lead category')}`} value={statuses[p.id] || 'new'} onChange={e => setStatuses(current => ({ ...current, [p.id]: e.target.value }))}>{statusNames.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td><button className="al-table-action" type="button" onClick={() => setProfile(p.id)}>{tx('查看画像', 'View profile')}<ArrowRightIcon /></button></td></tr>)}</tbody></table></div></>}
+      {view === 'history' && !selectedTask && <section className="al-panel al-history" aria-labelledby={`${id}-tasks-title`}>
+        <header className="al-panel-header"><span><ClockIcon /><h2 id={`${id}-tasks-title`}>{tx('任务记录列表', 'Task records')}</h2></span><div className="al-task-actions"><small>{history.length} / 20</small><button type="button" className="al-table-action" onClick={() => selectView('collect')}>{tx('创建AI挖掘任务', 'Create AI discovery task')}<ArrowRightIcon /></button></div></header>
+        <p className="al-history-note">{tx('任务配置与执行情况在记录详情中查看，获得的线索统一进入线索管理。仅本次会话保留，刷新后清空。', 'Open a record for task settings and execution status. Discovered leads are kept in Lead management. Session only; cleared on reload.')}</p>
+        {history.length ? <div>{history.map(record => <article key={record.id} data-task-id={record.id}><span className="al-history-index">{String(record.id).padStart(2, '0')}</span><div><h3>{summarizeAcquisitionPrompt(record.draft.keyword)}</h3><p>{record.time} · {record.draft.platforms.length} {tx('个平台', 'platforms')} · {record.draft.quantity} {tx('条 / 次', 'leads per collection')} · {acquisitionExecutionSummary(record.draft.execution, locale)}</p></div><span className="al-mode-badge">{tx('演示完成', 'Demo completed')}</span><div className="al-history-actions"><button type="button" className="al-table-action" onClick={() => setSelectedTaskId(record.id)}>{tx('查看详情', 'View details')}</button><button type="button" className="al-table-action" onClick={() => restore(record)}>{tx('载入策略', 'Load strategy')}<ArrowRightIcon /></button></div></article>)}</div> : <div className="al-empty"><ClockIcon /><h3>{tx('还没有任务策略', 'No task strategies yet')}</h3><p>{tx('在创建AI挖掘任务中完成配置并点击“保存并执行方案”，策略会记录在这里。', 'Configure an AI discovery task and select “Save and execute plan” to add its strategy here.')}</p></div>}
       </section>}
-      {view === 'collect' && preview && selectedProfile && <section className="al-panel al-profile" aria-labelledby={`${id}-profile`}><header className="al-panel-header"><span><SparklesIcon /><h2 id={`${id}-profile`}>{tx('客户画像示例', 'Sample customer profile')}</h2></span><button className="al-icon-button" type="button" aria-label={tx('关闭客户画像', 'Close customer profile')} onClick={() => setProfile(null)}><XMarkIcon /></button></header><div className="al-profile-body"><div><span className="al-mode-badge">{tx('演示资料', 'Sample data')}</span><h3>{tx('渠道合作型客户', 'Channel partnership prospect')}</h3><p>{tx('用于展示客户画像的组织方式，不是真实用户信息。', 'An example of a customer profile structure, not a real person or business.')}</p></div><dl><div><dt>{tx('挖掘提示词', 'Discovery prompt')}</dt><dd className="al-prompt-detail">{preview.keyword}</dd></div><div><dt>{tx('来源平台', 'Source platform')}</dt><dd>{locale === 'en' ? selectedProfile.en : selectedProfile.zh}</dd></div><div><dt>{tx('业务方向', 'Business focus')}</dt><dd>{preview.marketing || tx('尚未补充', 'Not specified')}</dd></div>{preview.fields.filter(f => f !== 'avatar').map(field => <div key={field}><dt>{locale === 'en' ? acquisitionFields.find(f => f.id === field)!.en : acquisitionFields.find(f => f.id === field)!.zh}</dt><dd>{sampleValue(field, samplePlatforms.findIndex(p => p.id === profile))}</dd></div>)}</dl></div></section>}
-      {view === 'history' && <section className="al-panel al-history"><header className="al-panel-header"><span><ClockIcon /><h2>{tx('任务策略列表', 'Task strategy list')}</h2></span><div className="al-task-actions"><small>{history.length} / 20</small><button type="button" className="al-table-action" onClick={() => selectView('collect')}>{tx('创建AI挖掘任务', 'Create AI discovery task')}<ArrowRightIcon /></button></div></header><p className="al-history-note">{tx('这里记录已完成的方案配置、执行策略及时间段，方便恢复。仅本次会话保留，刷新后清空。', 'Completed plans keep their criteria, execution strategy and time window for restoration. Session only; cleared on reload.')}</p>{history.length ? <div>{history.map(record => <article key={record.id}><span className="al-history-index">{String(record.id).padStart(2, '0')}</span><div><h3>{summarizeAcquisitionPrompt(record.draft.keyword)}</h3><p>{record.time} · {record.draft.platforms.length} {tx('个平台', 'platforms')} · {record.draft.quantity} {tx('条 / 次', 'leads per collection')} · {acquisitionExecutionSummary(record.draft.execution, locale)}</p></div><span className="al-mode-badge">{tx('方案演示', 'Plan preview')}</span><button type="button" className="al-table-action" onClick={() => restore(record)}>{tx('载入策略', 'Load strategy')}<ArrowRightIcon /></button></article>)}</div> : <div className="al-empty"><ClockIcon /><h3>{tx('还没有任务策略', 'No task strategies yet')}</h3><p>{tx('在创建AI挖掘任务中完成配置并点击“保存并执行方案”，策略会记录在这里。', 'Configure an AI discovery task and select “Save and execute plan” to add its strategy here.')}</p></div>}</section>}
+      {view === 'history' && selectedTask && <section className="al-panel al-task-detail" aria-labelledby={`${id}-task-detail-title`}>
+        <header className="al-panel-header"><span><ClockIcon /><h2 id={`${id}-task-detail-title`}>{tx('任务详情', 'Task details')}</h2></span><button type="button" className="al-table-action" onClick={() => setSelectedTaskId(null)}>{tx('返回任务记录', 'Back to task records')}</button></header>
+        <dl className="al-task-detail-grid">
+          <div><dt>{tx('任务编号', 'Task ID')}</dt><dd>#{String(selectedTask.id).padStart(2, '0')}</dd></div>
+          <div><dt>{tx('执行状态', 'Execution status')}</dt><dd><span className="al-mode-badge">{tx('演示完成', 'Demo completed')}</span></dd></div>
+          <div><dt>{tx('完成时间（北京时间）', 'Completed at (UTC+8)')}</dt><dd>{selectedTask.time}</dd></div>
+          <div><dt>{tx('本次线索数量', 'Leads from this run')}</dt><dd>{selectedTask.leadCount} {tx('条演示线索', 'sample leads')}</dd></div>
+          <div className="al-task-prompt"><dt>{tx('AI挖掘-关键词配置', 'AI discovery keyword settings')}</dt><dd>{selectedTask.draft.keyword}</dd></div>
+          <div><dt>{tx('线索挖掘-来源配置', 'Lead discovery source settings')}</dt><dd className="al-task-tags">{acquisitionPlatforms.filter(platform => selectedTask.draft.platforms.includes(platform.id)).map(platform => <span key={platform.id}><img src={platform.logo} alt="" width={18} height={18} />{locale === 'en' ? platform.en : platform.zh}</span>)}</dd></div>
+          <div><dt>{tx('线索挖掘-精度配置', 'Lead precision settings')}</dt><dd className="al-task-tags">{acquisitionFields.filter(field => selectedTask.draft.fields.includes(field.id)).map(field => <span key={field.id}>{locale === 'en' ? field.en : field.zh}</span>)}</dd></div>
+          <div><dt>{tx('挖掘筛选条件', 'Discovery filters')}</dt><dd>{selectedTask.draft.focusProducts?.length ? selectedTask.draft.focusProducts.map(product => locale === 'en' ? product.en : product.zh).join(' / ') : selectedTask.draft.marketing || tx('未设置', 'Not specified')}</dd></div>
+          <div><dt>{tx('每次采集数量', 'Leads per collection')}</dt><dd>{selectedTask.draft.quantity} {tx('条', 'leads')}</dd></div>
+          <div className="al-task-execution"><dt>{tx('执行策略', 'Execution strategy')}</dt><dd>{acquisitionExecutionSummary(selectedTask.draft.execution, locale)}</dd></div>
+        </dl>
+        <footer className="al-task-detail-actions"><p>{tx('当前为前端执行演示，线索为示例数据；任务和变更仅在本次会话保留。', 'This is a frontend execution demo with sample leads. Tasks and changes last for this session only.')}</p><div><button type="button" className="al-table-action" onClick={() => restore(selectedTask)}>{tx('载入策略', 'Load strategy')}</button><button type="button" className="al-primary" onClick={() => selectView('leads')}>{tx('查看线索管理', 'Open Lead management')}<ArrowRightIcon /></button></div></footer>
+      </section>}
       <div hidden={view !== 'social'}><WorkspaceSocialPanel /></div>
       <div hidden={view !== 'marketing'}><WorkspaceMarketingPanel customers={customers} /></div>
       <div hidden={view !== 'website'}><WorkspaceWebsitePanel /></div>
