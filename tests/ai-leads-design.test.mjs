@@ -741,13 +741,13 @@ test('线索分页与批量操作只处理当前页，筛选清空选择，转�
   const selectAll = () => elements(tree).find(node => node.props['aria-label'] === '选择当前页全部线索');
   assert.equal(rows().length, 10); selectAll().props.onChange({ target: { checked: true } }); tree = h.render();
   findButton(tree, '加入待跟进').props.onClick(); tree = h.render();
-  assert.equal(h.updates.length, 9); assert.equal(h.records()[0].status, 'converted'); assert.ok(!elements(tree).some(node => node.props.className === 'lm-batch-bar'));
+  assert.equal(h.updates.length, 9); assert.equal(h.records()[0].status, 'converted'); assert.ok(elements(elements(tree).find(node => node.props.className === 'lm-batch-actions')).filter(node => node.type === 'button').every(node => node.props.disabled));
   findButton(tree, '查看详情').props.onClick(); tree = h.render();
   const dialog = elements(tree).find(node => node.type.name === 'WorkspaceDialog'); dialog.props.onClose(); tree = h.render();
   elements(tree).find(node => node.props['aria-label'] === '下一页线索').props.onClick(); tree = h.render(); assert.equal(rows().length, 10);
   selectAll().props.onChange({ target: { checked: true } }); tree = h.render();
   elements(tree).find(node => node.props['aria-label'] === '筛选来源平台').props.onChange({ target: { value: 'Facebook' } }); tree = h.render();
-  assert.ok(!elements(tree).some(node => node.props.className === 'lm-batch-bar'));
+  assert.ok(elements(elements(tree).find(node => node.props.className === 'lm-batch-actions')).filter(node => node.type === 'button').every(node => node.props.disabled));
   findButton(tree, '清除筛选').props.onClick(); tree = h.render();
   elements(tree).find(node => node.props['aria-label'] === '每页线索数量').props.onChange({ target: { value: '20' } }); tree = h.render(); assert.equal(rows().length, 20);
   elements(tree).find(node => node.props['aria-label'] === '下一页线索').props.onClick(); tree = h.render(); assert.equal(rows().length, 7);
@@ -1242,7 +1242,8 @@ function columnSizingHarness(h) {
 test('表头拖动按实际列宽起算，支持范围限制、取消及丢失捕获，拖动不改写线索', () => {
   const h = leadPanelHost(workspaceDesign.sampleProspects), r = columnSizingHarness(h), original = structuredClone(h.records());
   const rootChildren = React.Children.toArray(r.tree().props.children);
-  assert.equal(rootChildren[0].props.className, 'lm-metrics'); assert.equal(rootChildren[1].props.className, 'lm-panel');
+  assert.equal(rootChildren[0].props.className, 'lm-metrics-panel'); assert.equal(rootChildren[1].props.className, 'lm-panel');
+  assert.equal(elements(rootChildren[0]).filter(node => node.props.className === 'lm-metric').length, 4);
   r.handle('account').props.onPointerDown(r.pointer(1, 100, { button: 2 })); r.render(); assert.equal(r.captured(), false);
   r.measured.account = 260;
   r.handle('account').props.onPointerDown(r.pointer(1, 100)); r.render(); assert.equal(r.captured(), true); assert.equal(r.width('account'), 260);
@@ -1293,7 +1294,7 @@ function bindFieldPopup(tree) {
   const node = new LeadUiNode(), input = new LeadUiNode(); node.firstInput = input; node.children.add(input); popup.props.ref.current = node;
   return { popup, node, input };
 }
-test('筛选集中一行，全选位于首列表头，勾选计数在翻页和筛选后准确清零且不修改线索', () => {
+test('筛选分为两行，全选位于首列表头，勾选计数在翻页和筛选后准确清零且不修改线索', () => {
   for (const locale of ['zh-CN', 'en']) {
     const tr = (zh, en) => locale === 'en' ? en : zh;
     const records = Array.from({ length:12 }, (_, index) => ({ ...structuredClone(workspaceDesign.sampleProspects[index % 4]), id:`selection-${index}`, status:index % 2 ? 'qualified' : 'new' }));
@@ -1308,10 +1309,11 @@ test('筛选集中一行，全选位于首列表头，勾选计数在翻页和�
       assert.equal(checkbox.props['aria-label'], tr('选择当前页全部线索', 'Select all leads on this page'));
     };
     const conditions = elements(tree).find(node => node.props.className === 'lm-filter-conditions');
-    const filterRow = elements(conditions).find(node => node.props.className === 'lm-filter-row');
-    assert.equal(elements(filterRow).filter(node => node.type === 'input' || node.type === 'select').length, 6);
+    const filterRows = elements(conditions).filter(node => node.props.className?.split(' ').includes('lm-filter-row'));
+    assert.equal(filterRows.length, 2);
+    for (const row of filterRows) assert.equal(elements(row).filter(node => node.type === 'input' || node.type === 'select').length, 3);
     assert.equal(elements(conditions).filter(node => node.type === 'input' || node.type === 'select').length, 6);
-    assert.ok(elements(filterRow).some(node => node.type === 'button' && text(node) === tr('清除筛选', 'Clear filters')));
+    assert.ok(elements(filterRows[1]).some(node => node.type === 'button' && text(node) === tr('清除筛选', 'Clear filters')));
     assert.ok(!elements(tree).some(node => node.props.className === 'lm-status-tabs'));
     assert.ok(!elements(elements(tree).find(node => node.props.className === 'lm-result-bar')).some(node => node.type === 'input'));
     assert.equal(selectedCount(), expectedCount(0)); checkHeader(false, false); assert.equal(rows().length, 10);
@@ -1338,20 +1340,49 @@ test('筛选集中一行，全选位于首列表头，勾选计数在翻页和�
     selectAll().props.onChange({ target:{ checked:true } }); tree = h.render(); assert.equal(selectedCount(), expectedCount(6));
     elements(tree).find(node => node.props['aria-label'] === tr('搜索线索', 'Search leads')).props.onChange({ target:{ value:'no-such-lead-123' } }); tree = h.render();
     assert.equal(rows().length, 0); assert.equal(selectedCount(), expectedCount(0)); assert.ok(elements(tree).some(node => node.props.className === 'lm-fields-trigger'));
+    assert.equal(selectAll().props.disabled, true); checkHeader(false, false);
     findButton(tree, tr('清除筛选', 'Clear filters')).props.onClick(); tree = h.render();
     assert.equal(rows().length, 10); assert.equal(status().props.value, 'all'); assert.equal(selectedCount(), expectedCount(0));
     assert.deepEqual(h.records(), records); assert.equal(h.updates.length, 0); assert.equal(h.conversions.length, 0);
   }
 });
 
-test('字段展示位于表格工具栏左侧，下拉中可连续勾选，Esc和外部点击关闭并清理监听', () => {
+test('批量操作与计数、恢复列宽常显同一工具栏，选择已转换客户时禁用写入，批量转换只处理其他线索', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const tr = (zh, en) => locale === 'en' ? en : zh;
+    const records = workspaceDesign.sampleProspects.slice(0, 2).map((record, index) => ({ ...structuredClone(record), status:index ? 'new' : 'converted' }));
+    const h = leadPanelHost(records, locale); let tree = h.render();
+    const toolbar = () => elements(tree).find(node => node.props.className === 'lm-result-bar');
+    const actions = () => elements(toolbar()).find(node => node.props.className === 'lm-batch-actions');
+    const buttons = () => elements(actions()).filter(node => node.type === 'button');
+    const rows = () => elements(tree).filter(node => node.props['data-lead-id']);
+    const count = () => text(elements(toolbar()).find(node => node.props.className === 'lm-selected-count'));
+    assert.equal(buttons().length, 4); assert.ok(buttons().every(node => node.props.disabled));
+    assert.ok(findButton(toolbar(), tr('恢复列宽', 'Reset widths'))); assert.ok(count().includes('0'));
+    const choose = id => elements(rows().find(node => node.props['data-lead-id'] === id)).find(node => node.type === 'input').props.onChange();
+    choose(records[0].id); tree = h.render();
+    assert.ok(buttons().slice(0, 3).every(node => node.props.disabled)); assert.equal(buttons()[3].props.disabled, false); assert.ok(count().includes('1'));
+    choose(records[1].id); tree = h.render(); assert.ok(buttons().every(node => !node.props.disabled)); assert.ok(count().includes('2'));
+    findButton(actions(), tr('转为客户', 'Convert to customers')).props.onClick(); tree = h.render();
+    assert.deepEqual(h.conversions, [records[1].id]); assert.equal(h.updates.length, 0);
+    assert.ok(h.records().every(record => record.status === 'converted'));
+    assert.equal(buttons().length, 4); assert.ok(buttons().every(node => node.props.disabled)); assert.ok(count().includes('0'));
+    assert.ok(findButton(toolbar(), tr('恢复列宽', 'Reset widths')));
+    elements(tree).find(node => node.props['aria-label'] === tr('搜索线索', 'Search leads')).props.onChange({ target:{ value:'no-such-lead-123' } }); tree = h.render();
+    assert.equal(rows().length, 0); assert.equal(buttons().length, 4); assert.ok(buttons().every(node => node.props.disabled));
+    assert.ok(findButton(toolbar(), tr('恢复列宽', 'Reset widths')));
+  }
+});
+
+test('字段展示位于加宽的操作表头，下拉中可连续勾选，Esc和外部点击关闭并清理监听', () => {
   for (const locale of ['zh-CN', 'en']) {
     const tr = (zh, en) => locale === 'en' ? en : zh;
     const h = leadPanelHost(workspaceDesign.sampleProspects, locale); let tree = h.render();
     const action = elements(tree).find(node => node.type === 'th' && node.props['data-column-key'] === 'actions');
-    assert.ok(!elements(action).some(node => node.props.className === 'lm-fields-trigger'));
+    assert.ok(elements(action).some(node => node.props.className === 'lm-fields-trigger'));
+    assert.equal(elements(tree).find(node => node.type === 'col' && node.props['data-column-key'] === 'actions').props.style.width, 220);
     const summary = elements(tree).find(node => node.props.className === 'lm-results-summary');
-    assert.equal(React.Children.toArray(summary.props.children)[0].props.className, 'lm-fields-trigger');
+    assert.ok(!elements(summary).some(node => node.props.className === 'lm-fields-trigger'));
     assert.ok(!elements(elements(tree).find(node => node.props.className === 'lm-filter-conditions')).some(node => node.props.className === 'lm-field-settings'));
     const trigger = new LeadUiNode({ top:250, bottom:284, left:410, right:510 }); tree = openLeadFields(h, tree, trigger);
     let bound = bindFieldPopup(tree); assert.equal(bound.popup.props.role, 'dialog');
