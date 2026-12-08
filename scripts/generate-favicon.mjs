@@ -8,11 +8,11 @@ const sharp = createRequire(require.resolve('next/package.json'))('sharp');
 const publicRoot = new URL('../public/', import.meta.url);
 const logo = await sharp(await readFile(new URL('yxstar_logo.png', publicRoot))).trim().png().toBuffer();
 
-async function icon(size, padding = Math.max(1, Math.round(size * .04))) {
+async function icon(size, padding = Math.max(1, Math.round(size * .04)), background = { r: 255, g: 255, b: 255, alpha: 0 }) {
   const mark = await sharp(logo).resize(size - padding * 2, size - padding * 2, {
     fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 },
   }).png().toBuffer();
-  return sharp({ create: { width: size, height: size, channels: 4, background: '#ffffff' } })
+  return sharp({ create: { width: size, height: size, channels: 4, background } })
     .composite([{ input: mark, left: padding, top: padding }]).png().toBuffer();
 }
 
@@ -35,7 +35,7 @@ frames.forEach((frame, index) => {
 await Promise.all([
   writeFile(new URL('favicon.ico', publicRoot), Buffer.concat([directory, ...frames])),
   writeFile(new URL('favicon-32x32.png', publicRoot), frames[1]),
-  icon(180, 14).then(bytes => writeFile(new URL('apple-touch-icon.png', publicRoot), bytes)),
+  icon(180, 14, '#ffffff').then(bytes => writeFile(new URL('apple-touch-icon.png', publicRoot), bytes)),
   // Preserve the previous SVG URL while replacing its template artwork with the brand logo.
   writeFile(new URL('favicon.svg', publicRoot), `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><image width="256" height="256" href="data:image/png;base64,${frames[3].toString('base64')}"/></svg>\n`),
 ]);

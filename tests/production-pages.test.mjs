@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
+import { PNG } from 'pngjs';
 
 const execute = promisify(execFile);
 const entry = new URL('../dist/server/index.js', import.meta.url);
@@ -270,6 +271,13 @@ test('我的AI任务与四个新增数据菜单在生产中英文入口可直接
 });
 
 test('全站页面包含品牌favicon引用，多尺寸ICO和手机图标完整随发布包交付', { skip: needsBuild }, async () => {
+  function verifyTransparentMark(bytes) {
+    const { width, height, data } = PNG.sync.read(bytes);
+    for (const [x, y] of [[0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1]]) assert.equal(data[(y * width + x) * 4 + 3], 0, 'Favicon corners must be transparent');
+    let visible = 0, transparent = 0;
+    for (let offset = 3; offset < data.length; offset += 4) { if (data[offset] > 200) visible++; if (data[offset] === 0) transparent++; }
+    assert.ok(visible > 0, 'Brand artwork must remain visible'); assert.ok(transparent > width * height / 3, 'Favicon background must remain transparent');
+  }
   for (const name of ['favicon.ico', 'favicon-32x32.png', 'apple-touch-icon.png', 'favicon.svg']) {
     assert.deepEqual(readFileSync(new URL('../dist/client/' + name, import.meta.url)), readFileSync(new URL('../public/' + name, import.meta.url)));
   }
@@ -280,17 +288,21 @@ test('全站页面包含品牌favicon引用，多尺寸ICO和手机图标完整�
     assert.equal(ico[entry] || 256, size); assert.equal(ico[entry + 1] || 256, size); assert.ok(offset + length <= ico.length);
     assert.equal(ico.toString('ascii', offset + 1, offset + 4), 'PNG');
     assert.equal(ico.readUInt32BE(offset + 16), size); assert.equal(ico.readUInt32BE(offset + 20), size);
+    verifyTransparentMark(ico.subarray(offset, offset + length));
   }
   for (const [name, size] of [['favicon-32x32.png', 32], ['apple-touch-icon.png', 180]]) {
     const png = readFileSync(new URL('../public/' + name, import.meta.url));
     assert.equal(png.readUInt32BE(16), size); assert.equal(png.readUInt32BE(20), size);
+    if (name === 'favicon-32x32.png') verifyTransparentMark(png);
   }
+  const svgImage = /base64,([^"\s]+)/.exec(readFileSync(new URL('../public/favicon.svg', import.meta.url), 'utf8'));
+  assert.ok(svgImage); verifyTransparentMark(Buffer.from(svgImage[1], 'base64'));
   const result = await renderPages(['/?homeVersion=classic', '/?homeVersion=tech', '/tools', '/tools/image-processor.html', '/ai-leads', { path: '/ai-leads/workspace', authenticated: true }, '/account', '/admin', { path: '/tools', locale: 'en' }]);
   assert.deepEqual(result.errors, []);
   for (const page of result.pages) {
     assert.equal(page.status, 200, page.path);
-    assert.deepEqual(page.favicons, ['/favicon.ico?v=yxstar-1', '/favicon-32x32.png?v=yxstar-1'], page.path);
-    assert.equal(page.appleIcon, '/apple-touch-icon.png?v=yxstar-1', page.path);
+    assert.deepEqual(page.favicons, ['/favicon.ico?v=yxstar-2', '/favicon-32x32.png?v=yxstar-2'], page.path);
+    assert.equal(page.appleIcon, '/apple-touch-icon.png?v=yxstar-2', page.path);
   }
 });
 
