@@ -68,7 +68,7 @@ function studioHost(name, props = {}, locale = 'zh-CN') {
   return { render() { cursor = 0; return component(props); } };
 }
 class LeadUiNode {
-  constructor(rect = { top:250, bottom:280, right:1200 }) { this.rect = rect; this.isConnected = true; this.children = new Set(); this.focused = false; }
+  constructor(rect = { top:250, bottom:280, left:1080, right:1200 }) { this.rect = rect; this.isConnected = true; this.children = new Set(); this.focused = false; }
   contains(node) { return node === this || this.children.has(node); }
   focus() { this.focused = true; }
   getBoundingClientRect() { return this.rect; }
@@ -1293,15 +1293,69 @@ function bindFieldPopup(tree) {
   const node = new LeadUiNode(), input = new LeadUiNode(); node.firstInput = input; node.children.add(input); popup.props.ref.current = node;
   return { popup, node, input };
 }
-test('字段展示位于操作表头右侧，下拉中可连续勾选，Esc和外部点击关闭并清理监听', () => {
+test('筛选集中一行，全选位于首列表头，勾选计数在翻页和筛选后准确清零且不修改线索', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const tr = (zh, en) => locale === 'en' ? en : zh;
+    const records = Array.from({ length:12 }, (_, index) => ({ ...structuredClone(workspaceDesign.sampleProspects[index % 4]), id:`selection-${index}`, status:index % 2 ? 'qualified' : 'new' }));
+    const h = leadPanelHost(records, locale); let tree = h.render();
+    const rows = () => elements(tree).filter(node => node.props['data-lead-id']);
+    const selectedCount = () => text(elements(tree).find(node => node.props.className === 'lm-selected-count'));
+    const expectedCount = count => tr(`已勾选 ${count} 条线索`, `${count} leads selected`);
+    const selectAll = () => elements(elements(tree).find(node => node.type === 'thead')).find(node => node.type === 'input');
+    const checkHeader = (checked, indeterminate) => {
+      const checkbox = selectAll(), node = { indeterminate:false }; checkbox.props.ref(node);
+      assert.equal(checkbox.props.checked, checked); assert.equal(node.indeterminate, indeterminate);
+      assert.equal(checkbox.props['aria-label'], tr('选择当前页全部线索', 'Select all leads on this page'));
+    };
+    const conditions = elements(tree).find(node => node.props.className === 'lm-filter-conditions');
+    const filterRow = elements(conditions).find(node => node.props.className === 'lm-filter-row');
+    assert.equal(elements(filterRow).filter(node => node.type === 'input' || node.type === 'select').length, 6);
+    assert.equal(elements(conditions).filter(node => node.type === 'input' || node.type === 'select').length, 6);
+    assert.ok(elements(filterRow).some(node => node.type === 'button' && text(node) === tr('清除筛选', 'Clear filters')));
+    assert.ok(!elements(tree).some(node => node.props.className === 'lm-status-tabs'));
+    assert.ok(!elements(elements(tree).find(node => node.props.className === 'lm-result-bar')).some(node => node.type === 'input'));
+    assert.equal(selectedCount(), expectedCount(0)); checkHeader(false, false); assert.equal(rows().length, 10);
+
+    elements(rows()[0]).find(node => node.type === 'input').props.onChange(); tree = h.render();
+    assert.equal(selectedCount(), expectedCount(1)); checkHeader(false, true);
+    selectAll().props.onChange({ target:{ checked:true } }); tree = h.render();
+    assert.equal(selectedCount(), expectedCount(10)); checkHeader(true, false);
+    assert.ok(rows().every(row => elements(row).find(node => node.type === 'input').props.checked));
+    elements(rows()[0]).find(node => node.type === 'input').props.onChange(); tree = h.render();
+    assert.equal(selectedCount(), expectedCount(9)); checkHeader(false, true);
+    selectAll().props.onChange({ target:{ checked:false } }); tree = h.render();
+    assert.equal(selectedCount(), expectedCount(0)); checkHeader(false, false);
+    selectAll().props.onChange({ target:{ checked:true } }); tree = h.render();
+    elements(tree).find(node => node.props['aria-label'] === tr('下一页线索', 'Next lead page')).props.onClick(); tree = h.render();
+    assert.equal(rows().length, 2); assert.equal(selectedCount(), expectedCount(0)); checkHeader(false, false);
+    selectAll().props.onChange({ target:{ checked:true } }); tree = h.render(); assert.equal(selectedCount(), expectedCount(2));
+
+    const status = () => elements(tree).find(node => node.type === 'select' && node.props['aria-label'] === tr('筛选线索状态', 'Filter lead status'));
+    assert.equal(elements(status()).filter(node => node.type === 'option').length, 5);
+    status().props.onChange({ target:{ value:'qualified' } }); tree = h.render();
+    assert.equal(rows().length, 6); assert.equal(selectedCount(), expectedCount(0)); checkHeader(false, false);
+    assert.ok(rows().every(row => elements(row).find(node => node.type === 'select').props.value === 'qualified'));
+    selectAll().props.onChange({ target:{ checked:true } }); tree = h.render(); assert.equal(selectedCount(), expectedCount(6));
+    elements(tree).find(node => node.props['aria-label'] === tr('搜索线索', 'Search leads')).props.onChange({ target:{ value:'no-such-lead-123' } }); tree = h.render();
+    assert.equal(rows().length, 0); assert.equal(selectedCount(), expectedCount(0)); assert.ok(elements(tree).some(node => node.props.className === 'lm-fields-trigger'));
+    findButton(tree, tr('清除筛选', 'Clear filters')).props.onClick(); tree = h.render();
+    assert.equal(rows().length, 10); assert.equal(status().props.value, 'all'); assert.equal(selectedCount(), expectedCount(0));
+    assert.deepEqual(h.records(), records); assert.equal(h.updates.length, 0); assert.equal(h.conversions.length, 0);
+  }
+});
+
+test('字段展示位于表格工具栏左侧，下拉中可连续勾选，Esc和外部点击关闭并清理监听', () => {
   for (const locale of ['zh-CN', 'en']) {
     const tr = (zh, en) => locale === 'en' ? en : zh;
     const h = leadPanelHost(workspaceDesign.sampleProspects, locale); let tree = h.render();
     const action = elements(tree).find(node => node.type === 'th' && node.props['data-column-key'] === 'actions');
-    assert.ok(elements(action).some(node => node.props.className === 'lm-fields-trigger'));
+    assert.ok(!elements(action).some(node => node.props.className === 'lm-fields-trigger'));
+    const summary = elements(tree).find(node => node.props.className === 'lm-results-summary');
+    assert.equal(React.Children.toArray(summary.props.children)[0].props.className, 'lm-fields-trigger');
     assert.ok(!elements(elements(tree).find(node => node.props.className === 'lm-filter-conditions')).some(node => node.props.className === 'lm-field-settings'));
-    const trigger = new LeadUiNode(); tree = openLeadFields(h, tree, trigger);
+    const trigger = new LeadUiNode({ top:250, bottom:284, left:410, right:510 }); tree = openLeadFields(h, tree, trigger);
     let bound = bindFieldPopup(tree); assert.equal(bound.popup.props.role, 'dialog');
+    assert.equal(bound.popup.props.style.left, 410);
     assert.equal(elements(bound.popup).filter(node => node.type === 'input').length, 6);
     assert.ok(elements(bound.popup).some(node => node.type === 'input' && node.props.disabled));
     assert.ok(!elements(elements(tree).find(node => node.props.className === 'lm-panel')).some(node => node.props['data-fields-popover']));
@@ -1324,7 +1378,7 @@ test('字段展示位于操作表头右侧，下拉中可连续勾选，Esc和�
 
 test('字段下拉贴合表头并限制在视口内，滚动下拉内容保持打开，页面滚动或缩放关闭', () => {
   const h = leadPanelHost(workspaceDesign.sampleProspects); h.uiWindow.innerWidth = 280; h.uiWindow.innerHeight = 320;
-  let tree = openLeadFields(h, h.render(), new LeadUiNode({ top:290, bottom:318, right:275 }));
+  let tree = openLeadFields(h, h.render(), new LeadUiNode({ top:290, bottom:318, left:255, right:275 }));
   let bound = bindFieldPopup(tree); h.runEffect();
   const style = bound.popup.props.style;
   assert.ok(style.left >= 0 && style.left + style.width <= 280); assert.ok(style.top >= 0 && style.top + style.maxHeight <= 320);
