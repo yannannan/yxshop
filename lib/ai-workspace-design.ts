@@ -1,4 +1,5 @@
 // Local sample data for the interface prototype. No platform or model is called.
+import type { AcquisitionField, AcquisitionExecution } from './ai-leads-design';
 export type WorkspaceView = 'collect' | 'social' | 'marketing' | 'website' | 'leads' | 'customers' | 'history' | 'campaigns' | 'sites' | 'operations' | 'statistics';
 export const workspaceDataMenuOrder = ['leads', 'customers', 'history', 'campaigns', 'sites', 'operations', 'statistics'] as const;
 export type WorkspaceDataView = typeof workspaceDataMenuOrder[number];
@@ -20,6 +21,8 @@ export type ProspectStatus = 'new' | 'qualified' | 'followup' | 'converted';
 export type WorkspaceProspect = {
   id: string; name: string; industry: LocalizedText; region: LocalizedText; platform: string;
   interest: LocalizedText; status: ProspectStatus; score: number; email: string; note: string;
+  avatarUrl?: string; accountId?: string; phone?: string; bio?: LocalizedText; profileUrl?: string;
+  discovery?: { taskId?: number; taskTitle: string; prompt: string; fields: AcquisitionField[]; capturedAt: string; focusProducts?: LocalizedText[]; execution?: AcquisitionExecution };
 };
 export const workspaceAgents = [
   {
@@ -52,12 +55,25 @@ export const workspaceAgents = [
   },
 ] as const;
 
-export const sampleProspects: WorkspaceProspect[] = [
+const baseSampleProspects: WorkspaceProspect[] = [
   { id: 'sample-ev', name: 'Northstar Mobility · 示例', industry: { zh: '电动车', en: 'Electric mobility' }, region: { zh: '东南亚', en: 'Southeast Asia' }, platform: 'Facebook', interest: { zh: '寻找电动车零配件与渠道合作伙伴', en: 'EV components and distribution partnerships' }, status: 'qualified', score: 92, email: 'mobility@example.com', note: '' },
   { id: 'sample-med', name: 'Clearview Medical · 示例', industry: { zh: '眼科设备', en: 'Ophthalmic equipment' }, region: { zh: '中国国内', en: 'China' }, platform: '1688', interest: { zh: '关注眼科诊断设备与供应链合作', en: 'Diagnostic equipment and supply-chain partnerships' }, status: 'new', score: 86, email: 'medical@example.com', note: '' },
   { id: 'sample-trade', name: 'Horizon Trading · 示例', industry: { zh: '国际贸易', en: 'International trade' }, region: { zh: '欧洲', en: 'Europe' }, platform: 'Alibaba.com', interest: { zh: '筛选具有出口经验的制造商', en: 'Discovering manufacturers with export experience' }, status: 'followup', score: 89, email: 'trading@example.com', note: '' },
   { id: 'sample-retail', name: 'Urban Retail · 示例', industry: { zh: '消费零售', en: 'Consumer retail' }, region: { zh: '北美', en: 'North America' }, platform: 'TikTok', interest: { zh: '关注新品内容与品牌分销合作', en: 'Product discovery and brand distribution' }, status: 'new', score: 81, email: 'retail@example.com', note: '' },
 ];
+
+export const sampleProspects: WorkspaceProspect[] = baseSampleProspects.map((record, index) => ({
+  ...record, accountId: `demo_account_00${index + 1}`,
+  bio: [
+    { zh: '面向渠道伙伴提供电动出行产品与配件，关注区域代理合作。', en: 'Electric mobility products and parts for regional distribution partners.' },
+    { zh: '提供眼科诊断设备与医疗器械配套，服务医疗渠道客户。', en: 'Ophthalmic diagnostics and medical equipment for healthcare distributors.' },
+    { zh: '连接工业制造商与海外采购商，拓展进出口业务合作。', en: 'Connecting industrial manufacturers with import and export partners.' },
+    { zh: '分享消费新品和零售趋势，寻找品牌分销与内容合作。', en: 'Consumer product discovery, retail trends and brand distribution partnerships.' },
+  ][index],
+  discovery: { taskTitle: 'Demo discovery', prompt: record.industry.zh + ' / ' + record.industry.en,
+    fields: ['avatar', 'name', 'accountId', 'phone', 'bio', 'email'], capturedAt: `2026-12-01T0${9 - index}:00:00+08:00`,
+    focusProducts: [record.industry], execution: { mode: 'immediate', startTime: '09:00', endTime: '18:00' } },
+}));
 
 export const sampleCustomers: WorkspaceProspect[] = [
   { ...sampleProspects[0], id: 'customer-ev', name: 'Evergreen Distribution · 示例', email: 'evergreen@example.com', status: 'converted', note: '' },

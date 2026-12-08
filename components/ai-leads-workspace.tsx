@@ -48,6 +48,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
   const [selectedTaskId, setSelectedTaskId] = useState<number | string | null>(null);
   const [taskAgent, setTaskAgent] = useState('all'), [taskSearch, setTaskSearch] = useState(''), [taskStatus, setTaskStatus] = useState('all');
   const [run, setRun] = useState<{ draft: AcquisitionDraft; stage: number } | null>(null);
+  const acquisitionSequence = useRef(0);
   const [configurationStep, setConfigurationStep] = useState(0);
   const [attempted, setAttempted] = useState(false), [touched, setTouched] = useState<number[]>([]);
   const [leads, setLeads] = useState<WorkspaceProspect[]>(sampleProspects);
@@ -134,10 +135,10 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     if (!run) return;
     const timer = window.setTimeout(() => {
       if (run.stage < 3) { setRun({ ...run, stage: run.stage + 1 }); return; }
-      const next = run.draft;
+      const next = run.draft, taskId = ++acquisitionSequence.current, capturedAt = new Date().toISOString();
       const label = (zh: string, en: string) => locale === 'en' ? en : zh;
       setPreview(next); setRun(null);
-      setHistory(current => [{ id: (current[0]?.id || 0) + 1, agent: 'collect' as const, updatedAt: Date.now(), draft: next, leadCount: Math.min(next.platforms.length, 3), time: new Date().toLocaleString(locale, { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }, ...current]);
+      setHistory(current => [{ id: taskId, agent: 'collect' as const, updatedAt: Date.now(), draft: next, leadCount: Math.min(next.platforms.length, 3), time: new Date().toLocaleString(locale, { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }, ...current]);
       // The UI demonstration creates local sample records only, after its final stage.
       setLeads(current => {
         const sequence = current.filter(lead => lead.id.startsWith('preview-')).reduce((max, lead) => Math.max(max, Number(lead.id.split('-')[1]) || 0), 0) + 1;
@@ -146,6 +147,9 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
           industry: { zh: summarizeAcquisitionPrompt(next.keyword, 80), en: summarizeAcquisitionPrompt(next.keyword, 80) }, region: { zh: platform.region === 'china' ? '中国国内' : '国际市场', en: platform.region === 'china' ? 'China' : 'International' },
           platform: platform.en, interest: { zh: next.marketing || '业务方向待补充', en: next.marketing || 'Business focus not specified' },
           status: 'new', score: 0, email: next.fields.includes('email') ? 'preview-' + sequence + '-' + index + '@example.com' : '', note: '',
+          accountId: next.fields.includes('accountId') ? `demo_${platform.id}_${sequence}` : undefined,
+          bio: next.fields.includes('bio') ? { zh: '企业主页介绍示例：' + summarizeAcquisitionPrompt(next.keyword, 120), en: 'Sample business profile: ' + summarizeAcquisitionPrompt(next.keyword, 120) } : undefined,
+          discovery: { taskId, taskTitle: summarizeAcquisitionPrompt(next.keyword, 64), prompt: next.keyword, fields: [...next.fields], capturedAt, focusProducts: next.focusProducts?.map(product => ({ zh: product.zh, en: product.en })), execution: { ...(next.execution || defaultAcquisitionExecution) } },
         }));
         return [...added, ...current].slice(0, 64);
       });
@@ -422,7 +426,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
       <div hidden={view !== 'social'}><WorkspaceSocialPanel onTask={recordStudioTask} /></div>
       <div hidden={view !== 'marketing'}><WorkspaceMarketingPanel customers={customers} onTask={recordStudioTask} /></div>
       <div hidden={view !== 'website'}><WorkspaceWebsitePanel onTask={recordStudioTask} /></div>
-      <div hidden={view !== 'leads'}><WorkspaceDataPanel kind="leads" records={leads} onUpdate={updateLead} onConvert={convertToCustomer} /></div>
+      <div hidden={view !== 'leads'}><WorkspaceDataPanel kind="leads" records={leads} onUpdate={updateLead} onConvert={convertToCustomer} onOpenTask={taskId => { selectView('history'); setSelectedTaskId(taskId); }} /></div>
       <div hidden={view !== 'customers'}><WorkspaceDataPanel kind="customers" records={customers} onUpdate={updateCustomer} /></div>
       {(addingFocus || managingFocus) && <dialog ref={focusDialog} id={`${id}-focus-dialog`} className="al-focus-dialog" aria-labelledby={`${id}-focus-title`} onCancel={cancelFocus} onClick={event => {
         if (event.target !== event.currentTarget) return;

@@ -3,9 +3,13 @@ import { useId, useState } from 'react';
 import { useI18n } from './language-provider';
 import { filterProspects, type ProspectStatus, type WorkspaceProspect } from '../lib/ai-workspace-design';
 import { WorkspaceDialog, WorkspaceIcon, WorkspaceStats } from './ai-workspace-ui';
+import { WorkspaceLeadsPanel } from './ai-workspace-leads';
 
-type Props = { kind: 'leads' | 'customers'; records: WorkspaceProspect[]; onUpdate: (record: WorkspaceProspect) => void; onConvert?: (record: WorkspaceProspect) => void };
-export function WorkspaceDataPanel({ kind, records, onUpdate, onConvert }: Props) {
+type Props = { kind: 'leads' | 'customers'; records: WorkspaceProspect[]; onUpdate: (record: WorkspaceProspect) => void; onConvert?: (record: WorkspaceProspect) => void; onOpenTask?: (id: number) => void };
+export function WorkspaceDataPanel(props: Props) {
+  return props.kind === 'leads' ? <WorkspaceLeadsPanel records={props.records} onUpdate={props.onUpdate} onConvert={props.onConvert} onOpenTask={props.onOpenTask} /> : <WorkspaceCustomerPanel {...props} />;
+}
+function WorkspaceCustomerPanel({ kind, records, onUpdate, onConvert }: Props) {
   const { locale } = useI18n(), id = useId(), tx = (zh: string, en: string) => locale === 'en' ? en : zh;
   const customers = kind === 'customers';
   const [search, setSearch] = useState(''), [status, setStatus] = useState('all'), [mode, setMode] = useState('cards');

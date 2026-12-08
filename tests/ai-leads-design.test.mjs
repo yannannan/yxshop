@@ -9,6 +9,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as design from '../lib/ai-leads-design.ts';
 import * as workspaceDesign from '../lib/ai-workspace-design.ts';
+import * as leadManagement from '../lib/ai-lead-management.ts';
 import * as tools from '../lib/tool-services.ts';
 import * as homepage from '../lib/homepage-display.ts';
 import * as logos from '../lib/tool-logos.ts';
@@ -25,7 +26,8 @@ function load(file, mocks = {}, globals = {}) {
     ...globals,
     require(name) { if (name in mocks) return mocks[name];
       if (['react', 'react/jsx-runtime', '@heroicons/react/24/outline'].includes(name)) return require(name);
-      if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio', './ai-acquisition-flow'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
+      if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio', './ai-acquisition-flow', './ai-workspace-leads'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
+      if (name === '../lib/ai-lead-management') return leadManagement;
       throw Error(`Unexpected import ${name}`);
     },
   });
@@ -63,6 +65,15 @@ function studioHost(name, props = {}, locale = 'zh-CN') {
   };
   const component = load('../components/ai-workspace-studio.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-workspace-design': workspaceDesign })[name];
   return { render() { cursor = 0; return component(props); } };
+}
+function leadPanelHost(initialRecords, locale = 'zh-CN') {
+  const slots = [], updates = [], conversions = [], tasks = []; let cursor = 0, records = structuredClone(initialRecords);
+  const react = { ...React, useId: () => 'lead-panel', useEffect() {},
+    useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; },
+  };
+  const component = load('../components/ai-workspace-leads.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design }).WorkspaceLeadsPanel;
+  return { records: () => records, updates, conversions, tasks, render() { cursor = 0; return component({ records, onUpdate(record) { updates.push(record); records = records.map(value => value.id === record.id ? record : value); }, onConvert(record) { conversions.push(record.id); records = records.map(value => value.id === record.id ? { ...record, status: 'converted' } : value); }, onOpenTask: id => tasks.push(id) }); } };
 }
 const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
@@ -655,6 +666,74 @@ test('鼠标和触控拖动有浮层和目标反馈，松开才排序，取消�
   elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'agents').props.onClick(); tree = h.render();
   elements(tree).find(node => node.props.role === 'tab' && node.props['data-sidebar-section'] === 'data').props.onClick(); tree = h.render();
   assert.deepEqual(order(), committed); assert.equal(nav().props['data-editing'], false);
+});
+
+test('线索管理四色统计、组合筛选与六项字段展示，中英文详情包含策略和来源任务', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const tr = (zh, en) => locale === 'en' ? en : zh;
+    const records = workspaceDesign.sampleProspects.map((record, index) => ({ ...record, discovery: { ...record.discovery, taskId: index % 2 + 1, taskTitle: '渠道任务' + (index % 2 + 1), prompt: '完整提示词\n' + record.discovery.prompt } }));
+    const h = leadPanelHost(records, locale); let tree = h.render();
+    const rows = () => elements(tree).filter(node => node.type === 'tr' && node.props['data-lead-id']);
+    const metric = tone => elements(tree).find(node => node.props.className === 'lm-metric' && node.props['data-tone'] === tone);
+    assert.deepEqual(['blue', 'green', 'amber', 'violet'].map(tone => text(elements(metric(tone)).find(node => node.type === 'strong'))), ['4', '3', '1', '4']);
+    assert.equal(rows().length, 4); metric('green').props.onClick(); tree = h.render(); assert.equal(rows().length, 3);
+    findButton(tree, tr('清除筛选', 'Clear filters')).props.onClick(); tree = h.render();
+    elements(tree).find(node => node.props['aria-label'] === tr('搜索线索', 'Search leads')).props.onChange({ target: { value: 'DEMO_ACCOUNT_001' } }); tree = h.render(); assert.equal(rows().length, 1);
+    elements(tree).find(node => node.props['aria-label'] === tr('筛选来源平台', 'Filter source platform')).props.onChange({ target: { value: '1688' } }); tree = h.render(); assert.equal(rows().length, 0);
+    findButton(tree, tr('重置筛选', 'Reset filters')).props.onClick(); tree = h.render(); assert.equal(rows().length, 4);
+    elements(tree).find(node => node.props['aria-label'] === tr('筛选来源任务', 'Filter source task')).props.onChange({ target: { value: 'task:2' } }); tree = h.render(); assert.equal(rows().length, 2);
+    findButton(tree, tr('清除筛选', 'Clear filters')).props.onClick(); tree = h.render();
+    elements(tree).find(node => node.props.className === 'lm-button' && node.props['aria-expanded'] === false).props.onClick(); tree = h.render();
+    const settings = elements(tree).find(node => node.props.className === 'lm-field-settings'); assert.equal(elements(settings).filter(node => node.type === 'input').length, 6);
+    const emailLabel = elements(settings).find(node => node.type === 'label' && text(node) === tr('邮箱', 'Email'));
+    elements(emailLabel).find(node => node.type === 'input').props.onChange(); tree = h.render();
+    assert.ok(!text(elements(tree).find(node => node.type === 'table')).includes('mobility@example.com'));
+    assert.ok(elements(settings).some(node => node.type === 'input' && node.props.disabled));
+    findButton(tree, tr('查看详情', 'View details')).props.onClick(); tree = h.render();
+    const fields = elements(tree).filter(node => node.props['data-field']); assert.equal(fields.length, 6);
+    assert.equal(elements(fields.find(node => node.props['data-field'] === 'phone')).find(node => node.type === 'dd').props['data-field-state'], 'missing');
+    elements(elements(tree).find(node => node.type.name === 'WorkspaceDialog')).find(node => node.props.className === 'lm-task-link').props.onClick(); tree = h.render(); assert.deepEqual(h.tasks, [1]);
+    assert.ok(!elements(tree).some(node => node.type.name === 'WorkspaceDialog'));
+    findButton(tree, tr('查看详情', 'View details')).props.onClick(); tree = h.render(); findButton(tree, tr('匹配与策略', 'Fit and strategy')).props.onClick(); tree = h.render();
+    assert.ok(text(elements(tree).find(node => node.props.className === 'lm-strategy-detail')).includes(records[0].discovery.prompt));
+    elements(tree).find(node => node.type === 'textarea').props.onChange({ target: { value: '下周确认渠道合作' } }); tree = h.render(); submit(tree); tree = h.render();
+    assert.equal(h.records()[0].note, '下周确认渠道合作'); assert.ok(text(elements(tree).find(node => node.props.className === 'lm-notice')).includes(tr('跟进备注已保存', 'Follow-up note saved')));
+  }
+});
+
+test('线索分页与批量操作只处理当前页，筛选清空选择，转客户保留已挖掘资料', () => {
+  const records = Array.from({ length: 27 }, (_, index) => ({ ...workspaceDesign.sampleProspects[index % 4], id: 'lead-' + index, name: '演示企业 ' + index, status: index === 0 ? 'converted' : 'new' }));
+  const h = leadPanelHost(records); let tree = h.render();
+  const rows = () => elements(tree).filter(node => node.type === 'tr' && node.props['data-lead-id']);
+  const selectAll = () => elements(tree).find(node => node.props['aria-label'] === '选择当前页全部线索');
+  assert.equal(rows().length, 10); selectAll().props.onChange({ target: { checked: true } }); tree = h.render();
+  findButton(tree, '加入待跟进').props.onClick(); tree = h.render();
+  assert.equal(h.updates.length, 9); assert.equal(h.records()[0].status, 'converted'); assert.ok(!elements(tree).some(node => node.props.className === 'lm-batch-bar'));
+  findButton(tree, '查看详情').props.onClick(); tree = h.render();
+  const dialog = elements(tree).find(node => node.type.name === 'WorkspaceDialog'); dialog.props.onClose(); tree = h.render();
+  elements(tree).find(node => node.props['aria-label'] === '下一页线索').props.onClick(); tree = h.render(); assert.equal(rows().length, 10);
+  selectAll().props.onChange({ target: { checked: true } }); tree = h.render();
+  elements(tree).find(node => node.props['aria-label'] === '筛选来源平台').props.onChange({ target: { value: 'Facebook' } }); tree = h.render();
+  assert.ok(!elements(tree).some(node => node.props.className === 'lm-batch-bar'));
+  findButton(tree, '清除筛选').props.onClick(); tree = h.render();
+  elements(tree).find(node => node.props['aria-label'] === '每页线索数量').props.onChange({ target: { value: '20' } }); tree = h.render(); assert.equal(rows().length, 20);
+  elements(tree).find(node => node.props['aria-label'] === '下一页线索').props.onClick(); tree = h.render(); assert.equal(rows().length, 7);
+  const first = rows()[0], recordId = first.props['data-lead-id']; findButton(first, '转为客户').props.onClick(); tree = h.render();
+  assert.deepEqual(h.conversions, [recordId]); assert.equal(h.records().find(record => record.id === recordId).status, 'converted');
+  assert.ok(h.records().find(record => record.id === recordId).accountId);
+  assert.equal(elements(rows()[0]).find(node => node.type === 'select').props.disabled, true);
+});
+
+test('完成挖掘保留每条线索的任务、提示词与精度配置，并可从线索来源返回对应任务详情', () => {
+  const h = host(); let tree = h.render(); change(tree, 'keyword', '电动车\n寻找海外经销商'); tree = h.render(); submit(tree); tree = h.render(); tree = h.finishPreview();
+  const panel = elements(tree).find(node => node.props.kind === 'leads');
+  const added = panel.props.records.filter(record => record.id.startsWith('preview-'));
+  assert.equal(added.length, 3); assert.ok(added.every(record => record.discovery.taskId === 1 && record.discovery.prompt === '电动车\n寻找海外经销商'));
+  assert.deepEqual(Array.from(added[0].discovery.fields), ['avatar', 'name']);
+  assert.equal(leadManagement.leadFieldState(added[0], 'email').state, 'unselected');
+  assert.equal(leadManagement.leadFieldState(added[0], 'avatar').state, 'missing');
+  panel.props.onOpenTask(1); tree = h.render(); assert.ok(elements(tree).some(node => node.props.className === 'al-panel al-task-detail'));
+  assert.ok(text(elements(tree).find(node => node.props.className === 'al-panel al-task-detail')).includes('电动车\n寻找海外经销商'));
 });
 
 test('左侧页签支持方向键、Home与End切换并同步焦点和选中状态', () => {

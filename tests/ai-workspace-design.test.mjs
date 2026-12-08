@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertProspect, filterProspects, sampleCustomers, sampleProspects, websitePreview, workspaceDataMenuOrder, reorderWorkspaceDataMenu } from '../lib/ai-workspace-design.ts';
+import { defaultLeadFilters, filterManagedLeads, leadFieldState, leadFieldCoverage, managedLeadCounts } from '../lib/ai-lead-management.ts';
+
+test('AI线索筛选组合任务、平台、状态与提示词，字段区分未获取和未勾选，不改写原数据', () => {
+  const first = { ...sampleProspects[0], score: 0, email: '', discovery: { ...sampleProspects[0].discovery, taskId: 7, prompt: '高精度渠道搜索', fields: ['name', 'phone'] } };
+  const records = [first, ...sampleProspects.slice(1)], original = structuredClone(records);
+  assert.equal(leadFieldState(first, 'phone').state, 'missing'); assert.equal(leadFieldState(first, 'email').state, 'unselected');
+  assert.deepEqual(leadFieldCoverage(first), { available: 1, requested: 2 });
+  assert.equal(filterManagedLeads(records, { ...defaultLeadFilters, search: '高精度', task: 'task:7', platform: 'Facebook' }, 'zh-CN').length, 1);
+  assert.equal(filterManagedLeads(records, { ...defaultLeadFilters, task: 'task:7', segment: 'contactable' }, 'en').length, 0);
+  assert.equal(filterManagedLeads(records, { ...defaultLeadFilters, search: 'DEMO_ACCOUNT_002' }, 'en').length, 1);
+  assert.equal(filterManagedLeads(records, { ...defaultLeadFilters, search: '北美' }, 'en').length, 1);
+  assert.equal(filterManagedLeads(records, { ...defaultLeadFilters, sort: 'score' }, 'en').at(-1).id, first.id);
+  assert.equal(managedLeadCounts(records).contactable, 3); assert.equal(managedLeadCounts(records).priority, 3);
+  assert.deepEqual(records, original);
+});
 
 test('菜单排序移动目标位置并保留全部菜单，不改写原数组，未知菜单不影响顺序', () => {
   const original = [...workspaceDataMenuOrder];
