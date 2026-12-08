@@ -100,7 +100,7 @@ for (const spec of ${JSON.stringify(paths)}) {
   const serviceDetail = path.startsWith('/service/') ? { text: $('.technical-provider-detail-layout').text(), images: $('img[src^="/technical-services/"]').map((_, image) => $(image).attr('src')).get() } : undefined;
   metadata.push({ path, serviceDetail, title: $('head title').text(), description: $('head meta[name="description"]').attr('content'), keywords: $('head meta[name="keywords"]').attr('content'), robots: $('head meta[name="robots"]').attr('content'), canonical: $('head link[rel="canonical"]').attr('href'), descriptionCount: $('head meta[name="description"]').length, keywordsCount: $('head meta[name="keywords"]').length, ogDescription: $('head meta[property="og:description"]').attr('content'), twitterDescription: $('head meta[name="twitter:description"]').attr('content') });
   const mobileAccessCount = (html.match(/data-mobile-access="true"/g) || []).length;
-  const portal = { workspaceDataMenus: $('.ag-data-nav>button').map((_, button) => $(button).attr('aria-label')).get(), supportWidgetCount: $('.site-support-widget').length, oldSupportCount: $('.service-widget,.hp-support-button,.hp-support-dialog,.site-footer-dialog').length, siteStyle: $('body').attr('data-site-style'), directoryBreadcrumb: $('.tool-directory-breadcrumb').length > 0, toolLogos: $('.tool-entry-logo img').map((_,img) => $(img).attr('src')).get(), siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
+  const portal = { favicons: $('head link[rel="icon"]').map((_, link) => $(link).attr('href')).get(), appleIcon: $('head link[rel="apple-touch-icon"]').attr('href'), workspaceDataMenus: $('.ag-data-nav>button').map((_, button) => $(button).attr('aria-label')).get(), supportWidgetCount: $('.site-support-widget').length, oldSupportCount: $('.service-widget,.hp-support-button,.hp-support-dialog,.site-footer-dialog').length, siteStyle: $('body').attr('data-site-style'), directoryBreadcrumb: $('.tool-directory-breadcrumb').length > 0, toolLogos: $('.tool-entry-logo img').map((_,img) => $(img).attr('src')).get(), siteWorkspace: $('.seo-workspace').length === 1, hasOperationsGate: $('.ai-channel-note').length > 0, isPortal: $('.home-portal').length === 1, entryHrefs: $('a.hp-entry').map((_, link) => $(link).attr('href')).get(), optimizedIcons: $('.hp-entry source[type="image/webp"]').map((_, source) => $(source).attr('srcset')).get(), mainHeading: $('h1').first().text() };
   const stampSidebar = path.startsWith('/tools/stamp-maker.html') ? html.match(/<aside class="ds-sidebar">.*?<\\/aside>/s)?.[0] || '' : '';
   const stampMenu = [...stampSidebar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>.*?<span>([^<]+)<\\/span><\\/button>/gs)].map(match => match.slice(1));
   if (path === '/tools/document-signature.html' || path === '/tools/handprint-maker.html') {
@@ -266,6 +266,31 @@ test('我的AI任务与四个新增数据菜单在生产中英文入口可直接
       for (const [, zh, en] of views) assert.ok(page.workspaceDataMenus.includes(locale === 'en' ? en : zh));
       assert.equal(page.supportWidgetCount, 1);
     });
+  }
+});
+
+test('全站页面包含品牌favicon引用，多尺寸ICO和手机图标完整随发布包交付', { skip: needsBuild }, async () => {
+  for (const name of ['favicon.ico', 'favicon-32x32.png', 'apple-touch-icon.png', 'favicon.svg']) {
+    assert.deepEqual(readFileSync(new URL('../dist/client/' + name, import.meta.url)), readFileSync(new URL('../public/' + name, import.meta.url)));
+  }
+  const ico = readFileSync(new URL('../public/favicon.ico', import.meta.url));
+  assert.equal(ico.readUInt16LE(0), 0); assert.equal(ico.readUInt16LE(2), 1); assert.equal(ico.readUInt16LE(4), 4);
+  for (const [index, size] of [16, 32, 48, 256].entries()) {
+    const entry = 6 + index * 16, offset = ico.readUInt32LE(entry + 12), length = ico.readUInt32LE(entry + 8);
+    assert.equal(ico[entry] || 256, size); assert.equal(ico[entry + 1] || 256, size); assert.ok(offset + length <= ico.length);
+    assert.equal(ico.toString('ascii', offset + 1, offset + 4), 'PNG');
+    assert.equal(ico.readUInt32BE(offset + 16), size); assert.equal(ico.readUInt32BE(offset + 20), size);
+  }
+  for (const [name, size] of [['favicon-32x32.png', 32], ['apple-touch-icon.png', 180]]) {
+    const png = readFileSync(new URL('../public/' + name, import.meta.url));
+    assert.equal(png.readUInt32BE(16), size); assert.equal(png.readUInt32BE(20), size);
+  }
+  const result = await renderPages(['/?homeVersion=classic', '/?homeVersion=tech', '/tools', '/tools/image-processor.html', '/ai-leads', { path: '/ai-leads/workspace', authenticated: true }, '/account', '/admin', { path: '/tools', locale: 'en' }]);
+  assert.deepEqual(result.errors, []);
+  for (const page of result.pages) {
+    assert.equal(page.status, 200, page.path);
+    assert.deepEqual(page.favicons, ['/favicon.ico?v=yxstar-1', '/favicon-32x32.png?v=yxstar-1'], page.path);
+    assert.equal(page.appleIcon, '/apple-touch-icon.png?v=yxstar-1', page.path);
   }
 });
 

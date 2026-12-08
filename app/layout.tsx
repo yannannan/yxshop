@@ -46,5 +46,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [{ locale }, requestHeaders, settings] = await Promise.all([getI18n(), headers(), getHomepageDisplay()]);
   const preview = parseSiteStyle(requestHeaders.get('x-yx-style-preview'));
   const style = preview || settings.style || 'tech';
-  return <html lang={locale}><head><meta name="360-site-verification" content="b6dd3d317ec534cc6cb550f99f5158dc" /><script async src="https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA" data-exclude-path="/admin" /></head><body data-site-style={style}><SiteStyleProvider initialStyle={style} initialTechLogos={settings.techToolLogos} preview={preview}><LanguageProvider locale={locale}><ToolActivity />{children}<SiteFooter branding={settings.content?.tech.footer} contact={settings.footer} support={settings.content?.[style].support} /><MobileAccess /></LanguageProvider></SiteStyleProvider></body></html>;
+  return <html lang={locale}><head>
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 256x256" href="/favicon.ico?v=yxstar-1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=yxstar-1" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=yxstar-1" />
+    <meta name="360-site-verification" content="b6dd3d317ec534cc6cb550f99f5158dc" /><script async src="https://www.yxstar.shop/s/RDYfVdtkRd-iXLHGxvrdEA" data-exclude-path="/admin" />
+  </head><body data-site-style={style}><SiteStyleProvider initialStyle={style} initialTechLogos={settings.techToolLogos} preview={preview}><LanguageProvider locale={locale}><ToolActivity />{children}<SiteFooter branding={settings.content?.tech.footer} contact={settings.footer} support={settings.content?.[style].support} /><MobileAccess /></LanguageProvider></SiteStyleProvider></body></html>;
 }
