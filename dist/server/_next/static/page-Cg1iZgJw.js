@@ -1,1 +1,0 @@
-import{z as e}from"../../index.js";var t=e(()=>{throw Error(`Unexpectedly client reference export 'default' is called on server`)},`37c4273167e3`,`default`);export{t as default};
