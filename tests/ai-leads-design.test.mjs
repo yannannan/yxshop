@@ -1204,3 +1204,62 @@ test('线索表格保留完整资料和行标题，隐藏字段同步收窄表�
     assert.ok(elements(tree).some(node => node.props['data-field'] === 'bio'));
   }
 });
+
+function columnSizingHarness(h) {
+  let tree = h.render(), captured = false, captureId = null;
+  const measured = {};
+  const columns = () => elements(tree).filter(node => node.type === 'col' && node.props['data-column-key']);
+  const handle = key => elements(elements(tree).find(node => node.type === 'th' && node.props['data-column-key'] === key)).find(node => node.props.role === 'separator');
+  const width = key => columns().find(node => node.props['data-column-key'] === key)?.props.style.width;
+  const target = { focus() {}, closest() { return { querySelectorAll() { return columns().map(column => ({ dataset: { columnKey: column.props['data-column-key'] }, getBoundingClientRect() { return { width: measured[column.props['data-column-key']] ?? column.props.style.width }; } })); } }; }, setPointerCapture(id) { captured = true; captureId = id; }, hasPointerCapture(id) { return captured && id === captureId; }, releasePointerCapture() { captured = false; } };
+  const pointer = (pointerId, clientX, extra = {}) => ({ pointerId, clientX, button: 0, isPrimary: true, currentTarget: target, preventDefault() {}, ...extra });
+  return { handle, width, measured, pointer, captured: () => captured, tree: () => tree, render() { tree = h.render(); return tree; }, key(key, column, shiftKey = false) { let prevented = false; handle(column).props.onKeyDown({ key, shiftKey, currentTarget: target, preventDefault() { prevented = true; }, stopPropagation() {} }); this.render(); return prevented; } };
+}
+
+test('表头拖动按实际列宽起算，支持范围限制、取消及丢失捕获，拖动不改写线索', () => {
+  const h = leadPanelHost(workspaceDesign.sampleProspects), r = columnSizingHarness(h), original = structuredClone(h.records());
+  const rootChildren = React.Children.toArray(r.tree().props.children);
+  assert.equal(rootChildren[0].props.className, 'lm-metrics'); assert.equal(rootChildren[1].props.className, 'lm-panel');
+  r.handle('account').props.onPointerDown(r.pointer(1, 100, { button: 2 })); r.render(); assert.equal(r.captured(), false);
+  r.measured.account = 260;
+  r.handle('account').props.onPointerDown(r.pointer(1, 100)); r.render(); assert.equal(r.captured(), true); assert.equal(r.width('account'), 260);
+  delete r.measured.account;
+  r.handle('account').props.onPointerMove(r.pointer(2, 300)); r.render(); assert.equal(r.width('account'), 260);
+  r.handle('account').props.onPointerMove(r.pointer(1, 160)); r.render(); assert.equal(r.width('account'), 320);
+  assert.equal(r.handle('account').props['aria-valuenow'], 320);
+  r.handle('account').props.onPointerMove(r.pointer(1, 9999)); r.render(); assert.equal(r.width('account'), r.handle('account').props['aria-valuemax']);
+  r.handle('account').props.onPointerUp(r.pointer(1, 160)); r.render(); assert.equal(r.width('account'), 320); assert.equal(r.captured(), false);
+  r.handle('account').props.onLostPointerCapture(r.pointer(1, 160)); r.render(); assert.equal(r.width('account'), 320);
+  r.handle('account').props.onPointerDown(r.pointer(3, 100)); r.render(); r.handle('account').props.onPointerMove(r.pointer(3, -999)); r.render();
+  assert.equal(r.width('account'), r.handle('account').props['aria-valuemin']);
+  r.handle('account').props.onPointerCancel(r.pointer(3, -999)); r.render(); assert.equal(r.width('account'), 320); assert.equal(r.captured(), false);
+  r.handle('account').props.onPointerDown(r.pointer(4, 100)); r.render(); r.handle('account').props.onPointerMove(r.pointer(4, 180)); r.render();
+  assert.equal(r.width('account'), 400); assert.equal(r.key('Escape', 'account'), true); assert.equal(r.width('account'), 320);
+  r.handle('account').props.onPointerDown(r.pointer(5, 100)); r.render(); r.handle('account').props.onPointerMove(r.pointer(5, 180)); r.render();
+  r.handle('account').props.onLostPointerCapture(r.pointer(5, 180)); r.render(); assert.equal(r.width('account'), 320);
+  assert.deepEqual(h.records(), original); assert.equal(h.updates.length, 0); assert.equal(h.conversions.length, 0);
+});
+
+test('列宽可用键盘微调、双击及按钮恢复，筛选和字段隐藏不丢失已调宽度', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const tr = (zh, en) => locale === 'en' ? en : zh;
+    const h = leadPanelHost(workspaceDesign.sampleProspects, locale), r = columnSizingHarness(h);
+    assert.equal(findButton(r.tree(), tr('恢复列宽', 'Reset widths')).props.disabled, true);
+    assert.equal(r.handle('notes').props['aria-controls'], elements(r.tree()).find(node => node.type === 'table').props.id);
+    assert.equal(r.key('ArrowRight', 'account'), true); assert.equal(r.width('account'), 246);
+    r.key('ArrowRight', 'notes'); assert.equal(r.width('notes'), 316);
+    r.key('ArrowRight', 'notes', true); assert.equal(r.width('notes'), 364);
+    r.key('Home', 'notes'); assert.equal(r.width('notes'), r.handle('notes').props['aria-valuemin']);
+    r.key('End', 'notes'); assert.equal(r.width('notes'), r.handle('notes').props['aria-valuemax']);
+    r.key('ArrowRight', 'notes'); assert.equal(r.width('notes'), r.handle('notes').props['aria-valuemax']);
+    r.handle('notes').props.onDoubleClick(r.pointer(9, 0)); r.render(); assert.equal(r.width('notes'), 300); assert.equal(r.width('account'), 246);
+    r.key('ArrowRight', 'notes');
+    const settings = elements(r.tree()).find(node => node.props.className === 'lm-field-settings');
+    const bio = elements(settings).find(node => node.type === 'label' && text(node) === tr('主页介绍', 'Profile bio'));
+    elements(bio).find(node => node.type === 'input').props.onChange(); r.render(); assert.equal(r.width('bio'), undefined); assert.equal(r.width('notes'), 316);
+    findButton(r.tree(), tr('清除筛选', 'Clear filters')).props.onClick(); r.render(); assert.equal(r.width('notes'), 316);
+    findButton(r.tree(), tr('恢复列宽', 'Reset widths')).props.onClick(); r.render();
+    assert.equal(r.width('account'), 230); assert.equal(r.width('notes'), 300); assert.equal(r.width('bio'), undefined);
+    assert.equal(findButton(r.tree(), tr('恢复列宽', 'Reset widths')).props.disabled, true);
+  }
+});
