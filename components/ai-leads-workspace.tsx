@@ -6,6 +6,7 @@ import { useI18n } from './language-provider';
 import { acquisitionDraftError, acquisitionDraftIssues, acquisitionStepAtPosition, acquisitionFields, acquisitionPlatforms, acquisitionQuantities, acquisitionPromptMaxLength, defaultAcquisitionExecution, acquisitionExecutionSummary, summarizeAcquisitionPrompt, type AcquisitionDraft, type AcquisitionExecution, type AcquisitionField, type AcquisitionIssueKey, type AcquisitionPlatform } from '../lib/ai-leads-design';
 import { convertProspect, sampleCustomers, sampleProspects, workspaceAgents, workspaceDataMenuOrder, reorderWorkspaceDataMenu, type WorkspaceDataView, type WorkspaceProspect, type WorkspaceView, type StudioTaskInput, type StudioTaskRecord, type WorkspaceTaskStatus } from '../lib/ai-workspace-design';
 import { WorkspaceAgentAvatar, WorkspaceIcon, WorkspaceStats } from './ai-workspace-ui';
+import { demoLeadAnnotation } from '../lib/ai-lead-management';
 import { WorkspaceDataPanel } from './ai-workspace-data';
 import { WorkspaceMarketingPanel, WorkspaceSocialPanel, WorkspaceWebsitePanel } from './ai-workspace-studio';
 import { AcquisitionFlow } from './ai-acquisition-flow';
@@ -135,7 +136,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     if (!run) return;
     const timer = window.setTimeout(() => {
       if (run.stage < 3) { setRun({ ...run, stage: run.stage + 1 }); return; }
-      const next = run.draft, taskId = ++acquisitionSequence.current, capturedAt = new Date().toISOString();
+      const next = run.draft, taskId = ++acquisitionSequence.current, capturedAt = new Date().toISOString(), createdAt = new Date().toISOString();
       const label = (zh: string, en: string) => locale === 'en' ? en : zh;
       setPreview(next); setRun(null);
       setHistory(current => [{ id: taskId, agent: 'collect' as const, updatedAt: Date.now(), draft: next, leadCount: Math.min(next.platforms.length, 3), time: new Date().toLocaleString(locale, { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }, ...current]);
@@ -146,6 +147,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
           id: 'preview-' + sequence + '-' + platform.id, name: label(`企业线索示例 ${index + 1}`, `Sample business lead ${index + 1}`),
           industry: { zh: summarizeAcquisitionPrompt(next.keyword, 80), en: summarizeAcquisitionPrompt(next.keyword, 80) }, region: { zh: platform.region === 'china' ? '中国国内' : '国际市场', en: platform.region === 'china' ? 'China' : 'International' },
           platform: platform.en, interest: { zh: next.marketing || '业务方向待补充', en: next.marketing || 'Business focus not specified' },
+          ...demoLeadAnnotation(platform.en, next.keyword, next.focusProducts), minedAt: capturedAt, createdAt,
           status: 'new', score: 0, email: next.fields.includes('email') ? 'preview-' + sequence + '-' + index + '@example.com' : '', note: '',
           accountId: next.fields.includes('accountId') ? `demo_${platform.id}_${sequence}` : undefined,
           bio: next.fields.includes('bio') ? { zh: '企业主页介绍示例：' + summarizeAcquisitionPrompt(next.keyword, 120), en: 'Sample business profile: ' + summarizeAcquisitionPrompt(next.keyword, 120) } : undefined,
@@ -351,7 +353,7 @@ export function AiLeadsWorkspace({ initialView = 'collect' }: { initialView?: Wo
     {menuDragPreview && draggedMenuItem && <div className="ag-data-drag-preview" aria-hidden="true" style={{ left: menuDragPreview.left, top: menuDragPreview.top, width: menuDragPreview.width, height: menuDragPreview.height }}><span className="ag-data-menu-icon">{draggedMenuItem.icon}</span><strong>{draggedMenuItem.label}</strong><small>{draggedMenuItem.count}</small></div>}
     <main className="al-workspace-main ag-main" id={`${id}-workspace`} data-workspace-view={view}>
       {view === 'collect' && <AcquisitionFlow draft={draft} preview={preview} stage={run?.stage ?? null} activeStep={configurationStep} locale={locale} onStop={() => setRun(null)} onOpenTasks={() => selectView('history')} issues={stepIssues} flowId={`${id}-flow`} />}
-      <div className="ag-workspace-intro"><header className="al-workspace-heading ag-workspace-heading"><div><span className="ag-eyebrow">{sidebarSection === 'data' ? 'PLATFORM DATA' : 'AGENT WORKSPACE'}</span><h1>{heading}</h1><p>{description}</p></div><span className="ag-badge ag-preview-badge">{tx('交互设计预览', 'Interactive prototype')}</span></header>
+      <div className="ag-workspace-intro"><header className="al-workspace-heading ag-workspace-heading"><div><span className="ag-eyebrow">{sidebarSection === 'data' ? 'PLATFORM DATA' : 'AGENT WORKSPACE'}</span><h1>{heading}</h1>{view !== 'leads' && <p>{description}</p>}</div><span className="ag-badge ag-preview-badge">{tx('交互设计预览', 'Interactive prototype')}</span></header>
       </div>
       {view === 'collect' && <div className="al-conditions-layout"><form className="al-panel al-conditions" noValidate onSubmit={submit} aria-busy={Boolean(run)} aria-labelledby={`${id}-conditions`}>
         <header className="al-panel-header"><span><AdjustmentsHorizontalIcon /><h2 id={`${id}-conditions`}>{tx('创建AI挖掘任务', 'Create AI discovery task')}</h2></span></header>

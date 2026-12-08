@@ -26,7 +26,7 @@ function load(file, mocks = {}, globals = {}) {
     ...globals,
     require(name) { if (name in mocks) return mocks[name];
       if (['react', 'react/jsx-runtime', '@heroicons/react/24/outline'].includes(name)) return require(name);
-      if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio', './ai-acquisition-flow', './ai-workspace-leads'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
+      if (['./ai-workspace-ui', './ai-workspace-data', './ai-workspace-studio', './ai-acquisition-flow', './ai-workspace-leads', './ai-lead-tags'].includes(name)) return load('../components/' + name.slice(2) + '.tsx', mocks, globals);
       if (name === '../lib/ai-lead-management') return leadManagement;
       throw Error(`Unexpected import ${name}`);
     },
@@ -74,6 +74,18 @@ function leadPanelHost(initialRecords, locale = 'zh-CN') {
   };
   const component = load('../components/ai-workspace-leads.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-leads-design': design }).WorkspaceLeadsPanel;
   return { records: () => records, updates, conversions, tasks, render() { cursor = 0; return component({ records, onUpdate(record) { updates.push(record); records = records.map(value => value.id === record.id ? record : value); }, onConvert(record) { conversions.push(record.id); records = records.map(value => value.id === record.id ? { ...record, status: 'converted' } : value); }, onOpenTask: id => tasks.push(id) }); } };
+}
+function tagEditorHost(locale = 'zh-CN') {
+  const slots = []; let cursor = 0, tags = [];
+  const react = { ...React, useId: () => 'tag-editor', useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; } };
+  const component = load('../components/ai-lead-tags.tsx', { react, './language-provider': { useI18n: () => ({ locale }) } }).LeadTagsEditor;
+  return { tags: () => tags, render() { cursor = 0; return component({ tags, onChange(next) { tags = next; } }); } };
+}
+function customerPanelHost(initialRecords, locale = 'zh-CN') {
+  const slots = []; let cursor = 0, records = structuredClone(initialRecords);
+  const react = { ...React, useId: () => 'customer-panel', useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; } };
+  const wrapper = load('../components/ai-workspace-data.tsx', { react, './language-provider': { useI18n: () => ({ locale }) }, '../lib/ai-workspace-design': workspaceDesign, '../lib/ai-leads-design': design }).WorkspaceDataPanel;
+  return { records: () => records, render() { cursor = 0; const entry = wrapper({ kind: 'customers', records, onUpdate(record) { records = records.map(value => value.id === record.id ? record : value); } }); return entry.type(entry.props); } };
 }
 const workspaceFile = (scene, locale = 'zh-CN') => scene + '-' + (locale === 'en' ? 'en' : 'zh') + '.webp';
 const imageFile = (scene, locale = 'zh-CN') => scene + (locale === 'en' ? '' : '-zh') + '.webp';
@@ -683,7 +695,6 @@ test('线索管理四色统计、组合筛选与六项字段展示，中英文�
     findButton(tree, tr('重置筛选', 'Reset filters')).props.onClick(); tree = h.render(); assert.equal(rows().length, 4);
     elements(tree).find(node => node.props['aria-label'] === tr('筛选来源任务', 'Filter source task')).props.onChange({ target: { value: 'task:2' } }); tree = h.render(); assert.equal(rows().length, 2);
     findButton(tree, tr('清除筛选', 'Clear filters')).props.onClick(); tree = h.render();
-    elements(tree).find(node => node.props.className === 'lm-button' && node.props['aria-expanded'] === false).props.onClick(); tree = h.render();
     const settings = elements(tree).find(node => node.props.className === 'lm-field-settings'); assert.equal(elements(settings).filter(node => node.type === 'input').length, 6);
     const emailLabel = elements(settings).find(node => node.type === 'label' && text(node) === tr('邮箱', 'Email'));
     elements(emailLabel).find(node => node.type === 'input').props.onChange(); tree = h.render();
@@ -697,7 +708,7 @@ test('线索管理四色统计、组合筛选与六项字段展示，中英文�
     findButton(tree, tr('查看详情', 'View details')).props.onClick(); tree = h.render(); findButton(tree, tr('匹配与策略', 'Fit and strategy')).props.onClick(); tree = h.render();
     assert.ok(text(elements(tree).find(node => node.props.className === 'lm-strategy-detail')).includes(records[0].discovery.prompt));
     elements(tree).find(node => node.type === 'textarea').props.onChange({ target: { value: '下周确认渠道合作' } }); tree = h.render(); submit(tree); tree = h.render();
-    assert.equal(h.records()[0].note, '下周确认渠道合作'); assert.ok(text(elements(tree).find(node => node.props.className === 'lm-notice')).includes(tr('跟进备注已保存', 'Follow-up note saved')));
+    assert.equal(h.records()[0].note, '下周确认渠道合作'); assert.ok(text(elements(tree).find(node => node.props.className === 'lm-notice')).includes(tr('备注与标签已保存', 'Note and tags saved')));
   }
 });
 
@@ -729,6 +740,8 @@ test('完成挖掘保留每条线索的任务、提示词与精度配置，并�
   const panel = elements(tree).find(node => node.props.kind === 'leads');
   const added = panel.props.records.filter(record => record.id.startsWith('preview-'));
   assert.equal(added.length, 3); assert.ok(added.every(record => record.discovery.taskId === 1 && record.discovery.prompt === '电动车\n寻找海外经销商'));
+  assert.ok(added.every(record => record.aiNote.zh.includes('电动车') && record.aiNote.en.includes(record.platform) && record.tags.length >= 2));
+  assert.ok(added.every(record => record.minedAt === record.discovery.capturedAt && Number.isFinite(Date.parse(record.createdAt)) && record.note === '' && record.country === undefined));
   assert.deepEqual(Array.from(added[0].discovery.fields), ['avatar', 'name']);
   assert.equal(leadManagement.leadFieldState(added[0], 'email').state, 'unselected');
   assert.equal(leadManagement.leadFieldState(added[0], 'avatar').state, 'missing');
@@ -1099,4 +1112,57 @@ test('登录弹窗沿用验证码接口，验证失败不进入后台，成功�
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(successes, 1); assert.equal(notifications, 1);
   assert.deepEqual(requests.at(-1), { url: '/api/auth/verify', data: { phone: '13800000000', code: '123456', email: 'new@example.com' } });
+});
+
+test('标签编辑支持多项、去重、删除和输入法，回车添加不提交外层备注表单', () => {
+  for (const locale of ['zh-CN', 'en']) {
+    const h = tagEditorHost(locale); let tree = h.render();
+    const input = () => elements(tree).find(node => node.type === 'input');
+    input().props.onChange({ target: { value: '经销商, 高意向' } }); tree = h.render();
+    let prevented = false;
+    input().props.onKeyDown({ key: 'Enter', nativeEvent: { isComposing: true }, preventDefault() { throw Error('IME composition must continue'); } });
+    assert.equal(h.tags().length, 0);
+    input().props.onKeyDown({ key: 'Enter', nativeEvent: { isComposing: false }, preventDefault() { prevented = true; } }); tree = h.render();
+    assert.equal(prevented, true); assert.deepEqual(Array.from(h.tags(), tag => tag.zh), ['经销商', '高意向']); assert.equal(input().props.value, '');
+    input().props.onChange({ target: { value: '经销商' } }); tree = h.render();
+    findButton(tree, locale === 'en' ? 'Add tags' : '添加标签').props.onClick(); tree = h.render();
+    assert.equal(h.tags().length, 2); assert.ok(elements(tree).some(node => node.props.role === 'alert'));
+    elements(tree).find(node => node.type === 'button' && node.props['aria-label']?.includes('经销商')).props.onClick(); tree = h.render();
+    assert.deepEqual(Array.from(h.tags(), tag => tag.zh), ['高意向']); assert.ok(!elements(tree).some(node => node.props.role === 'alert'));
+    assert.ok(elements(tree).filter(node => node.type === 'button').every(node => node.props.type === 'button'));
+  }
+});
+
+test('线索备注和多标签可保存及筛选，转换客户保留草稿标签、AI备注、国家与原始时间', () => {
+  const record = structuredClone(workspaceDesign.sampleProspects[0]); record.status = 'new';
+  const h = leadPanelHost([record]); let tree = h.render();
+  assert.ok(!findButton(tree, '字段展示')); assert.ok(!text(elements(tree).find(node => node.props.className === 'lm-pool-heading')).includes('示例数据'));
+  for (const label of ['AI备注 / 跟进备注', '客户标签', '国家/地区', '挖掘 / 创建时间']) assert.ok(elements(tree).some(node => node.type === 'th' && text(node).startsWith(label)));
+  findButton(tree, '查看详情').props.onClick(); tree = h.render();
+  assert.ok(text(elements(tree).find(node => node.props.className === 'lm-ai-note')).includes(record.aiNote.zh));
+  elements(tree).find(node => node.type.name === 'LeadTagsEditor').props.onChange([{ zh: '自定义渠道', en: '自定义渠道' }, { zh: '重点跟进', en: 'Priority follow-up' }]);
+  elements(tree).find(node => node.type === 'textarea').props.onChange({ target: { value: '  周五回访  ' } }); tree = h.render(); submit(tree); tree = h.render();
+  const updated = h.records()[0]; assert.equal(updated.note, '周五回访'); assert.deepEqual(updated.tags.map(tag => tag.zh), ['自定义渠道', '重点跟进']);
+  for (const key of ['aiNote', 'country', 'minedAt', 'createdAt']) assert.deepEqual(updated[key], record[key]);
+  elements(tree).find(node => node.props['aria-label'] === '筛选客户标签').props.onChange({ target: { value: '自定义渠道' } }); tree = h.render();
+  assert.equal(elements(tree).filter(node => node.props['data-lead-id']).length, 1);
+  findButton(tree, '查看详情').props.onClick(); tree = h.render();
+  elements(tree).find(node => node.type.name === 'LeadTagsEditor').props.onChange([{ zh: '转客户前追加', en: 'Added before conversion' }]);
+  elements(tree).find(node => node.type === 'textarea').props.onChange({ target: { value: '转换前未保存的备注' } }); tree = h.render();
+  const dialog = elements(tree).find(node => node.type.name === 'WorkspaceDialog'); findButton(dialog, '转为客户').props.onClick(); tree = h.render();
+  const converted = h.records()[0]; assert.equal(converted.note, '转换前未保存的备注'); assert.equal(converted.tags[0].zh, '转客户前追加');
+  assert.equal(converted.status, 'converted'); for (const key of ['aiNote', 'country', 'minedAt', 'createdAt']) assert.deepEqual(converted[key], record[key]);
+});
+
+test('客户卡片和列表携带多标签，客户详情编辑备注与标签不覆盖AI资料及时间', () => {
+  const record = workspaceDesign.sampleCustomers[0], h = customerPanelHost([record]); let tree = h.render();
+  assert.ok(elements(tree).some(node => node.type.name === 'LeadTagList' && node.props.tags.length > 1));
+  findButton(tree, '查看客户').props.onClick(); tree = h.render();
+  assert.ok(text(elements(tree).find(node => node.props.className === 'lm-ai-note')).includes(record.aiNote.zh));
+  elements(tree).find(node => node.type.name === 'LeadTagsEditor').props.onChange([{ zh: '合作客户', en: 'Partner' }]);
+  elements(tree).find(node => node.type === 'textarea').props.onChange({ target: { value: '已沟通' } }); tree = h.render(); submit(tree); tree = h.render();
+  assert.equal(h.records()[0].note, '已沟通'); assert.equal(h.records()[0].tags[0].zh, '合作客户');
+  for (const key of ['aiNote', 'country', 'minedAt', 'createdAt']) assert.deepEqual(h.records()[0][key], record[key]);
+  elements(tree).find(node => node.props['aria-label'] === '列表模式').props.onClick(); tree = h.render();
+  assert.ok(elements(tree).some(node => node.type === 'th' && text(node) === '客户标签'));
 });

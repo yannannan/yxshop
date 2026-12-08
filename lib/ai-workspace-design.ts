@@ -22,6 +22,7 @@ export type WorkspaceProspect = {
   id: string; name: string; industry: LocalizedText; region: LocalizedText; platform: string;
   interest: LocalizedText; status: ProspectStatus; score: number; email: string; note: string;
   avatarUrl?: string; accountId?: string; phone?: string; bio?: LocalizedText; profileUrl?: string;
+  aiNote?: LocalizedText; tags?: LocalizedText[]; country?: LocalizedText; minedAt?: string; createdAt?: string;
   discovery?: { taskId?: number; taskTitle: string; prompt: string; fields: AcquisitionField[]; capturedAt: string; focusProducts?: LocalizedText[]; execution?: AcquisitionExecution };
 };
 export const workspaceAgents = [
@@ -64,6 +65,10 @@ const baseSampleProspects: WorkspaceProspect[] = [
 
 export const sampleProspects: WorkspaceProspect[] = baseSampleProspects.map((record, index) => ({
   ...record, accountId: `demo_account_00${index + 1}`,
+  country: [{ zh: '新加坡', en: 'Singapore' }, { zh: '中国', en: 'China' }, { zh: '德国', en: 'Germany' }, { zh: '美国', en: 'United States' }][index],
+  aiNote: { zh: `来自 ${record.platform} 的${record.industry.zh}方向线索样例：${record.interest.zh}。建议核对主页资料与联系方式，再确认合作需求。`, en: `Sample ${record.industry.en} lead from ${record.platform}: ${record.interest.en}. Verify the profile and contact details before confirming partnership requirements.` },
+  tags: [record.industry, { zh: '渠道合作', en: 'Partnerships' }, { zh: '待核验', en: 'To verify' }],
+  minedAt: `2026-12-01T0${9 - index}:00:00+08:00`, createdAt: `2026-12-01T0${9 - index}:01:00+08:00`,
   bio: [
     { zh: '面向渠道伙伴提供电动出行产品与配件，关注区域代理合作。', en: 'Electric mobility products and parts for regional distribution partners.' },
     { zh: '提供眼科诊断设备与医疗器械配套，服务医疗渠道客户。', en: 'Ophthalmic diagnostics and medical equipment for healthcare distributors.' },
@@ -89,7 +94,7 @@ export function convertProspect(customers: WorkspaceProspect[], prospect: Worksp
 export function filterProspects(records: WorkspaceProspect[], search: string, status: string, locale: string) {
   const needle = search.trim().toLocaleLowerCase();
   return records.filter(record => (status === 'all' || record.status === status)
-    && [record.name, record.platform, locale === 'en' ? record.industry.en : record.industry.zh, record.email].join(' ').toLocaleLowerCase().includes(needle));
+    && [record.name, record.platform, locale === 'en' ? record.industry.en : record.industry.zh, record.email, record.country?.zh, record.country?.en, record.region.zh, record.region.en, record.aiNote?.zh, record.aiNote?.en, record.note, ...(record.tags?.flatMap(tag => [tag.zh, tag.en]) || [])].join(' ').toLocaleLowerCase().includes(needle));
 }
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
