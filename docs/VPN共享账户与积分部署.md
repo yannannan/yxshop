@@ -102,3 +102,21 @@ DELETE FROM yxshop_sso_codes WHERE expires_at < DATE_FORMAT(UTC_TIMESTAMP() - IN
 本地运行 `npm run test`、`npm run typecheck`、`npm run build`。跨项目集成测试默认读取相邻的 `yxshop/yxshopdev` 源码，也可设置 `YXSHOP_SOURCE_PATH` 指向该目录；单独克隆 VPN 仓库时跨项目测试会跳过，其他测试仍运行。商城还应运行积分回归与生产页面测试。
 
 部署后需实际验收：已有商城用户的跨域登录、两站余额一致、新充值扫码及人工核验、重复核验、套餐兑换和两级菜单。静态构建与隔离测试不能代替真实域名、MySQL、短信和收款验收。
+
+## 表和字段注释补全
+
+本次联动涉及的24张共享及VPN专属表、206个字段均提供中文说明，覆盖表用途、字段含义、关联关系、金额和流量单位、状态值等。完整说明见 [数据库表字段字典](VPN共享数据库表字段说明.md)。注释会写入MySQL的TABLE_COMMENT和COLUMN_COMMENT，数据库管理工具刷新结构后即可查看。
+
+- 尚未执行联动迁移：执行最新版 `sql/002_yxshop_integration.sql`，一次完成业务结构和注释；商城19号SQL为相同副本。
+- 已经执行过此前联动迁移：直接在同一商城数据库执行 `sql/003_schema_comments.sql`，仅补注释；商城20号SQL为相同副本，任选一份即可。
+- 不需要删除表或重建数据库。003不插入、修改或删除业务记录，也不重复赠送或重置积分；按实际元数据保留字段类型、可空性、默认值、字符集、自增和自动更新时间等属性。
+- 脚本会跳过不存在的兼容表或字段，结束时查询并列出范围内仍为空的字段注释；正常现有结构应返回空结果。自行新增而字典未覆盖的字段会在此列出。
+- 使用具有ALTER权限的迁移账号，在当前商城数据库完整执行文件。脚本不需要创建存储过程或临时表。执行完成后刷新数据库工具的表结构缓存。
+
+示例：
+
+```bash
+mysql -h YOUR_MYSQL_HOST -u YOUR_MIGRATION_USER -p YOUR_EXISTING_MALL_DATABASE < sql/003_schema_comments.sql
+```
+
+本轮做了注释覆盖、SQL静态解析及副本一致性检查；未连接实际业务数据库执行。维护字段说明时修改 `sql/schema-comments.json`，运行 `node scripts/generate-schema-comments.mjs` 可重新生成SQL和字典；设置YXSHOP_SOURCE_PATH可指定商城项目的同步目录。
