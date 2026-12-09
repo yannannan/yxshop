@@ -5,7 +5,7 @@ import { sendOrderNotification } from '@/lib/order-notifications';
 
 export async function GET(request: Request) {
   try {
-    const user = await pointsUser(request), packages = await pointsPackages();
+    const user = await pointsUser(request), packages = await pointsPackages(true, 'mall');
     if (!user) return Response.json({ signedIn: false, balance: 0, packages, ledger: [], total: 0, page: 1 }, { headers: { 'Cache-Control': 'private, no-store' } });
     const balance = await pointsBalance(user.id);
     const count = await env.DB.prepare('SELECT COUNT(*) AS total FROM points_ledger WHERE user_id=?').bind(user.id).first<{ total: number }>();
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const body = await request.json() as { packageId?: number };
     if (!body || typeof body !== 'object') throw new PointsError('请选择积分充值套餐');
     if (!Number.isSafeInteger(body.packageId) || Number(body.packageId) <= 0) throw new PointsError('请选择积分充值套餐');
-    const pack = (await pointsPackages()).find(item => item.id === body.packageId);
+    const pack = (await pointsPackages(true, 'mall')).find(item => item.id === body.packageId);
     if (!pack) throw new PointsError('充值套餐不存在或已下架', 404);
     if (!validPoints(pack.points) || !Number.isFinite(pack.price) || pack.price <= 0) throw new PointsError('充值套餐配置异常，请联系管理员', 409);
     if (!pack.paymentReady) throw new PointsError('该充值套餐暂未配置收款码，请联系管理员', 409);

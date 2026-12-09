@@ -43,8 +43,8 @@ export async function consumePoints(db: PointsDatabase, userId: number, productI
   await db.prepare('INSERT INTO points_ledger (operation_id,user_id,kind,delta,balance_after,product_id,order_id,created_at) VALUES (?,?,?,?,?,?,NULL,?)').bind(operation, userId, 'consume', -cost, balance - cost, productId, now).run();
   return { charged: true, pointsSpent: cost, pointsBalance: balance - cost, duplicate: false };
 }
-export async function pointsPackages(onlyActive = true): Promise<PointsPackage[]> {
-  const { results } = await env.DB.prepare(`SELECT p.id,p.name,p.points_amount AS points,p.price,p.description,p.status,EXISTS(SELECT 1 FROM payment_qrs q WHERE q.product_id=p.id AND q.amount=p.price AND q.status='active' AND q.image_url IS NOT NULL AND q.image_url<>'') AS paymentReady FROM products p WHERE p.product_type='points'${onlyActive ? " AND p.status='active'" : ''} ORDER BY p.sort_order,p.id`).all<PointsPackage>();
+export async function pointsPackages(onlyActive = true, channel?: 'mall' | 'vpn'): Promise<PointsPackage[]> {
+  const { results } = await env.DB.prepare(`SELECT p.id,p.name,p.points_amount AS points,p.price,p.description,p.status,EXISTS(SELECT 1 FROM payment_qrs q WHERE q.product_id=p.id AND q.amount=p.price AND q.status='active' AND q.image_url IS NOT NULL AND q.image_url<>'') AS paymentReady FROM products p WHERE p.product_type='points'${onlyActive ? " AND p.status='active'" : ''}${channel ? " AND p.points_channel='" + channel + "'" : ''} ORDER BY p.sort_order,p.id`).all<PointsPackage>();
   return results.map(row => ({ ...row, id: Number(row.id), points: Number(row.points), price: Number(row.price), paymentReady: Boolean(Number(row.paymentReady)) }));
 }
 // 普通订单不受影响；充值订单金额与积分数量以下单快照为准。

@@ -9,7 +9,7 @@ type Qr = { type: string; amount: number; image_url: string | null; status: stri
 type Draft = { imageUrl: string; enabled: boolean };
 const methods = { wechat: '微信支付', alipay: '支付宝' } as const;
 
-export function PointsPackageEditor({ initial, onClose, onSaved }: { initial: PointsPackage; onClose: () => void; onSaved: () => void }) {
+export function PointsPackageEditor({ initial, onClose, onSaved, channel = 'mall' }: { channel?: 'mall' | 'vpn'; initial: PointsPackage; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState({ ...initial, price: String(initial.price), points: String(initial.points) });
   const [qrs, setQrs] = useState<Qr[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Partial<Record<Method, Draft>>>>({});
@@ -27,12 +27,12 @@ export function PointsPackageEditor({ initial, onClose, onSaved }: { initial: Po
   const loadQrs = useCallback(async (signal?: AbortSignal) => {
     setReady(false); setLoadError('');
     try {
-      const response = await fetch(`/api/admin/points?resource=payment-qrs&id=${initial.id}`, { cache: 'no-store', signal });
+      const response = await fetch(`/api/admin/points?channel=${channel}&resource=payment-qrs&id=${initial.id}`, { cache: 'no-store', signal });
       const data = await response.json() as { qrs?: Qr[]; message?: string };
       if (!response.ok || !Array.isArray(data.qrs)) throw new Error(data.message || '收款码读取失败');
       if (!signal?.aborted) { setQrs(data.qrs); setReady(true); }
     } catch (failure) { if (!signal?.aborted) setLoadError(failure instanceof Error ? failure.message : '收款码读取失败，请重试'); }
-  }, [initial.id]);
+  }, [initial.id, channel]);
   useEffect(() => {
     if (!initial.id) return;
     const controller = new AbortController();
@@ -93,7 +93,7 @@ export function PointsPackageEditor({ initial, onClose, onSaved }: { initial: Po
     saving.current = true; setBusy(true); setError('');
     try {
       const paymentQrs = (Object.keys(methods) as Method[]).map(type => ({ type, amount: price, ...draftFor(type) }));
-      const response = await fetch('/api/admin/points', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save', id: initial.id, name: form.name, description: form.description, points: Number(form.points), price, status: form.status, paymentQrs }) });
+      const response = await fetch(`/api/admin/points?channel=${channel}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save', id: initial.id, name: form.name, description: form.description, points: Number(form.points), price, status: form.status, paymentQrs }) });
       const data = await response.json().catch(() => null) as { ok?: boolean; id?: number; message?: string } | null;
       if (!response.ok) throw new Error(data?.message || (response.status === 413 ? '图片总大小超过服务器限制，请缩小图片后重试' : '保存失败，请稍后重试'));
       if (!data?.ok || !Number.isSafeInteger(data.id)) throw new Error('服务端返回异常，请重新读取套餐确认保存结果');

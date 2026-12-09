@@ -41,7 +41,8 @@ const tabs = [
 ] as const;
 
 const fallbackMenuTree: AdminMenu[] = [
-  ...tabs.map((tab, index) => ({ id: index + 1, parent_id: null, menu_code: tab.key, menu_name: tab.label, component_key: tab.key, icon: tab.icon, menu_type: 'menu' as const, sort_order: (index + 1) * 10, visible: 1, status: 'active' as const, children: [] })),
+  {id:90,parent_id:null,menu_code:'points',menu_name:'积分管理',component_key:'',icon:'积',menu_type:'directory',sort_order:10,visible:1,status:'active',children:[{id:91,parent_id:90,menu_code:'points-mall',menu_name:'商城积分管理',component_key:'points-mall',icon:'积',menu_type:'menu',sort_order:10,visible:1,status:'active',children:[]},{id:92,parent_id:90,menu_code:'points-vpn',menu_name:'VPN积分管理',component_key:'points-vpn',icon:'V',menu_type:'menu',sort_order:20,visible:1,status:'active',children:[]}]},
+  ...tabs.filter(tab => tab.key !== 'points').map((tab, index) => ({ id: index + 1, parent_id: null, menu_code: tab.key, menu_name: tab.label, component_key: tab.key, icon: tab.icon, menu_type: 'menu' as const, sort_order: (index + 1) * 10, visible: 1, status: 'active' as const, children: [] })),
   { id: 100, parent_id: null, menu_code: 'onsite-services', menu_name: '上门服务', component_key: '', icon: '⌖', menu_type: 'directory', sort_order: 100, visible: 1, status: 'active', children: [
     { id: 101, parent_id: 100, menu_code: 'onsite-service-management', menu_name: '服务管理', component_key: 'service-management', icon: '服', menu_type: 'menu', sort_order: 110, visible: 1, status: 'active', children: [] },
     { id: 102, parent_id: 100, menu_code: 'onsite-provider-management', menu_name: '技术人员', component_key: 'provider-management', icon: '人', menu_type: 'menu', sort_order: 120, visible: 1, status: 'active', children: [] },
@@ -517,7 +518,7 @@ export default function AdminPage() {
           {active === 'service-consultations' && <OnsiteConsultationManagement />}
           {active === 'provider-applications' && <OnsiteApplicationManagement />}
           {active === 'service-reviews' && <OnsiteReviewManagement />}
-          {active === 'points' && <PointsManagement />}
+          {(active === 'points' || active === 'points-mall' || active === 'points-vpn') && <PointsManagement key={active} channel={active === 'points-vpn' ? 'vpn' : 'mall'} />}
           {active === 'homepage-display' && <HomepageDisplayManagement />}
           {active === 'tools' && <ToolManagement autoCreate={toolCreateRequested} initialDraft={toolDraft} onCreateClose={() => { setToolCreateRequested(false); setToolDraft(undefined); }} />}
           {active === 'products' && <>

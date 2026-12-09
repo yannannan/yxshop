@@ -45,6 +45,10 @@ export async function POST(request: Request) {
     await saveCode(phone, code, 'sms');
     return Response.json({ ok: true, registered: Boolean(existing), message: '验证码已发送，请查收短信' });
   } catch (error) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('生产短信验证码发送失败，不启用演示验证码。');
+      return Response.json({ message: '短信发送暂不可用，请稍后重试或联系管理员' }, { status: 503 });
+    }
     console.warn('短信验证码发送失败，已切换演示验证码。', error instanceof Error ? error.message : error);
     await saveCode(phone, '888888', 'fallback');
     return Response.json({ ok: true, registered: Boolean(existing), message: '短信服务暂不可用，已自动填入演示验证码', demoCode: '888888', fallback: true });
