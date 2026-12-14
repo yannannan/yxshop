@@ -18,6 +18,7 @@ function loader(mocks = {}, globals = {}) {
     const source = ts.transpileModule(readFileSync(file, 'utf8'), { fileName: file.pathname.replace(/\.mjs$/, '.ts'), compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
     vm.runInNewContext(source, { module: loaded, exports: loaded.exports, Buffer, btoa, atob, Request, Response, URL, URLSearchParams, TextDecoder, AbortSignal, AbortController, Intl, Date, crypto: globalThis.crypto, setTimeout, clearTimeout, setInterval, clearInterval, console: { info() {}, error() {}, warn() {} }, process: { env: { NODE_ENV: 'production' } }, ...globals, require: spec => {
       if (Object.hasOwn(mocks, spec)) return mocks[spec];
+      if (spec.startsWith('@/')) return load(spec.slice(2) + '.ts');
       if (spec.startsWith('.')) { const relative = new URL(spec + (/\.(?:tsx?|mjs)$/.test(spec) ? '' : existsSync(new URL(`${spec}.tsx`, file)) ? '.tsx' : '.ts'), file); return load(relative.href); }
       return require(spec);
     } }, { filename: file.pathname });
@@ -924,7 +925,8 @@ test('迟到的历史报告填充不能覆盖用户已选择的配置站点',asy
 test('五类导航覆盖全部页面，综合看板无子菜单，旧报告链接兼容且模块地址保留站点条件',()=>{
   const menus=loader()('lib/site-workspace.ts');
   assert.deepEqual(clone(menus.workspaceGroups.map(group=>group.label)),['站点管理','综合看板','站点分析','运营工具','AI智能获客']);assert.equal(menus.workspaceGroups[1].children,undefined);
-  const leaves=menus.workspaceGroups.flatMap(group=>group.children||[group.view]);assert.equal(new Set(leaves).size,19);assert.deepEqual([...leaves].sort(),Object.keys(menus.workspacePages).sort());
+  const leaves=menus.workspaceGroups.flatMap(group=>group.children||[group.view]);assert.equal(new Set(leaves).size,20);assert.deepEqual([...leaves].sort(),Object.keys(menus.workspacePages).sort());
+  const analysis=menus.workspaceGroups.find(group=>group.id==='analysis').children;assert.equal(analysis[analysis.indexOf('realtime')+1],'visitors');
   for(const view of leaves){assert.equal(menus.workspaceView('?view='+view),view);assert.ok(menus.workspaceGroup(view));}
   assert.equal(menus.workspaceView(''),'sites');assert.equal(menus.workspaceView('?run='+id),'overview');assert.equal(menus.workspaceView('?view=__proto__'),'sites');assert.equal(menus.workspaceView('?view=constructor'),'sites');
   const href=menus.workspaceHref(`https://shop.example/tools/webmaster-tools.html?run=${id}&custom=keep#old`,'pages',undefined,otherId),url=new URL(href,'https://shop.example');assert.equal(url.searchParams.get('view'),'pages');assert.equal(url.searchParams.get('site'),otherId);assert.equal(url.searchParams.get('run'),id);assert.equal(url.searchParams.get('custom'),'keep');assert.equal(url.hash,'');
@@ -974,7 +976,7 @@ test('模块使用真实报告与页面统计，标题和路径对应、筛选�
       const article=$('tbody tr').filter((_,row)=>$(row).text().includes('/article')).first();assert.ok(article.text().includes('宇星软件 | 示例网站'));assert.equal(article.find('td').eq(1).text(),'8');assert.ok($('tbody tr').filter((_,row)=>$(row).text().includes('/uncollected')).text().includes(t('页面标题未读取')));
       uiElements(tree).find(node=>node.type==='input').props.onChange({target:{value:'no-matching-path'}});$=require('cheerio').load(renderToStaticMarkup(render()));assert.equal($('tbody tr').length,0);
       const tab=uiElements(render()).find(node=>node.props.role==='tab'&&node.props.children===t('页面内容'));tab.props.onClick();$=require('cheerio').load(renderToStaticMarkup(render()));assert.equal($('[role=tab][aria-selected=true]').text(),t('页面内容'));
-      tab.props.onKeyDown({key:'ArrowRight',preventDefault(){}});assert.equal(focused,'seo-module-tab-behavior');assert.ok(renderToStaticMarkup(render()).includes(t('停留时间、退出、点击热区与浏览路径分析尚未接入行为事件。')));
+      tab.props.onKeyDown({key:'ArrowRight',preventDefault(){}});assert.equal(focused,'seo-module-tab-behavior');assert.ok(renderToStaticMarkup(render()).includes(t('停留时间可在访客列表查看；退出与点击热区尚未接入。')));
     }
     if(view==='traffic'){assert.ok($.text().includes('75%'));assert.ok($.text().includes(t('未识别国家')));assert.ok($.text().includes('2026-10-26'));}
     if(view==='seo'){uiElements(tree).find(node=>node.props.role==='tab'&&node.props.children===t('关键词与排名')).props.onClick();assert.ok(renderToStaticMarkup(render()).includes('Bing #3'));}

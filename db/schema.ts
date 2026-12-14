@@ -22,6 +22,9 @@ export const siteAnalysisIntegrations = sqliteTable('site_analysis_integrations'
 export const siteAnalysisVisits = sqliteTable('site_analysis_visits', {
   siteId:text('site_id').notNull(),eventId:text('event_id').notNull(),sessionKey:text('session_key').notNull(),channel:text('channel').notNull(),pagePath:text('page_path').notNull(),countryCode:text('country_code').notNull().default(''),createdAt:text('created_at').notNull(),
 }, table=>[primaryKey({columns:[table.siteId,table.eventId]}),index('idx_site_visits_period').on(table.siteId,table.createdAt)]);
+export const siteAnalysisVisitActivity = sqliteTable('site_analysis_visit_activity', {
+  siteId:text('site_id').notNull(),eventId:text('event_id').notNull(),durationSeconds:integer('duration_seconds').notNull().default(0),pageModule:text('page_module').notNull().default(''),updatedAt:text('updated_at').notNull(),
+}, table=>[primaryKey({columns:[table.siteId,table.eventId]})]);
 export const siteAnalysisSites = sqliteTable('site_analysis_sites', {
   id: text('id').primaryKey(), userId: integer('user_id').notNull(), host: text('host').notNull(), url: text('url').notNull(), createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(),
 }, table => [uniqueIndex('uq_analysis_site').on(table.userId, table.host)]);

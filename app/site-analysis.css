@@ -496,3 +496,32 @@
 .seo-workspace .seo-module-metrics strong{overflow-wrap:anywhere}
 @media(max-width:850px){.seo-workspace .seo-visitor-distributions{grid-template-columns:1fr}.seo-workspace .seo-visitor-distributions>.seo-card{padding:17px}}
 @media(max-width:600px){.seo-workspace .seo-visitor-distributions table{min-width:0;table-layout:fixed}.seo-workspace .seo-visitor-distributions :is(th,td){padding:11px 8px;font-size:13px;overflow-wrap:anywhere;white-space:normal}.seo-workspace .seo-visitor-share>span{display:none}.seo-workspace .seo-visitor-filters>label:not(:first-child){flex:1;min-width:0}.seo-workspace .seo-module-metrics strong{font-size:20px}}
+.seo-workspace .seo-visitor-list-filters{display:grid;grid-template-columns:180px 180px minmax(220px,1fr) auto auto;align-items:end;gap:12px;margin:18px 0}
+.seo-workspace .seo-visitor-list-filters label{display:grid;gap:7px;min-width:0;font-size:13px}
+.seo-workspace .seo-visitor-list-filters input{width:100%;min-width:0;min-height:40px;padding:8px 11px;border:1px solid #aec2dd;border-radius:7px;background:#fff;color:#183353;font:inherit}
+.seo-workspace .seo-daily-visitors button,.seo-visitor-dialog button{min-height:36px;padding:7px 12px;border:1px solid #a9bfdc;border-radius:6px;background:#fff;color:#183353;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.seo-workspace .seo-daily-visitors button:disabled,.seo-visitor-dialog button:disabled{opacity:.5;cursor:not-allowed}
+.seo-workspace .seo-visitor-list-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0 16px;font-size:13px}
+.seo-workspace .seo-visitor-list-toolbar>span{margin-right:auto}
+.seo-workspace .seo-daily-visitors .seo-visitor-delete,.seo-visitor-dialog .seo-visitor-delete{border-color:#dba8a4;background:#fff2f0;color:#aa3029}
+.seo-daily-visitor-table{border:1px solid #c2d1e3;border-radius:8px;overflow:auto}
+.seo-daily-visitor-table table{width:100%;min-width:1280px;border-collapse:separate;border-spacing:0;text-align:left;font-size:13px;color:#183353}
+.seo-daily-visitor-table th{padding:13px 14px;background:#294b70;color:#fff;font-weight:600;white-space:nowrap}
+.seo-daily-visitor-table td{padding:14px;border-bottom:1px solid #dce5f0;white-space:nowrap;background:#fff}
+.seo-daily-visitor-table tbody tr:nth-child(even) td{background:#f3f7fc}
+.seo-daily-visitor-table tbody tr:last-child td{border-bottom:0}
+.seo-daily-visitor-table .seo-visitor-path{min-width:180px;max-width:350px;white-space:normal;overflow-wrap:anywhere}
+.seo-daily-visitor-table input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#2864b5}
+.seo-visitor-pagination{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:16px;font-size:13px}
+.seo-workspace .seo-visitor-pagination select{width:auto;min-height:36px;padding:6px 26px 6px 9px;border:1px solid #a9bfdc;border-radius:6px;background:#fff;color:#183353}
+.seo-visitor-dialog{width:min(1420px,calc(100vw - 32px));max-height:calc(100dvh - 40px);padding:0;border:1px solid #b2c4db;border-radius:12px;background:#fff;color:#183353;box-shadow:0 22px 70px #10294740}
+.seo-visitor-dialog::backdrop{background:#122a4566}
+.seo-visitor-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 20px;background:#234565;color:#fff}
+.seo-visitor-dialog>header h2{margin:0;color:#fff;font-size:18px}
+.seo-visitor-dialog>header button{min-height:30px;padding:2px 9px;border-color:#b5c8dc;background:transparent;color:#fff;font-size:23px}
+.seo-visitor-dialog-body{padding:20px;overflow:auto}
+.seo-visitor-dialog-body>p{font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.seo-visitor-dialog-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.seo-visitor-notice{padding:12px 16px;border:1px solid #b7d7c7;border-radius:7px;background:#edf8f1;color:#1e6144;font-size:14px}
+.seo-visitor-dialog :is(button,input,select):focus-visible{outline:2px solid #6b9bea;outline-offset:3px}
+@media(max-width:850px){.seo-workspace .seo-visitor-list-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.seo-visitor-list-filters label:nth-child(3){grid-column:1/-1}.seo-visitor-dialog-body{padding:14px}}

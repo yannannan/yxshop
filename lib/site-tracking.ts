@@ -5,6 +5,7 @@ import { sameSiteHost } from './site-management-service';
 import { SiteAnalysisError, type VisitChannel } from './site-analysis';
 import { siteIdFromScriptId } from './site-script';
 import { saveVisitClient, visitClient } from './site-visit-clients';
+import { saveVisitActivity, visitCountry } from './site-visitor-activity';
 
 export const validTrackingToken = (token: string) => /^[a-f0-9]{64}$/.test(token) || Boolean(siteIdFromScriptId(token));
 type Tracker = { site_id: string; user_id: number; host: string; verified_at: string; script_token: string };
@@ -49,6 +50,7 @@ export async function recordSiteVisit(token: string, request: Request, body: unk
   if (!origin) throw new SiteAnalysisError('统计来源不匹配', 403);
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new SiteAnalysisError('统计事件格式不正确');
   const event = body as Record<string, unknown>, valid = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{16,80}$/.test(value);
+  if (event.type !== undefined && !['pageview','activity'].includes(String(event.type)) || event.module !== undefined && (typeof event.module !== 'string' || event.module.length > 160) || event.durationSeconds !== undefined && (!Number.isSafeInteger(event.durationSeconds) || Number(event.durationSeconds) < 0 || Number(event.durationSeconds) > 86400) || event.type === 'activity' && event.durationSeconds === undefined || event.type !== 'activity' && event.durationSeconds !== undefined && event.durationSeconds !== 0) throw new SiteAnalysisError('访问时长事件格式不正确');
   if (!valid(event.id) || !valid(event.session) || typeof event.page !== 'string' || event.page.length > 2048 || typeof event.referrer !== 'string' || event.referrer.length > 2048 || typeof event.medium !== 'string' || event.medium.length > 40) throw new SiteAnalysisError('统计事件格式不正确');
   let page: URL;
   try { page = new URL(event.page); } catch { throw new SiteAnalysisError('统计页面地址不正确'); }
@@ -62,10 +64,20 @@ export async function recordSiteVisit(token: string, request: Request, body: unk
   await env.DB.transaction(async db => {
     await lockPointsUser(db, tracker.user_id);
     if (!(await activeTracker(canonicalToken, db))?.verified_at) throw new SiteAnalysisError('统计站点不可用', 403);
+    if (event.type === 'activity') {
+      const visit = await db.prepare('SELECT created_at FROM site_analysis_visits WHERE site_id=? AND event_id=? AND session_key=? AND BINARY page_path=?').bind(tracker.site_id, eventId, session, page.pathname).first<{ created_at: string }>();
+      if (visit) {
+        const elapsed = (Date.now() - Date.parse(visit.created_at)) / 1000;
+        const maximum = Number.isFinite(elapsed) ? Math.max(0, Math.floor(elapsed) + 2) : 0;
+        await saveVisitActivity(db, tracker.site_id, eventId, Math.min(Number(event.durationSeconds), maximum), String(event.module || '').trim(), time);
+      }
+      return;
+    }
     const first = await db.prepare('SELECT channel FROM site_analysis_visits WHERE site_id=? AND session_key=? ORDER BY created_at LIMIT 1').bind(tracker.site_id, session).first<{ channel: string }>();
-    const result = await db.prepare('INSERT IGNORE INTO site_analysis_visits (site_id,event_id,session_key,channel,page_path,country_code,created_at) VALUES (?,?,?,?,?,?,?)').bind(tracker.site_id, event.id, session, first?.channel || channel, page.pathname, '', time).run();
+    const result = await db.prepare('INSERT IGNORE INTO site_analysis_visits (site_id,event_id,session_key,channel,page_path,country_code,created_at) VALUES (?,?,?,?,?,?,?)').bind(tracker.site_id, event.id, session, first?.channel || channel, page.pathname, visitCountry(request), time).run();
     if (result.meta.changes) {
       await saveVisitClient(db, tracker.site_id, eventId, client);
+      if (event.durationSeconds !== undefined || event.module !== undefined) await saveVisitActivity(db, tracker.site_id, eventId, 0, String(event.module || '').trim(), time);
       await db.prepare("UPDATE site_analysis_integrations SET last_seen_at=?,updated_at=? WHERE site_id=? AND script_token=? AND deleted_at=''").bind(time, time, tracker.site_id, canonicalToken).run();
     }
   });
@@ -88,11 +100,22 @@ function browserTracker(endpoint: string, siteKey = '', siteHost = '') {
     if (navigator.doNotTrack === '1' || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
     const storageKey = `yx-visit:${siteKey}`, uuid = () => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
     let previous = '', journey: { id: string; at: number; referrer: string; medium: string } | undefined;
+    let current: { payload: object; visibleAt: number | null; elapsed: number; sent: number } | undefined, suspended = false;
+    const send = (payload: object) => { void fetch(endpoint, { method: 'POST', mode: 'cors', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(payload) }).catch(() => {}); };
+    const flush = () => {
+      if (!current) return;
+      const now = Date.now();
+      if (current.visibleAt !== null) current.elapsed += Math.max(0, now - current.visibleAt);
+      current.visibleAt = document.visibilityState !== 'hidden' && !suspended ? now : null;
+      const seconds = Math.min(86400, Math.floor(current.elapsed / 1000));
+      if (seconds > current.sent) { current.sent = seconds; send({ ...current.payload, type:'activity', durationSeconds:seconds }); }
+    };
     const pageview = () => {
       try {
-        if (excludedPath && (location.pathname === excludedPath || location.pathname.startsWith(`${excludedPath}/`))) { previous = ''; return; }
+        if (excludedPath && (location.pathname === excludedPath || location.pathname.startsWith(`${excludedPath}/`))) { flush(); current = undefined; previous = ''; return; }
         const path = location.origin + location.pathname;
         if (path === previous) return;
+        flush(); current = undefined;
         previous = path;
         const now = Date.now();
         if (!journey) try { journey = JSON.parse(sessionStorage.getItem(storageKey) || 'null') || undefined; } catch { /* Storage is optional. */ }
@@ -103,7 +126,8 @@ function browserTracker(endpoint: string, siteKey = '', siteHost = '') {
         journey.at = now;
         try { sessionStorage.setItem(storageKey, JSON.stringify(journey)); } catch { /* Continue without persistence. */ }
         const client = { platform: String(navigator.platform || '').slice(0, 80), touchPoints: Math.min(20, Math.max(0, Number(navigator.maxTouchPoints) || 0)) };
-        void fetch(endpoint, { method: 'POST', mode: 'cors', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ id: uuid(), session: journey.id, page: path, referrer: journey.referrer, medium: journey.medium, client }) }).catch(() => {});
+        const payload = { id:uuid(), session:journey.id, page:path, referrer:journey.referrer, medium:journey.medium, client, module:String(document.title || '').slice(0,160), durationSeconds:0 };
+        send(payload); current = { payload, visibleAt:document.visibilityState !== 'hidden' && !suspended ? now : null, elapsed:0, sent:0 };
       } catch { /* Analytics must not break the host website. */ }
     };
     for (const name of ['pushState','replaceState'] as const) {
@@ -111,6 +135,10 @@ function browserTracker(endpoint: string, siteKey = '', siteHost = '') {
       history[name] = function(...args) { const result = original.apply(this, args); window.dispatchEvent(new Event('yx-site-page')); return result; };
     }
     window.addEventListener('popstate', pageview); window.addEventListener('yx-site-page', pageview); pageview();
+    document.addEventListener?.('visibilitychange', flush);
+    window.addEventListener('pagehide', () => { flush(); suspended = true; if (current) current.visibleAt = null; });
+    window.addEventListener('pageshow', () => { suspended = false; if (current) current.visibleAt = document.visibilityState !== 'hidden' ? Date.now() : null; });
+    window.setInterval?.(() => { if (!suspended) flush(); },15000);
   } catch { /* Leave the host page usable when browser capabilities are restricted. */ }
 }
 export function siteTrackerScript(endpoint: string, siteKey = '', siteHost = '') { return `;(${browserTracker.toString()})(${JSON.stringify(endpoint)},${JSON.stringify(siteKey)},${JSON.stringify(siteHost)});`; }

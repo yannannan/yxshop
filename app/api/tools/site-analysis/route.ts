@@ -1,12 +1,15 @@
 import { analysisFailure, analysisHeaders, analysisWorkspace, ownedAnalysisRun, queueAnalysis, siteAnalysisTool, siteAnalysisUser, updateAnalysisIssue } from '@/lib/site-analysis-service';
 import { SiteAnalysisError } from '@/lib/site-analysis';
 import { registerAnalysisSite, deleteAnalysisSite, verifyAnalysisSite, siteStatistics } from '@/lib/site-management-service';
+import { dailyVisitors, visitorDetails, deleteVisitors } from '@/lib/site-visitors';
 export const runtime = 'nodejs';
 export async function GET(request: Request) {
   try {
     const user = await siteAnalysisUser(request);
     if (!user) return Response.json({ authenticated: false }, { headers: analysisHeaders });
     const query = new URL(request.url).searchParams, tool = await siteAnalysisTool(Number(query.get('tool')));
+    if (query.has('visitors')) return Response.json({ visitors: await dailyVisitors(Number(user.id), query.get('visitors')!, query) }, { headers: analysisHeaders });
+    if (query.has('visitor')) return Response.json({ details: await visitorDetails(Number(user.id), query.get('visitor')!, query) }, { headers: analysisHeaders });
     if (query.has('run')) return Response.json({ run: await ownedAnalysisRun(Number(user.id), query.get('run')!, tool.id) }, { headers: analysisHeaders });
     if (query.has('statistics')) return Response.json({ statistics: await siteStatistics(Number(user.id), query.get('statistics')!) }, { headers: analysisHeaders });
     return Response.json(await analysisWorkspace(Number(user.id), tool, Number(query.get('page') || 1), query.get('site') || ''), { headers: analysisHeaders });
@@ -31,6 +34,7 @@ export async function POST(request: Request) {
     const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new SiteAnalysisError('分析参数格式不正确');
     const tool = await siteAnalysisTool(Number(body.tool));
+    if (body.action === 'visitors-delete') return Response.json(await deleteVisitors(Number(user.id), String(body.site || ''), body.visitors), { headers: analysisHeaders });
     if (body.action === 'site-add') return Response.json({ site: await registerAnalysisSite(Number(user.id), body.domain) }, { status: 201, headers: analysisHeaders });
     if (body.action === 'site-delete') return Response.json(await deleteAnalysisSite(Number(user.id), String(body.site || '')), { headers: analysisHeaders });
     if (body.action === 'site-verify') {

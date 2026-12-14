@@ -2,6 +2,7 @@ export const workspacePages = {
   sites: { label: '站点管理', description: '配置域名、安装脚本与验证，统一管理站点接入。' },
   overview: { label: '综合看板', description: '从域名档案到搜索表现，记录每一次分析与变化。' },
   realtime: { label: '实时访客', description: '查看最近访问与采集状态，了解站点当前的访问活动。' },
+  visitors: { label: '访客列表', description: '按北京时间每天、同一站点的唯一IP汇总访客，查看访问详情。' },
   traffic: { label: '流量分析', description: '查看访问规模、变化趋势和渠道来源。' },
   pages: { label: '页面与行为', description: '通过页面标题与路径，了解页面内容和访问表现。' },
   seo: { label: 'SEO搜索分析', description: '集中查看搜索表现、关键词与排名、页面收录。' },
@@ -23,7 +24,7 @@ export type WorkspaceView = keyof typeof workspacePages;
 export const workspaceGroups: { id: string; label: string; view?: WorkspaceView; children?: WorkspaceView[] }[] = [
   { id: 'sites', label: '站点管理', view: 'sites' },
   { id: 'overview', label: '综合看板', view: 'overview' },
-  { id: 'analysis', label: '站点分析', children: ['realtime','traffic','pages','seo','conversions','health','crawlers','backlinks','competitors'] },
+  { id: 'analysis', label: '站点分析', children: ['realtime','visitors','traffic','pages','seo','conversions','health','crawlers','backlinks','competitors'] },
   { id: 'operations', label: '运营工具', children: ['content','assistant','alerts','history'] },
   { id: 'acquisition', label: 'AI智能获客', children: ['leads','lead-management','lead-advice','lead-followup'] },
 ];

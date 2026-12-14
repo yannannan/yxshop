@@ -39,7 +39,7 @@ const pool = mysql.createPool(config);
 try {
   for (const statement of tables) await pool.query(statement);
   // 只复用新增表定义；初始化不覆盖既有工具配置。
-  for (const file of ['10_site_analysis_20261025.sql', '11_site_management_20261026.sql', '18_site_visit_clients_20261202.sql']) {
+  for (const file of ['10_site_analysis_20261025.sql', '11_site_management_20261026.sql', '18_site_visit_clients_20261202.sql', '21_site_visitor_activity_20261214.sql']) {
     const siteSchema = readFileSync(new URL('../sql/' + file, import.meta.url), 'utf8').replace(/^--.*$/gm, '');
     for (const statement of siteSchema.split(';').map(s => s.trim()).filter(s => /^CREATE TABLE IF NOT EXISTS site_analysis_/i.test(s))) await pool.query(statement);
   }
