@@ -60,7 +60,7 @@ function fixture({ menus = menuTree, denied = false, pointsError = false } = {})
     } });
     return exports;
   }
-  const { PointsManagement } = load('../components/admin-points-management.tsx', { './points-package-editor':{ PointsPackageEditor:empty }, '../lib/points':points });
+  const { PointsManagement } = load('../components/admin-points-management.tsx', { './points-package-editor':{ PointsPackageEditor:empty }, './admin-vpn-plan-management':{ VpnPlanManagement:empty }, '../lib/points':points });
   const { default:AdminPage } = load('../app/admin/page.tsx', {
     'next/link':empty, 'next/image':empty,
     '../../components/account-menu':{ AccountMenu:empty },
@@ -97,8 +97,13 @@ test('数据库两级积分菜单可挂载真实管理面板，商城与VPN请�
   assert.match(f.requests.at(-1), /channel=mall&resource=wallets/); assert.ok(text(tree).includes('暂无记录'));
   f.select('VPN积分管理'); assert.equal(f.pointPanel().child.props.channel, 'vpn'); tree = await f.loadPoints();
   assert.ok(text(tree).includes('VPN积分管理')); assert.match(f.requests.at(-1), /channel=vpn&resource=packages/);
+  assert.ok(button(tree, 'VPN订阅套餐')); const before = f.requests.length;
+  button(tree, 'VPN订阅套餐').props.onClick(); tree = await f.loadPoints();
+  assert.equal(f.requests.length, before, '订阅套餐由独立面板读取，不能误用充值套餐接口');
+  assert.ok(elements(tree).some(node => node.type === empty));
   button(tree, '积分流水').props.onClick(); await f.loadPoints(); assert.match(f.requests.at(-1), /channel=vpn&resource=ledger/);
   f.select('商城积分管理'); await f.loadPoints(); assert.match(f.requests.at(-1), /channel=mall&resource=packages/);
+  assert.ok(!button(f.pointPanel().tree, 'VPN订阅套餐'), '商城渠道不展示VPN订阅管理入口');
 });
 
 test('旧版points菜单仍进入商城渠道，接口失败保留标题与功能标签并显示错误', async () => {
