@@ -24,8 +24,8 @@ export function parseVpnPlan(body: Record<string, unknown>) {
   const original = integer(body.originalPriceCents, 0, 1000000000, '原价');
   if (original > 0 && original < price) throw new VpnPlanError('原价不能低于现金售价；不展示原价时填写0');
   const points = integer(body.pointsPrice, 0, 1000000, '兑换积分');
-  const days = integer(body.durationDays, 1, 1095, '有效天数');
-  const devices = integer(body.deviceLimit, 1, 50, '设备额度');
+  const days = integer(body.durationDays, 1, 1860, '有效天数');
+  const devices = integer(body.deviceLimit, 0, 50, '设备额度');
   const sort = integer(body.sortOrder, -1000000, 1000000, '排序');
   const traffic = body.trafficGiB;
   if (typeof traffic !== 'number' || !Number.isFinite(traffic) || traffic < 1 || traffic > 100000) throw new VpnPlanError('流量需在1至100000 GiB之间');

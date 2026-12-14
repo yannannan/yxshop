@@ -46,7 +46,7 @@ test('VPN专属权限、同源校验和参数验证在写入前执行', async ()
   assert.equal((await f.post(base, { origin: 'https://evil.example' })).status, 403);
   assert.equal((await f.post(base, {})).status, 403);
   assert.equal((await f.post(base, { origin: 'http://localhost', 'sec-fetch-site': 'cross-site' })).status, 403);
-  for (const changes of [{ priceCents: -1 }, { priceCents: 19.01 }, { pointsPrice: 1.1 }, { durationDays: 0 }, { durationDays: 1096 }, { trafficGiB: null }, { deviceLimit: 0 }, { originalPriceCents: 1000 }, { recommended: 'true' }, { active: 1 }, { canCarry: 'yes' }, { name: '' }, { description: 'x'.repeat(501) }]) assert.equal((await f.post({ ...base, ...changes })).status, 400, JSON.stringify(changes));
+  for (const changes of [{ priceCents: -1 }, { priceCents: 19.01 }, { pointsPrice: 1.1 }, { durationDays: 0 }, { durationDays: 1861 }, { trafficGiB: null }, { deviceLimit: -1 }, { originalPriceCents: 1000 }, { recommended: 'true' }, { active: 1 }, { canCarry: 'yes' }, { name: '' }, { description: 'x'.repeat(501) }]) assert.equal((await f.post({ ...base, ...changes })).status, 400, JSON.stringify(changes));
   assert.equal(f.log.length, 0);
   assert.equal((await f.post(base, { origin: 'https://localhost', 'x-forwarded-proto': 'https' })).status, 200, '支持受信反向代理的HTTPS同主机请求');
 });
@@ -54,6 +54,16 @@ test('VPN专属权限、同源校验和参数验证在写入前执行', async ()
 test('读取正式套餐包含上下架配置，排除试用；缺少升级字段时给出明确SQL入口', async () => {
   const f = fixture(); const data = await (await f.route.GET(new Request('http://localhost/api/admin/vpn-plans'))).json(); assert.equal(data.plans.length, 1); assert.equal(data.plans[0].price_cents, 1900);
   const legacy = fixture({ legacy: true }); const response = await legacy.route.GET(new Request('http://localhost/api/admin/vpn-plans')); assert.equal(response.status, 503); const error = await response.json(); assert.equal(error.code, 'VPN_PLAN_SCHEMA_REQUIRED'); assert.match(error.message, /22_vpn_plan_management/);
+});
+
+test('参考图的三年、五年和不限设备套餐可以保存并再次读取编辑', async () => {
+  const f = fixture();
+  for (const days of [1116, 1860]) {
+    assert.equal((await f.post({ ...base, durationDays: days, deviceLimit: 0 })).status, 200);
+    const plan = (await (await f.route.GET(new Request('http://localhost/api/admin/vpn-plans'))).json()).plans[0];
+    assert.equal(plan.duration_days, days); assert.equal(plan.device_limit, 0);
+    assert.equal((await f.post({ ...base, durationDays: plan.duration_days, deviceLimit: plan.device_limit, name: '再次编辑' })).status, 200);
+  }
 });
 
 test('保存套餐及审计同一事务生效，保留已有订单金额、已开通权益和共享余额', async () => {
