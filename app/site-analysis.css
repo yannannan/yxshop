@@ -523,5 +523,6 @@
 .seo-visitor-dialog-body>p{font-size:14px;line-height:1.8;overflow-wrap:anywhere}
 .seo-visitor-dialog-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
 .seo-visitor-notice{padding:12px 16px;border:1px solid #b7d7c7;border-radius:7px;background:#edf8f1;color:#1e6144;font-size:14px}
+.seo-ip-attribution{margin:12px 0 0;font-size:12px;color:#526a86}.seo-ip-attribution a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .seo-visitor-dialog :is(button,input,select):focus-visible{outline:2px solid #6b9bea;outline-offset:3px}
 @media(max-width:850px){.seo-workspace .seo-visitor-list-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.seo-visitor-list-filters label:nth-child(3){grid-column:1/-1}.seo-visitor-dialog-body{padding:14px}}

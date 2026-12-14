@@ -1,0 +1,10 @@
+{
+  "provider": "DB-IP",
+  "edition": "IP to Country Lite",
+  "release": "2026-12",
+  "source": "https://download.db-ip.com/free/dbip-country-lite-2026-12.mmdb.gz",
+  "license": "CC-BY-4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "attributionUrl": "https://db-ip.com",
+  "sha256": "377db6bea7629904eace4bfc84291d1bf9008bc05c71a1b24af2ffa37b10c521"
+}

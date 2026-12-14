@@ -18,3 +18,4 @@
 /uploads/software-staging/
 /.site-analysis-worker.pid
 /site-analysis-worker.log
+/private-generated/

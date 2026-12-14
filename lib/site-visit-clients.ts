@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { requestClientIp } from './ip-geolocation';
 import type { env } from '@/db/mysql-runtime';
 import type { VisitClient, VisitDetails, VisitDevice } from './site-analysis';
 
@@ -7,15 +7,7 @@ const missingTable = (error: unknown) => (error as { code?: string })?.code === 
 
 // The edge proxy must overwrite this header, and the app port must be private.
 // Never accept a claimed IP from the event body or an arbitrary fallback header.
-export function visitIp(request: Request, header = process.env.SITE_TRACKING_IP_HEADER ?? 'x-real-ip') {
-  if (!['x-real-ip', 'cf-connecting-ip', 'x-forwarded-for'].includes(header)) return '';
-  const raw = request.headers.get(header) || '';
-  if (raw.length > 4096) return '';
-  const value = (header === 'x-forwarded-for' ? raw.split(',').at(-1) || '' : raw).trim();
-  if (!isIP(value)) return '';
-  if (/^::ffff:\d+\.\d+\.\d+\.\d+$/i.test(value)) return value.slice(7);
-  return isIP(value) === 6 ? new URL(`http://[${value}]/`).hostname.slice(1, -1) : value;
-}
+export const visitIp = requestClientIp;
 
 export function visitClient(request: Request, hint: unknown): VisitClient {
   const ua = (request.headers.get('user-agent') || '').slice(0, 2048);

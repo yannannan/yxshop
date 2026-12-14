@@ -5,7 +5,8 @@ import { sameSiteHost } from './site-management-service';
 import { SiteAnalysisError, type VisitChannel } from './site-analysis';
 import { siteIdFromScriptId } from './site-script';
 import { saveVisitClient, visitClient } from './site-visit-clients';
-import { saveVisitActivity, visitCountry } from './site-visitor-activity';
+import { saveVisitActivity } from './site-visitor-activity';
+import { requestIpLocation } from './ip-geolocation';
 
 export const validTrackingToken = (token: string) => /^[a-f0-9]{64}$/.test(token) || Boolean(siteIdFromScriptId(token));
 type Tracker = { site_id: string; user_id: number; host: string; verified_at: string; script_token: string };
@@ -61,6 +62,7 @@ export async function recordSiteVisit(token: string, request: Request, body: unk
   const session = createHash('sha256').update(`${canonicalToken}\0${event.session}`).digest('hex');
   const eventId = event.id;
   const client = visitClient(request, event.client);
+  const country = event.type === 'activity' ? '' : requestIpLocation(request, client.ip)?.countryCode || '';
   await env.DB.transaction(async db => {
     await lockPointsUser(db, tracker.user_id);
     if (!(await activeTracker(canonicalToken, db))?.verified_at) throw new SiteAnalysisError('统计站点不可用', 403);
@@ -74,7 +76,7 @@ export async function recordSiteVisit(token: string, request: Request, body: unk
       return;
     }
     const first = await db.prepare('SELECT channel FROM site_analysis_visits WHERE site_id=? AND session_key=? ORDER BY created_at LIMIT 1').bind(tracker.site_id, session).first<{ channel: string }>();
-    const result = await db.prepare('INSERT IGNORE INTO site_analysis_visits (site_id,event_id,session_key,channel,page_path,country_code,created_at) VALUES (?,?,?,?,?,?,?)').bind(tracker.site_id, event.id, session, first?.channel || channel, page.pathname, visitCountry(request), time).run();
+    const result = await db.prepare('INSERT IGNORE INTO site_analysis_visits (site_id,event_id,session_key,channel,page_path,country_code,created_at) VALUES (?,?,?,?,?,?,?)').bind(tracker.site_id, event.id, session, first?.channel || channel, page.pathname, country, time).run();
     if (result.meta.changes) {
       await saveVisitClient(db, tracker.site_id, eventId, client);
       if (event.durationSeconds !== undefined || event.module !== undefined) await saveVisitActivity(db, tracker.site_id, eventId, 0, String(event.module || '').trim(), time);

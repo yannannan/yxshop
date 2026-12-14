@@ -69,7 +69,7 @@ test('停留事件不增加PV，累计值重复/乱序不叠加，复核会话�
   await f.service.deleteVisitors(1, siteA, [{ day:'2026-12-14', ip:'203.0.113.1' }]); await send({ ...payload, type:'activity', durationSeconds:45 });
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS total FROM site_analysis_visit_activity').get().total, 0);
   for (const durationSeconds of [-1,1.5,86401,'10']) await assert.rejects(send({ ...payload, type:'activity', durationSeconds }), error => error.status === 400);
-  const country = f.modules('lib/site-visitor-activity.ts').visitCountry;
+  const country = f.modules('lib/ip-geolocation.ts').trustedProxyCountry;
   assert.equal(country(request(), ''), ''); assert.equal(country(new Request('http://test', { headers:{ 'cf-ipcountry':'XX' } }), 'cf-ipcountry'), '');
 });
 

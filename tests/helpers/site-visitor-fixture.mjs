@@ -43,7 +43,7 @@ export function visitorFixture({ activity = true, failDelete = 0 } = {}) {
   const mysqlDay = "DATE_FORMAT(DATE_ADD(CAST(REPLACE(LEFT(v.created_at,19),'T',' ') AS DATETIME),INTERVAL 8 HOUR),'%Y-%m-%d')";
   function prepare(original) {
     let args = [];
-    let sql = original.replaceAll(' FOR UPDATE', '').replaceAll(mysqlDay, "strftime('%Y-%m-%d',v.created_at,'+8 hours')").replaceAll('BINARY v.page_path', 'v.page_path COLLATE BINARY').replaceAll('BINARY page_path', 'page_path COLLATE BINARY')
+    let sql = original.replaceAll(' FOR UPDATE', '').replaceAll(mysqlDay, "strftime('%Y-%m-%d',v.created_at,'+8 hours')").replaceAll(mysqlDay.replaceAll('v.created_at','created_at'), "strftime('%Y-%m-%d',created_at,'+8 hours')").replaceAll('BINARY v.page_path', 'v.page_path COLLATE BINARY').replaceAll('BINARY page_path', 'page_path COLLATE BINARY')
       .replace(/GROUP_CONCAT\(DISTINCT NULLIF\(v.country_code,''\) ORDER BY v.country_code\)/g, "GROUP_CONCAT(DISTINCT NULLIF(v.country_code,''))")
       .replace(/GROUP_CONCAT\(DISTINCT c\.(device_type|browser_name) ORDER BY c\.\1\)/g, 'GROUP_CONCAT(DISTINCT c.$1)')
       .replace(/^INSERT IGNORE/, 'INSERT OR IGNORE')
@@ -73,7 +73,7 @@ export function visitorFixture({ activity = true, failDelete = 0 } = {}) {
     siteAnalysisTool:async id => { if (id !== 50) throw new Error('Invalid tool'); return { id }; },
     analysisHeaders:{ 'Cache-Control':'private, no-store' },
     analysisFailure:error => Response.json({ message:error.message }, { status:error.status || 503 }),
-  } }, { Date:Clock, process:{ env:{ SITE_TRACKING_COUNTRY_HEADER:'cf-ipcountry' } } });
+  } }, { Date:Clock, process:{ env:{ SITE_TRACKING_COUNTRY_HEADER:'cf-ipcountry' }, cwd:() => process.cwd() } });
   const service = modules('lib/site-visitors.ts'), tracking = modules('lib/site-tracking.ts'), route = modules('app/api/tools/site-analysis/route.ts');
   function seed({ site = siteA, ip = '203.0.113.1', at = '2026-12-14T01:00:00Z', path = '/', country = 'CN', device = 'desktop', browser = 'Chrome', seconds = null, client = true, module = '首页' } = {}) {
     const id = 'visit-' + (++sequence), session = 'session-' + sequence;
