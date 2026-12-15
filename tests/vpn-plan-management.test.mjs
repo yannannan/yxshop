@@ -14,7 +14,7 @@ function load(file, mocks = {}) {
   return exports;
 }
 const validation = load(new URL('../lib/vpn-plans.ts', import.meta.url));
-const base = { action: 'save', id: 1, slug: 'existing', name: '现有套餐', priceCents: 1900, originalPriceCents: 0, pointsPrice: 60, durationDays: 31, trafficGiB: 100, deviceLimit: 2, sortOrder: 1, description: '现有套餐说明', canCarry: false, active: true, recommended: false };
+const base = { action: 'save', id: 1, slug: 'existing', name: '现有套餐', priceCents: 1900, originalPriceCents: 0, pointsPrice: 0, durationDays: 31, trafficGiB: 100, deviceLimit: 2, sortOrder: 1, description: '现有套餐说明', canCarry: false, active: true, recommended: false };
 
 function fixture({ denied = false, pending = false, legacy = false, failAudit = false } = {}) {
   const db = new DatabaseSync(':memory:'), log = [];
@@ -22,6 +22,7 @@ function fixture({ denied = false, pending = false, legacy = false, failAudit = 
     INSERT INTO users VALUES(1,'13800000000','active','10001'),(2,'13900000000','active','10002');
     CREATE TABLE vpn_plans(id INTEGER PRIMARY KEY AUTOINCREMENT,slug TEXT UNIQUE,name TEXT,price_cents INTEGER,points_price INTEGER,duration_days INTEGER,traffic_bytes INTEGER,device_limit INTEGER,can_carry INTEGER,active INTEGER,description TEXT,sort_order INTEGER,is_trial INTEGER DEFAULT 0${legacy ? '' : ',original_price_cents INTEGER DEFAULT 0,is_recommended INTEGER DEFAULT 0'});
     INSERT INTO vpn_plans(id,slug,name,price_cents,points_price,duration_days,traffic_bytes,device_limit,can_carry,active,description,sort_order,is_trial) VALUES(1,'existing','现有套餐',1900,60,31,107374182400,2,0,1,'现有套餐说明',1,0),(99,'trial','试用',0,0,7,1073741824,1,0,0,'试用',99,1);
+    CREATE TABLE vpn_plan_payment_qrs(plan_id INTEGER,amount_cents INTEGER,enabled INTEGER,image_url TEXT);
     CREATE TABLE vpn_orders(id TEXT PRIMARY KEY,plan_id INTEGER,status TEXT,amount_cents INTEGER);
     INSERT INTO vpn_orders VALUES('old-order',1,'${pending ? 'pending' : 'paid'}',1900);
     CREATE TABLE vpn_subscriptions(id INTEGER PRIMARY KEY,plan_id INTEGER,duration_days INTEGER,base_bytes INTEGER);
@@ -68,8 +69,8 @@ test('参考图的三年、五年和不限设备套餐可以保存并再次读�
 
 test('保存套餐及审计同一事务生效，保留已有订单金额、已开通权益和共享余额', async () => {
   const f = fixture(), subscriptions = JSON.stringify(f.db.prepare('SELECT * FROM vpn_subscriptions').all());
-  assert.equal((await f.post({ ...base, name: '新名称', slug: 'cannot-rename', priceCents: 2500, originalPriceCents: 3000, pointsPrice: 75, durationDays: 62, trafficGiB: 200, canCarry: true, recommended: true, sortOrder: 8 })).status, 200);
-  const plan = f.plan(); assert.equal(plan.slug, 'existing'); assert.equal(plan.price_cents, 2500); assert.equal(plan.points_price, 75); assert.equal(plan.duration_days, 62); assert.equal(plan.traffic_bytes, 200 * 1073741824); assert.equal(plan.can_carry, 1); assert.equal(plan.is_recommended, 1); assert.equal(plan.original_price_cents, 3000);
+  assert.equal((await f.post({ ...base, name: '新名称', slug: 'cannot-rename', priceCents: 2500, originalPriceCents: 3000, pointsPrice: 0, durationDays: 62, trafficGiB: 200, canCarry: true, recommended: true, sortOrder: 8 })).status, 200);
+  const plan = f.plan(); assert.equal(plan.slug, 'existing'); assert.equal(plan.price_cents, 2500); assert.equal(plan.points_price, 0); assert.equal(plan.duration_days, 62); assert.equal(plan.traffic_bytes, 200 * 1073741824); assert.equal(plan.can_carry, 1); assert.equal(plan.is_recommended, 1); assert.equal(plan.original_price_cents, 3000);
   assert.equal(f.db.prepare('SELECT amount_cents FROM vpn_orders').get().amount_cents, 1900); assert.equal(JSON.stringify(f.db.prepare('SELECT * FROM vpn_subscriptions').all()), subscriptions); assert.equal(f.db.prepare('SELECT balance FROM points_wallets').get().balance, 500);
   const audit = f.db.prepare('SELECT * FROM vpn_audit').get(); assert.equal(audit.actor_id, 2); assert.equal(audit.target_id, '1');
 });
@@ -78,7 +79,7 @@ test('待核验订单阻止权益规则变更，允许独立改价且不追改�
   const f = fixture({ pending: true }), before = JSON.stringify(f.plan());
   for (const change of [{ durationDays: 62 }, { trafficGiB: 101 }, { canCarry: true }]) assert.equal((await f.post({ ...base, ...change })).status, 409);
   assert.equal(JSON.stringify(f.plan()), before); assert.equal(f.db.prepare('SELECT COUNT(*) n FROM vpn_audit').get().n, 0);
-  assert.equal((await f.post({ ...base, priceCents: 2200, pointsPrice: 70 })).status, 200); assert.equal(f.plan().price_cents, 2200); assert.equal(f.db.prepare('SELECT amount_cents FROM vpn_orders').get().amount_cents, 1900);
+  assert.equal((await f.post({ ...base, priceCents: 2200, pointsPrice: 0 })).status, 200); assert.equal(f.plan().price_cents, 2200); assert.equal(f.db.prepare('SELECT amount_cents FROM vpn_orders').get().amount_cents, 1900);
 });
 
 test('新增、上下架及重复标识处理不改动试用或已开通订阅', async () => {
@@ -95,9 +96,9 @@ test('审计失败时回滚套餐变更与上下架，不留下部分保存', as
 
 const vpnRoot = new URL('../../../yxstar-vpnweb/', import.meta.url), hasVpn = existsSync(new URL('lib/plans.ts', vpnRoot));
 test('商城保存的同一套餐配置由VPN公开接口读取，未上架和试用不公开', { skip: !hasVpn }, async () => {
-  const f = fixture(); assert.equal((await f.post({ ...base, priceCents: 2600, originalPriceCents: 3000, pointsPrice: 80, recommended: true })).status, 200);
+  const f = fixture(); assert.equal((await f.post({ ...base, priceCents: 2600, originalPriceCents: 3000, pointsPrice: 0, recommended: true })).status, 200);
   const helpers = load(new URL('lib/plans.ts', vpnRoot));
   const publicRoute = load(new URL('app/api/plans/route.ts', vpnRoot), { 'next/server': { NextResponse: { json: Response.json.bind(Response) } }, '@/lib/plans': helpers, '@/lib/http': { respondError: () => Response.json({}, { status: 503 }) }, '@/lib/db': { rows: async sql => (await f.DB.prepare(sql).all()).results } });
-  let plans = (await (await publicRoute.GET()).json()).plans; assert.equal(plans.length, 1); assert.equal(plans[0].price_cents, 2600); assert.equal(plans[0].points_price, 80); assert.equal(plans[0].is_recommended, 1); assert.equal(plans[0].original_price_cents, 3000);
+  let plans = (await (await publicRoute.GET()).json()).plans; assert.equal(plans.length, 1); assert.equal(plans[0].price_cents, 2600); assert.equal('points_price' in plans[0], false); assert.equal(plans[0].is_recommended, 1); assert.equal(plans[0].original_price_cents, 3000);
   await f.post({ action: 'status', id: 1, active: false }); plans = (await (await publicRoute.GET()).json()).plans; assert.equal(plans.length, 0);
 });

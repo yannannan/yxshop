@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VpnPlan } from '../lib/vpn-plans';
 import './admin-vpn-plans.css';
+import { VpnCashPaymentEditor } from './vpn-cash-payment-editor';
 
 const money = (value: number) => '¥' + (Number(value) / 100).toFixed(2);
 const traffic = (value: number) => (Number(value) / 1073741824).toLocaleString('zh-CN', { maximumFractionDigits: 3 }) + ' GiB';
@@ -17,6 +18,7 @@ async function request(body?: object) {
 export function VpnPlanManagement() {
   const [plans, setPlans] = useState<VpnPlan[]>([]), [loading, setLoading] = useState(true), [busy, setBusy] = useState(0);
   const [message, setMessage] = useState(''), [error, setError] = useState('');
+  const [cashPlan, setCashPlan] = useState<VpnPlan | null>(null);
   const [editing, setEditing] = useState<VpnPlan | null>(null);
   const closeEditor = useCallback(() => setEditing(null), []);
   const editorOpener = useRef<HTMLButtonElement | null>(null);
@@ -43,26 +45,28 @@ export function VpnPlanManagement() {
   }
   return <section className="admin-vpn-plans" aria-labelledby="vpn-plans-title">
     <div className="vpn-plan-toolbar"><div><h3 id="vpn-plans-title">VPN订阅套餐</h3><p>统一管理订阅套餐的价格、使用权益和展示状态，保存后在畅游 VPN 套餐页展示。</p></div><div><button disabled={loading || !!busy} onClick={() => void load()}>刷新套餐</button><button disabled={loading || !!busy || !!error} onClick={create}>新增订阅套餐</button></div></div>
-    <p className="admin-points-notice">售价、积分兑换价及展示内容保存后由 VPN 前台读取。改价不改写已有订单金额；有待核验订单时不可修改对应套餐的天数、流量和继承规则。试用套餐使用原试用开关管理。</p>
+    <p className="admin-points-notice">人民币售价及展示内容保存后由 VPN 前台读取。改价不改写已有订单金额；有待核验订单时不可修改对应套餐的天数、流量和继承规则。试用套餐使用原试用开关管理。</p>
     {error && <p className="vpn-plan-error" role="alert">{error}</p>}{message && <p className="points-message" role="status">{message}</p>}
     <div className="points-packages vpn-plan-cards" aria-label="VPN订阅套餐列表" aria-busy={loading}>{plans.map(plan => <article className={'points-package vpn-plan-card' + (Number(plan.is_recommended) ? ' featured' : '')} key={plan.id} aria-labelledby={'vpn-plan-name-' + plan.id}>
       <header className="vpn-plan-card-heading"><div><h4 id={'vpn-plan-name-' + plan.id}>{plan.name}</h4><small>{plan.slug}</small></div>{Number(plan.is_recommended) === 1 && <span className="vpn-plan-recommend">推荐</span>}</header>
       <h3>{traffic(plan.traffic_bytes).replace(' GiB', '')}<small>GiB 总流量</small></h3>
       <div className="points-price">{money(plan.price_cents)}<small> / {plan.duration_days} 天</small></div>
       <div className="vpn-plan-original">{Number(plan.original_price_cents) > 0 && <>原价 <del>{money(plan.original_price_cents)}</del></>}</div>
-      <dl className="vpn-plan-facts"><div><dt>积分兑换</dt><dd>{Number(plan.points_price) > 0 ? plan.points_price + ' 积分' : '未开启'}</dd></div><div><dt>设备额度</dt><dd>{Number(plan.device_limit) === 0 ? '无限制' : plan.device_limit + ' 台'}</dd></div><div><dt>流量继承</dt><dd>{Number(plan.can_carry) ? '支持' : '不支持'}</dd></div></dl>
+      <dl className="vpn-plan-facts"><div><dt>设备额度</dt><dd>{Number(plan.device_limit) === 0 ? '无限制' : plan.device_limit + ' 台'}</dd></div><div><dt>流量继承</dt><dd>{Number(plan.can_carry) ? '支持' : '不支持'}</dd></div></dl>
       <p className="vpn-plan-card-description">{plan.description || '暂无套餐说明'}</p>
       <div className="vpn-plan-card-status"><span className={Number(plan.active) ? 'is-active' : 'is-inactive'}>{Number(plan.active) ? '已上架' : '已下架'}</span><small>排序 {plan.sort_order}</small></div>
       <button className="points-primary" disabled={loading || !!busy} onClick={event => { editorOpener.current = event.currentTarget; setEditing(plan); }}>编辑 / 配置套餐</button>
+      <button className="points-primary" disabled={loading || !!busy} onClick={()=>setCashPlan(plan)}>配置人民币收款码</button>
       <button className="text-action" disabled={loading || !!busy} onClick={() => void toggle(plan)}>{busy === plan.id ? '正在更新…' : Number(plan.active) ? '下架' : '上架'}</button>
     </article>)}</div>
     {!plans.length && !error && <p>{loading ? '正在读取VPN套餐…' : '暂无正式订阅套餐，请新增配置。'}</p>}
+    {cashPlan && <VpnCashPaymentEditor plan={cashPlan} endpoint="/api/admin/vpn-payments" onClose={()=>setCashPlan(null)} />}
     {editing && <VpnPlanEditor key={editing.id} initial={editing} onClose={closeEditor} onSaved={() => { setEditing(null); setMessage('VPN订阅套餐已保存'); void load(); }} />}
   </section>;
 }
 
 function VpnPlanEditor({ initial, onClose, onSaved }: { initial: VpnPlan; onClose: () => void; onSaved: () => void }) {
-  const [draft, setDraft] = useState(() => ({ name: initial.name, slug: initial.slug, price: (Number(initial.price_cents) / 100).toFixed(2), original: (Number(initial.original_price_cents) / 100).toFixed(2), points: String(initial.points_price), days: String(initial.duration_days), gib: String(Number(initial.traffic_bytes) / 1073741824), devices: String(initial.device_limit), sort: String(initial.sort_order), description: initial.description, carry: !!Number(initial.can_carry), active: !!Number(initial.active), recommended: !!Number(initial.is_recommended) }));
+  const [draft, setDraft] = useState(() => ({ name: initial.name, slug: initial.slug, price: (Number(initial.price_cents) / 100).toFixed(2), original: (Number(initial.original_price_cents) / 100).toFixed(2), days: String(initial.duration_days), gib: String(Number(initial.traffic_bytes) / 1073741824), devices: String(initial.device_limit), sort: String(initial.sort_order), description: initial.description, carry: !!Number(initial.can_carry), active: !!Number(initial.active), recommended: !!Number(initial.is_recommended) }));
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const dialog = useRef<HTMLElement>(null), saving = useRef(false);
   useEffect(() => {
@@ -86,7 +90,7 @@ function VpnPlanEditor({ initial, onClose, onSaved }: { initial: VpnPlan; onClos
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (saving.current) return; saving.current = true; setBusy(true); setError('');
     try {
-      await request({ action: 'save', id: Number(initial.id), slug: draft.slug, name: draft.name, priceCents: Math.round(Number(draft.price) * 100), originalPriceCents: Math.round(Number(draft.original) * 100), pointsPrice: Number(draft.points), durationDays: Number(draft.days), trafficGiB: Number(draft.gib), deviceLimit: Number(draft.devices), sortOrder: Number(draft.sort), description: draft.description, canCarry: draft.carry, active: draft.active, recommended: draft.recommended });
+      await request({ action: 'save', id: Number(initial.id), slug: draft.slug, name: draft.name, priceCents: Math.round(Number(draft.price) * 100), originalPriceCents: Math.round(Number(draft.original) * 100), pointsPrice: 0, durationDays: Number(draft.days), trafficGiB: Number(draft.gib), deviceLimit: Number(draft.devices), sortOrder: Number(draft.sort), description: draft.description, canCarry: draft.carry, active: draft.active, recommended: draft.recommended });
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : '套餐保存失败'); }
     finally { saving.current = false; setBusy(false); }
@@ -100,8 +104,8 @@ function VpnPlanEditor({ initial, onClose, onSaved }: { initial: VpnPlan; onClos
           <label className="points-package-wide">套餐说明<textarea maxLength={500} rows={2} value={draft.description} onChange={e => field('description', e.target.value)} /></label>
         </div></fieldset>
         <fieldset className="points-package-fields" disabled={busy}><legend>价格与展示</legend><div className="points-package-grid">
-          <label>现金售价（元）<input required type="number" min="0" max="10000000" step="0.01" value={draft.price} onChange={e => field('price', e.target.value)} /></label><label>原价（元，可选）<input required type="number" min="0" max="10000000" step="0.01" value={draft.original} onChange={e => field('original', e.target.value)} /><small>0表示不展示原价；不改变实际售价。</small></label>
-          <label>兑换积分<input required type="number" min="0" max="1000000" value={draft.points} onChange={e => field('points', e.target.value)} /><small>0关闭兑换；与现金价格独立配置。</small></label><label>展示排序<input required type="number" min="-1000000" max="1000000" value={draft.sort} onChange={e => field('sort', e.target.value)} /><small>数字越小越靠前。</small></label>
+          <label>现金售价（元）<input required type="number" min="0.01" max="10000000" step="0.01" value={draft.price} onChange={e => field('price', e.target.value)} /></label><label>原价（元，可选）<input required type="number" min="0" max="10000000" step="0.01" value={draft.original} onChange={e => field('original', e.target.value)} /><small>0表示不展示原价；不改变实际售价。</small></label>
+          <label>展示排序<input required type="number" min="-1000000" max="1000000" value={draft.sort} onChange={e => field('sort', e.target.value)} /><small>数字越小越靠前。</small></label>
         </div></fieldset>
         <fieldset className="points-package-fields" disabled={busy}><legend>使用权益</legend><div className="points-package-grid">
           <label>有效天数<input required type="number" min="1" max="1860" value={draft.days} onChange={e => field('days', e.target.value)} /></label><label>总流量（GiB）<input required type="number" min="1" max="100000" step="any" value={draft.gib} onChange={e => field('gib', e.target.value)} /></label>

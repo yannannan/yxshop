@@ -77,9 +77,9 @@ function fixture({ menus = menuTree, denied = false, pointsError = false } = {})
     const child = elements(page()).find(node => node.type === PointsManagement);
     assert.ok(child, 'Selected points menu must mount PointsManagement');
     if (pointsKey !== child.key) { pointsKey = child.key; pointsFrame = frame(); }
-    return { child, tree:render(child.type, child.props, pointsFrame) };
+    let tree=render(child.type,child.props,pointsFrame);if(typeof tree?.type==='function')tree=render(tree.type,tree.props,pointsFrame);return {child,tree};
   }
-  async function effect(owner) { owner.effects[0](); while (timers.length) timers.shift()(); await new Promise(resolve => setImmediate(resolve)); }
+  async function effect(owner) { owner.effects[0]?.(); while (timers.length) timers.shift()(); await new Promise(resolve => setImmediate(resolve)); }
   return { requests, page, pointPanel,
     async initialize() { page(); await effect(pageFrame); },
     select(label) { const navigation = elements(page()).find(node => node.type.name === 'AdminNavigation'); elements(render(navigation.type, navigation.props, navigationFrame)).find(node => node.type === 'button' && text(node).endsWith(label)).props.onClick(); },
@@ -96,12 +96,9 @@ test('数据库两级积分菜单可挂载真实管理面板，商城与VPN请�
   button(tree, '用户积分').props.onClick(); tree = await f.loadPoints();
   assert.match(f.requests.at(-1), /channel=mall&resource=wallets/); assert.ok(text(tree).includes('暂无记录'));
   f.select('VPN积分管理'); assert.equal(f.pointPanel().child.props.channel, 'vpn'); tree = await f.loadPoints();
-  assert.ok(text(tree).includes('VPN积分管理')); assert.match(f.requests.at(-1), /channel=vpn&resource=packages/);
-  assert.ok(button(tree, 'VPN订阅套餐')); const before = f.requests.length;
-  button(tree, 'VPN订阅套餐').props.onClick(); tree = await f.loadPoints();
-  assert.equal(f.requests.length, before, '订阅套餐由独立面板读取，不能误用充值套餐接口');
-  assert.ok(elements(tree).some(node => node.type === empty));
-  button(tree, '积分流水').props.onClick(); await f.loadPoints(); assert.match(f.requests.at(-1), /channel=vpn&resource=ledger/);
+  assert.ok(text(tree).includes('VPN套餐管理'));const before=f.requests.length;
+  assert.ok(!button(tree,'充值套餐'));assert.ok(!button(tree,'积分流水'));assert.ok(elements(tree).some(node=>node.type===empty));
+  await f.loadPoints();assert.equal(f.requests.length,before,'VPN新面板不再调用积分充值接口');
   f.select('商城积分管理'); await f.loadPoints(); assert.match(f.requests.at(-1), /channel=mall&resource=packages/);
   assert.ok(!button(f.pointPanel().tree, 'VPN订阅套餐'), '商城渠道不展示VPN订阅管理入口');
 });

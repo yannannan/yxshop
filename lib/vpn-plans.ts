@@ -20,10 +20,11 @@ export function parseVpnPlan(body: Record<string, unknown>) {
   const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   if (!name || name.length > 120 || description.length > 500 || (!id && (!/^[a-z0-9-]{2,64}$/.test(slug) || slug === 'trial'))) throw new VpnPlanError('请填写有效的套餐名称、英文标识及500字以内说明');
-  const price = integer(body.priceCents, 0, 1000000000, '现金售价');
+  const price = integer(body.priceCents, 1, 1000000000, '现金售价');
   const original = integer(body.originalPriceCents, 0, 1000000000, '原价');
   if (original > 0 && original < price) throw new VpnPlanError('原价不能低于现金售价；不展示原价时填写0');
-  const points = integer(body.pointsPrice, 0, 1000000, '兑换积分');
+  if (body.pointsPrice !== undefined && body.pointsPrice !== 0) throw new VpnPlanError('VPN已停止积分兑换，请使用人民币价格');
+  const points = 0;
   const days = integer(body.durationDays, 1, 1860, '有效天数');
   const devices = integer(body.deviceLimit, 0, 50, '设备额度');
   const sort = integer(body.sortOrder, -1000000, 1000000, '排序');

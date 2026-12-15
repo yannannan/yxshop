@@ -43,6 +43,7 @@ export async function POST(request: Request) {
   if(!channel)return Response.json({message:'积分渠道无效'},{status:400});
   const admin = await getAdminContext(request);
   if (!admin || !hasAdminPermission(admin, channel==='vpn'?'points-vpn':['points','points-mall'])) return adminDenied();
+  if(channel==='vpn')return Response.json({message:'VPN已改为人民币直接购买套餐，此历史积分渠道不再受理写入。'},{status:410});
   try {
     const body = await request.json() as Record<string, unknown>;
     if (!body || typeof body !== 'object') throw new PointsError('请求参数不正确');
