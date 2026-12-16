@@ -6,13 +6,13 @@ import { validPoints } from '@/lib/points';
 
 function pointsChannel(request: Request) {
   const value=new URL(request.url).searchParams.get('channel')||'mall';
-  return value==='vpn'?'vpn' as const:value==='mall'?'mall' as const:null;
+  return value==='mall'?'mall' as const:null;
 }
 export async function GET(request: Request) {
   const channel=pointsChannel(request);
   if(!channel)return Response.json({message:'积分渠道无效'},{status:400});
   const admin = await getAdminContext(request);
-  if (!admin || !hasAdminPermission(admin, channel==='vpn'?'points-vpn':['points','points-mall'])) return adminDenied();
+  if (!admin || !hasAdminPermission(admin, ['points','points-mall'])) return adminDenied();
   try {
     const url = new URL(request.url), resource = url.searchParams.get('resource');
     if (resource === 'payment-qrs') {
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
       const q = `%${(url.searchParams.get('q') || '').trim().slice(0, 64)}%`;
       const userId = Number(url.searchParams.get('userId')) || 0;
       const from = resource === 'wallets' ? 'users u LEFT JOIN points_wallets w ON w.user_id=u.id' : resource === 'orders' ? "orders o JOIN users u ON u.id=o.user_id JOIN products p ON p.id=o.product_id WHERE p.product_type='points'" : 'points_ledger l JOIN users u ON u.id=l.user_id LEFT JOIN products p ON p.id=l.product_id LEFT JOIN orders ro ON ro.id=l.order_id';
-      const channelFilter=resource==='orders'?` AND o.points_channel='${channel}'`:resource==='ledger'?` AND ${channel==='mall'?'NOT ':''}(COALESCE(ro.points_channel,'mall')='vpn' OR l.operation_id LIKE 'vpn:%')`:channel==='vpn'?' AND EXISTS(SELECT 1 FROM vpn_user_profiles vp WHERE vp.user_id=u.id)':'';
+      const channelFilter=resource==='orders'?` AND o.points_channel='${channel}'`:resource==='ledger'?" AND NOT (COALESCE(ro.points_channel,'mall')='vpn' OR l.operation_id LIKE 'vpn:%')":'';
       const condition = `${resource === 'orders' ? ' AND' : ' WHERE'} u.phone LIKE ?${userId ? ' AND u.id=?' : ''}${channelFilter}`;
       const values = userId ? [q, userId] : [q];
       const total = await env.DB.prepare(`SELECT COUNT(*) AS total FROM ${from}${condition}`).bind(...values).first<{ total: number }>();
@@ -42,8 +42,7 @@ export async function POST(request: Request) {
   const channel=pointsChannel(request);
   if(!channel)return Response.json({message:'积分渠道无效'},{status:400});
   const admin = await getAdminContext(request);
-  if (!admin || !hasAdminPermission(admin, channel==='vpn'?'points-vpn':['points','points-mall'])) return adminDenied();
-  if(channel==='vpn')return Response.json({message:'VPN已改为人民币直接购买套餐，此历史积分渠道不再受理写入。'},{status:410});
+  if (!admin || !hasAdminPermission(admin, ['points','points-mall'])) return adminDenied();
   try {
     const body = await request.json() as Record<string, unknown>;
     if (!body || typeof body !== 'object') throw new PointsError('请求参数不正确');

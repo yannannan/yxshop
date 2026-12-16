@@ -111,6 +111,8 @@ export async function getAdminContext(request: Request): Promise<AdminContext | 
       "SELECT id,parent_id,menu_code,menu_name,component_key,icon,menu_type,sort_order,visible,status FROM sys_menu WHERE status='active' ORDER BY sort_order,id"
     ).all<AdminMenuRow>();
 
+    // Keep historical menu/permission rows intact, but do not expose the retired module.
+    const availableMenuRows = menuRows.filter(menu => menu.menu_code !== 'points-vpn' && menu.component_key !== 'points-vpn');
     return {
       admin: {
         id: Number(admin.id),
@@ -118,8 +120,8 @@ export async function getAdminContext(request: Request): Promise<AdminContext | 
         displayName: user.permission_type_name || admin.display_name || '超级管理员',
       },
       roleCodes: ['super_admin'],
-      menuCodes: menuRows.map((menu) => menu.menu_code),
-      menuTree: buildMenuTree(menuRows.filter((menu) => Number(menu.visible) === 1)),
+      menuCodes: availableMenuRows.map((menu) => menu.menu_code),
+      menuTree: buildMenuTree(availableMenuRows.filter((menu) => Number(menu.visible) === 1)),
       superAdmin: true,
     };
   } catch (error) {

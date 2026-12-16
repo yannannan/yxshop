@@ -9,7 +9,8 @@ type Qr = { type: string; amount: number; image_url: string | null; status: stri
 type Draft = { imageUrl: string; enabled: boolean };
 const methods = { wechat: '微信支付', alipay: '支付宝' } as const;
 
-export function PointsPackageEditor({ initial, onClose, onSaved, channel = 'mall' }: { channel?: 'mall' | 'vpn'; initial: PointsPackage; onClose: () => void; onSaved: () => void }) {
+export function PointsPackageEditor({ initial, onClose, onSaved }: { initial: PointsPackage; onClose: () => void; onSaved: () => void }) {
+  const channel = 'mall';
   const [form, setForm] = useState({ ...initial, price: String(initial.price), points: String(initial.points) });
   const [qrs, setQrs] = useState<Qr[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Partial<Record<Method, Draft>>>>({});

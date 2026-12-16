@@ -60,7 +60,7 @@ function fixture({ menus = menuTree, denied = false, pointsError = false } = {})
     } });
     return exports;
   }
-  const { PointsManagement } = load('../components/admin-points-management.tsx', { './points-package-editor':{ PointsPackageEditor:empty }, './admin-vpn-plan-management':{ VpnPlanManagement:empty }, '../lib/points':points });
+  const { PointsManagement } = load('../components/admin-points-management.tsx', { './points-package-editor':{ PointsPackageEditor:empty }, '../lib/points':points });
   const { default:AdminPage } = load('../app/admin/page.tsx', {
     'next/link':empty, 'next/image':empty,
     '../../components/account-menu':{ AccountMenu:empty },
@@ -73,6 +73,7 @@ function fixture({ menus = menuTree, denied = false, pointsError = false } = {})
   });
   function render(component, props, owner) { current = owner; current.cursor = 0; current.effects = []; return component(props); }
   const page = () => render(AdminPage, {}, pageFrame);
+  const navigation = () => { const child = elements(page()).find(node => node.type.name === 'AdminNavigation'); return render(child.type, child.props, navigationFrame); };
   function pointPanel() {
     const child = elements(page()).find(node => node.type === PointsManagement);
     assert.ok(child, 'Selected points menu must mount PointsManagement');
@@ -80,32 +81,29 @@ function fixture({ menus = menuTree, denied = false, pointsError = false } = {})
     let tree=render(child.type,child.props,pointsFrame);if(typeof tree?.type==='function')tree=render(tree.type,tree.props,pointsFrame);return {child,tree};
   }
   async function effect(owner) { owner.effects[0]?.(); while (timers.length) timers.shift()(); await new Promise(resolve => setImmediate(resolve)); }
-  return { requests, page, pointPanel,
+  return { requests, page, pointPanel, navigation,
     async initialize() { page(); await effect(pageFrame); },
     select(label) { const navigation = elements(page()).find(node => node.type.name === 'AdminNavigation'); elements(render(navigation.type, navigation.props, navigationFrame)).find(node => node.type === 'button' && text(node).endsWith(label)).props.onClick(); },
     async loadPoints() { pointPanel(); await effect(pointsFrame); return pointPanel().tree; },
   };
 }
 
-test('数据库两级积分菜单可挂载真实管理面板，商城与VPN请求按渠道切换并重置功能标签', async () => {
+test('数据库保留旧VPN菜单时只展示商城积分，充值套餐和用户积分仍正常查询', async () => {
   const f = fixture(); await f.initialize();
-  assert.equal(f.pointPanel().child.props.channel, 'mall');
+  assert.ok(!text(f.navigation()).includes('VPN'));
   let tree = await f.loadPoints();
   for (const label of ['商城积分管理','充值套餐','充值订单','用户积分','积分流水','测试充值套餐']) assert.ok(text(tree).includes(label), label);
   assert.match(f.requests.at(-1), /channel=mall&resource=packages/);
   button(tree, '用户积分').props.onClick(); tree = await f.loadPoints();
   assert.match(f.requests.at(-1), /channel=mall&resource=wallets/); assert.ok(text(tree).includes('暂无记录'));
-  f.select('VPN积分管理'); assert.equal(f.pointPanel().child.props.channel, 'vpn'); tree = await f.loadPoints();
-  assert.ok(text(tree).includes('VPN套餐管理'));const before=f.requests.length;
-  assert.ok(!button(tree,'充值套餐'));assert.ok(!button(tree,'积分流水'));assert.ok(elements(tree).some(node=>node.type===empty));
-  await f.loadPoints();assert.equal(f.requests.length,before,'VPN新面板不再调用积分充值接口');
-  f.select('商城积分管理'); await f.loadPoints(); assert.match(f.requests.at(-1), /channel=mall&resource=packages/);
-  assert.ok(!button(f.pointPanel().tree, 'VPN订阅套餐'), '商城渠道不展示VPN订阅管理入口');
+  assert.ok(!text(f.navigation()).includes('VPN'));
+  button(tree, '充值套餐').props.onClick(); await f.loadPoints(); assert.match(f.requests.at(-1), /channel=mall&resource=packages/);
+  assert.ok(!f.requests.some(url => /channel=vpn|vpn-plans|vpn-payments/.test(url)));
 });
 
 test('旧版points菜单仍进入商城渠道，接口失败保留标题与功能标签并显示错误', async () => {
   const legacy = fixture({ menus:[{ id:206, menu_code:'points', menu_name:'积分管理', component_key:'points', menu_type:'menu', visible:1, status:'active' }] });
-  await legacy.initialize(); assert.equal(legacy.pointPanel().child.props.channel, 'mall');
+  await legacy.initialize(); assert.ok(text(await legacy.loadPoints()).includes('商城积分管理'));
   const failed = fixture({ pointsError:true }); await failed.initialize(); const tree = await failed.loadPoints();
   assert.ok(text(tree).includes('商城积分管理')); assert.ok(button(tree, '充值订单')); assert.ok(text(tree).includes('积分数据暂不可用，请稍后重试'));
 });
@@ -113,4 +111,39 @@ test('旧版points菜单仍进入商城渠道，接口失败保留标题与功�
 test('无后台权限时不挂载积分面板，也不请求任何积分数据', async () => {
   const f = fixture({ denied:true }); await f.initialize();
   assert.ok(text(f.page()).includes('无后台访问权限')); assert.ok(!f.requests.some(url => url.startsWith('/api/admin/points')));
+});
+
+test('当前VPN套餐菜单、仅剩旧菜单和默认导航都不再出现已移除模块', async () => {
+  const vpn = { id:208, parent_id:null, menu_code:'points-vpn', menu_name:'VPN套餐管理', component_key:'points-vpn', menu_type:'menu', visible:1, status:'active' };
+  const mall = { ...menuTree[0].children[0], parent_id:null };
+  const current = fixture({ menus:[vpn,mall] }); await current.initialize();
+  assert.ok(text(await current.loadPoints()).includes('商城积分管理'));
+  assert.ok(!text(current.navigation()).includes('VPN'));
+  for (const menus of [[],[vpn]]) {
+    const f = fixture({ menus }); await f.initialize();
+    assert.ok(text(f.navigation()).includes('商城积分管理'));
+    assert.ok(!text(f.navigation()).includes('VPN'));
+    f.select('商城积分管理');
+    assert.ok(text(await f.loadPoints()).includes('商城积分管理'));
+  }
+  assert.equal(vpn.menu_name, 'VPN套餐管理');
+});
+
+test('后台会话过滤数据库中的旧VPN菜单及组件别名，同时保留菜单数据', async () => {
+  const menus = [...menuTree, ...menuTree[0].children, { ...menuTree[0].children[1], id:209, menu_code:'custom-vpn-alias' }].map(menu => { const row = { ...menu }; delete row.children; return row; });
+  const before = JSON.stringify(menus), queries = [];
+  const DB = { prepare(sql) { queries.push(sql); return { bind() { return this; },
+    async first() {
+      if (sql.includes('FROM users WHERE phone=')) return { id:1, phone:'13800000000', status:'active', permission_type:'10002', permission_type_name:'超级管理员' };
+      if (sql.includes('FROM sys_role')) return { id:1 };
+      if (sql.includes('FROM sys_admin_user')) return { id:1, username:'13800000000', display_name:'管理员', status:'active' };
+      throw Error('Unexpected auth query');
+    }, async all() { return { results:menus }; }, async run() { return { meta:{ changes:1 } }; },
+  }; } };
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/admin-auth.ts', import.meta.url), 'utf8'), { compilerOptions:{ module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022 } }).outputText, { exports, Date, require(name) { if (name === '@/db/mysql-runtime') return { env:{ DB } }; if (name === '@/db/setup') return { getVerifiedSessionPhone:() => '13800000000' }; throw Error(name); } });
+  const context = await exports.getAdminContext({});
+  assert.ok(context.menuCodes.includes('points-mall')); assert.ok(!context.menuCodes.includes('points-vpn')); assert.ok(!context.menuCodes.includes('custom-vpn-alias'));
+  assert.ok(!JSON.stringify(context.menuTree).includes('VPN')); assert.equal(JSON.stringify(menus), before);
+  assert.ok(!queries.some(sql => /DELETE|DROP|TRUNCATE|ALTER|UPDATE sys_menu|vpn_/i.test(sql)));
 });

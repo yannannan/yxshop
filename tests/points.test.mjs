@@ -179,6 +179,20 @@ test('后台积分管理 GET/POST 都校验独立权限，未授权不读取数�
   const f = fixture(); const route = load('../app/api/admin/points/route.ts', { '@/db/mysql-runtime': { env: { DB: { prepare() { throw Error('不应读取'); } } } }, '@/db/setup': {}, '@/lib/points-service': f.service, '@/lib/points': points, '@/lib/admin-auth': { getAdminContext: async () => ({}), hasAdminPermission: () => false, adminDenied: () => Response.json({}, { status: 403 }) } });
   assert.equal((await route.GET(new Request('http://localhost/api/admin/points'))).status, 403); assert.equal((await route.POST(new Request('http://localhost/api/admin/points', { method: 'POST', body: '{}' }))).status, 403);
 });
+
+test('移除VPN管理后拒绝旧积分渠道的读取和写入，保留商城套餐查询', async () => {
+  let reads = 0;
+  const route = load('../app/api/admin/points/route.ts', {
+    '@/db/mysql-runtime':{ env:{ DB:{ prepare() { throw Error('Legacy channel must not access the database'); } } } }, '@/db/setup':{}, '@/lib/points':points,
+    '@/lib/points-service':{ async pointsPackages(_all, channel) { assert.equal(channel, 'mall'); reads++; return []; } },
+    '@/lib/admin-auth':{ getAdminContext:async () => ({}), hasAdminPermission:() => true, adminDenied:() => Response.json({}, { status:403 }) },
+  });
+  for (const resource of ['packages','orders','wallets','ledger','payment-qrs']) assert.equal((await route.GET(new Request('http://localhost/api/admin/points?channel=vpn&resource=' + resource))).status, 400);
+  assert.equal((await route.POST(new Request('http://localhost/api/admin/points?channel=vpn', { method:'POST', body:JSON.stringify({ action:'save', id:1 }) }))).status, 400);
+  assert.equal(reads, 0);
+  assert.equal((await route.GET(new Request('http://localhost/api/admin/points?channel=mall'))).status, 200);
+  assert.equal(reads, 1);
+});
 test('普通商品管理不能跨模块修改积分套餐和收款码', async () => {
   const f = fixture(); const route = load('../app/api/admin/route.ts', { '@/db/mysql-runtime': { env: { DB: { prepare() { return { bind() { return this; }, first: async () => ({ id: 101 }), run() { throw Error('不应写入'); } }; } } } }, '../../../db/setup': f.setup, '../../../lib/order-notifications': {}, '../../../lib/points-service': f.service, '../../../lib/admin-auth': { getAdminContext: async () => ({}), hasAdminPermission: () => true } });
   for (const action of ['product-save', 'product-status', 'qr-save', 'qr-status', 'qr-delete']) {

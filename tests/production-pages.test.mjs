@@ -417,6 +417,14 @@ test('综合看板生产页面可中英文匿名渲染，个人分析接口不�
   assert.equal(result.pages[1].englishNav, true); assert.equal(result.pages[0].failed, false); assert.equal(result.pages[1].failed, false);
 });
 
+test('商城生产构建移除VPN套餐与收款接口，旧积分渠道不再受理', { skip:needsBuild }, async () => {
+  const paths = ['/api/admin/vpn-plans','/api/admin/vpn-payments'].flatMap(path => [path,{ path,method:'POST' }]);
+  paths.push('/api/admin/points?channel=vpn',{ path:'/api/admin/points?channel=vpn',method:'POST' });
+  const result = await renderPages(paths);
+  assert.deepEqual(result.pages.map(page => page.status), [404,404,404,404,400,400]);
+  assert.deepEqual(result.errors, []);
+});
+
 
 test('图片工作区生产页面可中英文加载，匿名处理与成品下载返回401而不连接业务库', async () => {
   const result = await renderPages(['/tools/image-processor.html', {path:'/tools/image-processor.html',locale:'en'}, {path:'/api/tools/image-processor',method:'POST'}, '/api/tools/image-processor/11111111-1111-4111-8111-111111111111']);

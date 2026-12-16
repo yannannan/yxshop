@@ -41,7 +41,7 @@ const tabs = [
 ] as const;
 
 const fallbackMenuTree: AdminMenu[] = [
-  {id:90,parent_id:null,menu_code:'points',menu_name:'积分管理',component_key:'',icon:'积',menu_type:'directory',sort_order:10,visible:1,status:'active',children:[{id:91,parent_id:90,menu_code:'points-mall',menu_name:'商城积分管理',component_key:'points-mall',icon:'积',menu_type:'menu',sort_order:10,visible:1,status:'active',children:[]},{id:92,parent_id:90,menu_code:'points-vpn',menu_name:'VPN积分管理',component_key:'points-vpn',icon:'V',menu_type:'menu',sort_order:20,visible:1,status:'active',children:[]}]},
+  {id:90,parent_id:null,menu_code:'points',menu_name:'积分管理',component_key:'',icon:'积',menu_type:'directory',sort_order:10,visible:1,status:'active',children:[{id:91,parent_id:90,menu_code:'points-mall',menu_name:'商城积分管理',component_key:'points-mall',icon:'积',menu_type:'menu',sort_order:10,visible:1,status:'active',children:[]}]},
   ...tabs.filter(tab => tab.key !== 'points').map((tab, index) => ({ id: index + 1, parent_id: null, menu_code: tab.key, menu_name: tab.label, component_key: tab.key, icon: tab.icon, menu_type: 'menu' as const, sort_order: (index + 1) * 10, visible: 1, status: 'active' as const, children: [] })),
   { id: 100, parent_id: null, menu_code: 'onsite-services', menu_name: '上门服务', component_key: '', icon: '⌖', menu_type: 'directory', sort_order: 100, visible: 1, status: 'active', children: [
     { id: 101, parent_id: 100, menu_code: 'onsite-service-management', menu_name: '服务管理', component_key: 'service-management', icon: '服', menu_type: 'menu', sort_order: 110, visible: 1, status: 'active', children: [] },
@@ -60,6 +60,8 @@ const fallbackMenuTree: AdminMenu[] = [
 ];
 
 const emptySystemData: SystemData = { initialized: false, menus: [], menuTree: [], roles: [], roleMenus: [], admins: [], adminRoles: [] };
+// Retired module rows remain in the database; also ignore cached/older session menus.
+const availableNavigationMenus = (menus: AdminMenu[]): AdminMenu[] => menus.filter(menu => menu.menu_code !== 'points-vpn' && menu.component_key !== 'points-vpn').map(menu => ({ ...menu, children: availableNavigationMenus(menu.children || []) }));
 const flattenMenus = (menus: AdminMenu[], depth = 0): { menu: AdminMenu; depth: number }[] => menus.flatMap((menu) => [{ menu, depth }, ...flattenMenus(menu.children || [], depth + 1)]);
 const findMenu = (menus: AdminMenu[], componentKey: string): AdminMenu | undefined => {
   for (const menu of menus) {
@@ -141,6 +143,7 @@ export default function AdminPage() {
         return null;
       }
       const result = await response.json() as AdminSession;
+      result.menuTree = availableNavigationMenus(result.menuTree);
       setAdminSession(result);
       setActive((current) => findMenu(result.menuTree, current) ? current : (firstMenuComponent(result.menuTree) || current));
       return result;
@@ -518,7 +521,7 @@ export default function AdminPage() {
           {active === 'service-consultations' && <OnsiteConsultationManagement />}
           {active === 'provider-applications' && <OnsiteApplicationManagement />}
           {active === 'service-reviews' && <OnsiteReviewManagement />}
-          {(active === 'points' || active === 'points-mall' || active === 'points-vpn') && <PointsManagement key={active} channel={active === 'points-vpn' ? 'vpn' : 'mall'} />}
+          {(active === 'points' || active === 'points-mall') && <PointsManagement key={active} />}
           {active === 'homepage-display' && <HomepageDisplayManagement />}
           {active === 'tools' && <ToolManagement autoCreate={toolCreateRequested} initialDraft={toolDraft} onCreateClose={() => { setToolCreateRequested(false); setToolDraft(undefined); }} />}
           {active === 'products' && <>
