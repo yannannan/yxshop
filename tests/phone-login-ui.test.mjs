@@ -5,7 +5,7 @@ import { visitorLoader } from './helpers/site-visitor-fixture.mjs';
 
 const elements = node => React.isValidElement(node) ? [node,...React.Children.toArray(node.props.children).flatMap(elements)] : [];
 const tick = () => new Promise(resolve => setImmediate(resolve));
-function host({ registered = false, deferred = false, missingStatus = false, locale = 'zh-CN' } = {}) {
+function host({ registered = false, deferred = false, missingStatus = false, locale = 'zh-CN', context = 'account' } = {}) {
   const slots = [], requests = [], pending = []; let cursor = 0, notifications = 0, successes = 0;
   const react = { ...React, useState(initial) { const index = cursor++; if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial; return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value; }]; }, useRef(initial) { return slots[cursor++] ??= { current:initial }; }, useId:() => 'login', useEffect() {} };
   const Component = visitorLoader({ react,'./language-provider':{ useI18n:() => ({ locale,t:value => value }) },'../lib/account-client':{ notifyAccountChanged() { notifications++; } } }, { async fetch(url, options) {
@@ -14,7 +14,7 @@ function host({ registered = false, deferred = false, missingStatus = false, loc
     if (deferred) return new Promise(resolve => pending.push(resolve));
     return Response.json({ ok:true,...(missingStatus ? {} : { registered }),demoCode:'123456' });
   } })('components/account-sign-in-dialog.tsx').AccountSignInDialog;
-  const render = () => { cursor = 0; return Component({ context:'account',onClose() {},onSuccess() { successes++; } }); };
+  const render = () => { cursor = 0; return Component({ context,onClose() {},onSuccess() { successes++; } }); };
   const input = name => elements(render()).find(node => node.type === 'input' && node.props.name === name);
   const send = () => elements(render()).find(node => node.type === 'button' && node.props.type === 'button' && node.props.disabled !== undefined).props.onClick();
   const submit = () => elements(render()).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
@@ -49,6 +49,18 @@ test('切换手机号清空注册状态与邮箱，迟到的旧验证码请求�
   f.send(); f.pending[1](Response.json({ ok:true,registered:false,demoCode:'234567' })); await tick();
   f.input('email').props.onChange({ target:{ value:'new@example.com' } });
   f.input('phone').props.onChange({ target:{ value:'13700000000' } }); assert.equal(f.input('email'),undefined); assert.equal(f.input('code').props.value,'');
+});
+
+test('导航登录使用通用登录注册文案，验证码验证后通知刷新账户并关闭，不指定跳转目标', async () => {
+  for (const registered of [false,true]) {
+    const f = host({ registered,context:'site' });
+    assert.ok(elements(f.render()).some(node => node.props.className === 'modal-sub' && node.props.children === '获取验证码后自动识别登录或注册'));
+    f.input('phone').props.onChange({ target:{ value:'13800000000' } }); f.send(); await tick();
+    const submitButton = elements(f.render()).find(node => node.props.type === 'submit');
+    assert.equal(React.Children.toArray(submitButton.props.children)[0], registered ? '验证并登录' : '注册并继续');
+    if (!registered) f.input('email').props.onChange({ target:{ value:'new@example.com' } });
+    f.submit(); await tick(); assert.deepEqual(f.counts(),{ notifications:1,successes:1 });
+  }
 });
 
 test('验证码响应缺少注册状态时不假定新用户，不显示邮箱或允许提交', async () => {

@@ -216,11 +216,12 @@ test('登录返回地址限制站内地址；状态区分积分到账、无记�
 });
 
 const Image = ({ src, alt, unoptimized, ...props }) => { void unoptimized; return React.createElement('img', { src, alt, ...props }); };
+const SignInDialog = () => null;
 function elements(node) { if (Array.isArray(node)) return node.flatMap(elements); return React.isValidElement(node) ? [node,...elements(node.props.children)] : []; }
 function menuHost(account, { error = '', loading = false } = {}) {
   const slots = []; let cursor = 0, requestError = false; const links = [];
   const react = { ...React, useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; }, useEffect() {}, useRef: () => ({ current: null }), useId: () => 'account-menu-test' };
-  const menuModule = load('../components/account-menu.tsx', { react, 'next/image': Image, '../lib/account': helpers, '../lib/account-client': { useAccount: () => ({ account, error, loading }), async signOutAccount() { if (requestError) throw Error('退出失败'); }, refreshAccount() {} } }, { window: { location: { pathname: '/tools/video-extractor.html', search: '?task=task', hash: '', assign: href => links.push(href) } } });
+  const menuModule = load('../components/account-menu.tsx', { react, 'next/image': Image, './account-sign-in-dialog': { AccountSignInDialog: SignInDialog }, '../lib/account': helpers, '../lib/account-client': { useAccount: () => ({ account, error, loading }), async signOutAccount() { if (requestError) throw Error('退出失败'); }, refreshAccount() {} } }, { window: { location: { pathname: '/tools/video-extractor.html', search: '?task=task', hash: '', assign: href => links.push(href) } } });
   return { render(props = {}) { cursor = 0; return menuModule.AccountMenu(props); }, failLogout() { requestError = true; }, links };
 }
 const sampleAccount = { authenticated: true, pointsBalance: 680, user: { id: 1, nickname: '小宇', maskedPhone: '138****0000', avatarUrl: helpers.defaultAvatar, isAdmin: false, isTechnician: false } };
@@ -233,8 +234,20 @@ test('统一账户菜单显示头像、昵称、真实剩余积分和角色入�
     assert.equal(html.includes('管理后台'), role === 'admin'); assert.equal(html.includes('技术人员工作台'), role === 'technician');
   }
 });
-test('积分读取失败不展示旧余额；退出失败保留菜单并显示错误；登录返回原工具', async () => {
+test('积分读取失败不展示旧余额；退出失败保留菜单并显示错误', async () => {
   const host = menuHost(sampleAccount, { error: '积分不可用' }); assert.ok(!renderToStaticMarkup(host.render()).includes('680'));
   elements(host.render()).find(node => node.props.className === 'account-trigger').props.onClick(); host.failLogout(); await elements(host.render()).find(node => node.props.className === 'account-logout').props.onClick(); await new Promise(resolve => setImmediate(resolve)); assert.match(renderToStaticMarkup(host.render()), /退出失败/); assert.equal(host.links.length, 0);
-  const guest = menuHost({ authenticated: false, user: null, pointsBalance: null }); elements(guest.render()).find(node => node.type === 'button').props.onClick(); assert.equal(guest.links[0], '/?returnTo=%2Ftools%2Fvideo-extractor.html%3Ftask%3Dtask');
+});
+
+test('导航登录在当前页打开统一弹窗，关闭或登录成功均不跳转，保留已有页面登录回调', () => {
+  const guest = menuHost({ authenticated: false, user: null, pointsBalance: null });
+  const button = () => elements(guest.render()).find(node => node.props.className === 'login-btn');
+  const dialog = () => elements(guest.render()).find(node => node.type === SignInDialog);
+  assert.equal(dialog(), undefined); assert.equal(button().props['aria-haspopup'], 'dialog');
+  button().props.onClick(); assert.equal(dialog().props.context, 'site'); assert.equal(guest.links.length, 0);
+  dialog().props.onClose(); assert.equal(dialog(), undefined);
+  button().props.onClick(); dialog().props.onSuccess(); assert.equal(dialog(), undefined); assert.equal(guest.links.length, 0);
+  let customOpens = 0;
+  elements(guest.render({ onSignIn() { customOpens++; } })).find(node => node.props.className === 'login-btn').props.onClick();
+  assert.equal(customOpens, 1); assert.equal(dialog(), undefined); assert.equal(guest.links.length, 0);
 });

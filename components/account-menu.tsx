@@ -4,14 +4,15 @@ import { useI18n } from '@/components/language-provider';
 import Image from 'next/image';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRightOnRectangleIcon, ChevronDownIcon, HomeIcon, CircleStackIcon, DocumentTextIcon, ClockIcon, MapPinIcon, UserCircleIcon, ShieldCheckIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
-import { accountLoginHref, accountSections, defaultAvatar } from '../lib/account';
+import { accountSections, defaultAvatar } from '../lib/account';
 import { signOutAccount, useAccount, refreshAccount } from '../lib/account-client';
+import { AccountSignInDialog } from './account-sign-in-dialog';
 
 export const accountIcons = { overview: HomeIcon, points: CircleStackIcon, orders: DocumentTextIcon, activity: ClockIcon, addresses: MapPinIcon, profile: UserCircleIcon };
 export function AccountMenu({ onSignIn, onSignedOut }: { onSignIn?: () => void; onSignedOut?: () => void }) {
   const { t } = useI18n();
   const { account, loading, error } = useAccount(), user = account?.user;
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [signInOpen, setSignInOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null), id = useId();
   useEffect(() => {
     if (!open) return;
@@ -29,7 +30,10 @@ export function AccountMenu({ onSignIn, onSignedOut }: { onSignIn?: () => void; 
   }
   if (!account && loading) return <div className="account-control account-loading" role="status">{t("正在读取账户…")}</div>;
   if (!account && error) return <div className="account-control account-load-error"><button onClick={() => void refreshAccount()}>{t("账户重试")}</button><a href="/account">{t("个人中心")}</a></div>;
-  if (!account?.authenticated || !user) return <div className="account-control"><button className="login-btn" onClick={() => { if (onSignIn) onSignIn(); else window.location.assign(accountLoginHref(`${window.location.pathname}${window.location.search}${window.location.hash}`)); }}>{t("登录 / 注册")}</button></div>;
+  if (!account?.authenticated || !user) return <>
+    <div className="account-control"><button ref={trigger} type="button" className="login-btn" aria-haspopup="dialog" onClick={() => { if (onSignIn) onSignIn(); else setSignInOpen(true); }}>{t("登录 / 注册")}</button></div>
+    {signInOpen && <AccountSignInDialog context="site" onClose={() => { setSignInOpen(false); trigger.current?.focus(); }} onSuccess={() => setSignInOpen(false)} />}
+  </>;
   return <div className="account-control" ref={container} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}>
     <a className="account-points-link" href="/points" aria-label={t(`剩余积分 ${error || account.pointsBalance === null ? '暂不可用' : account.pointsBalance}`)}><span>{t("剩余积分")}</span><b>{t(error || account.pointsBalance === null ? '—' : account.pointsBalance.toLocaleString('zh-CN'))}</b></a>
     <button ref={trigger} type="button" className="account-trigger" aria-label={t("打开个人账户菜单")} aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
