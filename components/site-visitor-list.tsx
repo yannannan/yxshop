@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type MouseEvent } from 'react';
+import { ArrowPathIcon, ClockIcon, DocumentDuplicateIcon, GlobeAltIcon, UsersIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
 import { IpGeolocationAttribution } from './ip-geolocation-attribution';
 import { siteAnalysisRequest as api } from '../lib/site-analysis-client';
@@ -7,6 +8,9 @@ import { visitorDay, visitorTime, type VisitorPage, type VisitorDetailPage, type
 
 const devices: Record<string, string> = { desktop:'PC端', mobile:'手机端', ipad:'iPad', tablet:'其他平板', unknown:'未识别终端' };
 const keyOf = (row: VisitorGroup) => `${row.day}:${row.ip}`;
+function openDatePicker(event: MouseEvent<HTMLInputElement>) {
+  try { event.currentTarget.showPicker?.(); } catch { /* Keep native date entry available when showPicker is unsupported. */ }
+}
 function VisitorDialog({ title, children, onClose, busy = false }: { title:string; children:ReactNode; onClose:()=>void; busy?:boolean }) {
   const { t } = useI18n(), ref = useRef<HTMLDialogElement>(null), titleId = useId();
   useEffect(() => {
@@ -14,7 +18,11 @@ function VisitorDialog({ title, children, onClose, busy = false }: { title:strin
     node?.showModal();
     return () => { node?.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
   }, []);
-  return <dialog ref={ref} className="seo-visitor-dialog" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}><header><h2 id={titleId}>{title}</h2><button type="button" disabled={busy} aria-label={t('关闭')} onClick={onClose}>×</button></header><div className="seo-visitor-dialog-body">{children}</div></dialog>;
+  return <dialog ref={ref} className="seo-visitor-dialog" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onClick={event => {
+    if (event.target !== event.currentTarget || busy) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+  }}><header><h2 id={titleId}>{title}</h2><button type="button" disabled={busy} aria-label={t('关闭')} onClick={onClose}>×</button></header><div className="seo-visitor-dialog-body">{children}</div></dialog>;
 }
 function VisitorDetails({ siteId, toolId, group, onClose }: { siteId:string; toolId:number; group:VisitorGroup; onClose:()=>void }) {
   const { t, locale } = useI18n(), [page, setPage] = useState(1), [data, setData] = useState<VisitorDetailPage | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
@@ -36,7 +44,7 @@ function VisitorDetails({ siteId, toolId, group, onClose }: { siteId:string; too
   return <VisitorDialog title={t('访客访问详情')} onClose={onClose}><p className="seo-visitor-detail-meta">{data?.customerId} · {group.day} · {group.ip}</p>{error && <p className="seo-alert" role="alert">{t(error)}</p>}<div className="seo-table-wrap seo-daily-visitor-table"><table><thead><tr>{['访问IP地址','国家','访问终端','浏览器名称','访问页面模块','页面路径','停留时间(秒)','访问时间'].map(label => <th scope="col" key={label}>{t(label)}</th>)}</tr></thead><tbody>{!loading && data?.rows.map(row => <tr key={row.id}><td>{row.ip}</td><td>{country(row.country)}</td><td>{t(devices[row.device] || devices.unknown)}</td><td>{row.browser === 'Unknown' ? t('未识别浏览器') : row.browser}</td><td>{row.module || t('未识别模块')}</td><td className="seo-visitor-path">{row.path}</td><td>{row.durationSeconds === null ? t('未采集') : row.durationSeconds.toLocaleString(locale)}</td><td>{visitorTime(row.at)}</td></tr>)}{(loading || !data?.rows.length) && <tr><td colSpan={8} className="seo-visitor-empty">{t(loading ? '正在读取访客记录…' : error ? '访客记录读取失败' : '暂无访问明细')}</td></tr>}</tbody></table></div><div className="seo-visitor-pagination"><span>{t('共')} {data?.total || 0} {t('条记录')}</span><button type="button" disabled={loading || page <= 1} onClick={() => setPage(page - 1)}>{t('上一页')}</button><span>{page} / {Math.max(1, Math.ceil((data?.total || 0) / 20))}</span><button type="button" disabled={loading || page >= Math.ceil((data?.total || 0) / 20)} onClick={() => setPage(page + 1)}>{t('下一页')}</button></div><IpGeolocationAttribution /></VisitorDialog>;
 }
 
-export function SiteVisitorList({ siteId, toolId }: { siteId:string; toolId:number }) {
+export function SiteVisitorList({ siteId, toolId, context }: { siteId:string; toolId:number; context?:ReactNode }) {
   const { t, locale } = useI18n();
   const initial = () => ({ from:visitorDay(Date.now() - 29 * 86400000), to:visitorDay(), q:'' });
   const [draft, setDraft] = useState(initial), [filters, setFilters] = useState(initial), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20), [revision, setRevision] = useState(0);
@@ -58,6 +66,13 @@ export function SiteVisitorList({ siteId, toolId }: { siteId:string; toolId:numb
     void load(); return () => controller.abort();
   }, [siteId, toolId, filters, page, pageSize, revision]);
   const rows = loading ? [] : data?.rows || [], checked = rows.filter(row => selected.includes(keyOf(row)));
+  const summary = loading || error ? undefined : data?.summary;
+  const metrics = [
+    { label:'独立访客（IP）', value:summary?.uniqueIps, Icon:UsersIcon, tone:'blue', hint:'当前筛选范围内，同一IP跨天只计一次。' },
+    { label:'页面浏览量（PV）', value:summary?.pageviews, Icon:DocumentDuplicateIcon, tone:'teal', hint:'当前筛选访客的页面访问总次数。' },
+    { label:'访客国家/地区', value:summary?.countries, Icon:GlobeAltIcon, tone:'violet', hint:'已识别的国家和地区数量。' },
+    { label:'平均停留（秒）', value:summary?.averageDurationSeconds, Icon:ClockIcon, tone:'amber', hint:'按已采集停留时长的页面访问计算平均值。' },
+  ];
   async function remove() {
     if (busy || !confirm?.length) return;
     setBusy(true); setError('');
@@ -67,11 +82,15 @@ export function SiteVisitorList({ siteId, toolId }: { siteId:string; toolId:numb
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
-  return <section className="seo-daily-visitors">
-    <p className="seo-inline-note">{t('按北京时间每天、同一站点的唯一IP汇总；访问页面数按不同页面路径去重，未识别IP的记录保留在实时访问明细中。')}</p>
+  return <div className="seo-visitor-page">
+    <section className="seo-card seo-visitor-overview" aria-label={t('访客统计')} aria-busy={loading}>
+      <header><div><h1>{t('访客统计')}</h1><p>{filters.from} — {filters.to} · UTC+8</p></div>{context}<button type="button" disabled={loading || busy} onClick={() => { setSelected([]); setRevision(value => value + 1); }}><ArrowPathIcon aria-hidden="true" />{t('刷新记录')}</button></header>
+      <dl className="seo-visitor-summary">{metrics.map(({ label, value, Icon, tone, hint }) => <div key={label} className={`seo-visitor-metric ${tone}`} title={t(hint)}><dt>{t(label)}<Icon aria-hidden="true" /></dt><dd>{value === undefined || value === null ? '—' : value.toLocaleString(locale, { maximumFractionDigits:1 })}</dd></div>)}</dl>
+    </section>
+    <section className="seo-card seo-module-panel seo-visitor-records-panel"><div className="seo-section-title"><h2>{t('访客列表')}</h2></div><div className="seo-daily-visitors">
     <form className="seo-visitor-list-filters" onSubmit={event => { event.preventDefault(); setSelected([]); setNotice(''); setPage(1); setFilters({ ...draft }); setRevision(value => value + 1); }}>
-      <label><span>{t('开始日期')}</span><input aria-label={t('访客开始日期')} type="date" required value={draft.from} max={draft.to} disabled={busy} onChange={event => setDraft({ ...draft, from:event.target.value })} /></label>
-      <label><span>{t('结束日期')}</span><input aria-label={t('访客结束日期')} type="date" required value={draft.to} min={draft.from} disabled={busy} onChange={event => setDraft({ ...draft, to:event.target.value })} /></label>
+      <label><span>{t('开始日期')}</span><input aria-label={t('访客开始日期')} type="date" required value={draft.from} max={draft.to} disabled={busy} onClick={openDatePicker} onChange={event => setDraft({ ...draft, from:event.target.value })} /></label>
+      <label><span>{t('结束日期')}</span><input aria-label={t('访客结束日期')} type="date" required value={draft.to} min={draft.from} disabled={busy} onClick={openDatePicker} onChange={event => setDraft({ ...draft, to:event.target.value })} /></label>
       <label><span>{t('搜索IP地址')}</span><input aria-label={t('搜索IP地址')} type="search" maxLength={45} value={draft.q} disabled={busy} onChange={event => setDraft({ ...draft, q:event.target.value })} placeholder={t('输入IP地址或IP片段')} /></label>
       <button type="submit" disabled={busy}>{t('查询')}</button><button type="button" disabled={busy} onClick={() => { const next = initial(); setDraft(next); setFilters(next); setSelected([]); setPage(1); setNotice(''); }}>{t('重置')}</button>
     </form>
@@ -83,5 +102,6 @@ export function SiteVisitorList({ siteId, toolId }: { siteId:string; toolId:numb
     {detail && <VisitorDetails key={keyOf(detail)} siteId={siteId} toolId={toolId} group={detail} onClose={() => setDetail(null)} />}
     {confirm && <VisitorDialog title={t('删除访客及访问明细')} busy={busy} onClose={() => setConfirm(null)}><p>{t('将删除所选每日访客的全部页面访问和停留明细，无法恢复。')}</p><p>{t('已勾选')} {confirm.length} {t('条记录')}</p>{error && <p className="seo-alert" role="alert">{t(error)}</p>}<div className="seo-visitor-dialog-actions"><button type="button" disabled={busy} onClick={() => setConfirm(null)}>{t('取消')}</button><button type="button" className="seo-visitor-delete" disabled={busy} onClick={() => void remove()}>{t(busy ? '正在删除…' : '确认删除')}</button></div></VisitorDialog>}
     <IpGeolocationAttribution />
-  </section>;
+    </div></section>
+  </div>;
 }

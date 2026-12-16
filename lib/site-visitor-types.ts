@@ -5,7 +5,8 @@ export type DailyVisitor = VisitorGroup & {
   customerId: string; countries: string[]; devices: VisitDevice[]; browsers: string[];
   durationSeconds: number | null; measuredVisits: number; visits: number; pages: number; firstAt: string; lastAt: string;
 };
-export type VisitorPage = { rows: DailyVisitor[]; total: number; page: number; pageSize: number; from: string; to: string; activityReady: boolean };
+export type VisitorSummary = { uniqueIps: number; pageviews: number; countries: number; averageDurationSeconds: number | null; measuredVisits: number };
+export type VisitorPage = { rows: DailyVisitor[]; total: number; page: number; pageSize: number; from: string; to: string; activityReady: boolean; summary: VisitorSummary };
 export type VisitorDetail = { id: string; ip: string; country: string; device: VisitDevice; browser: string; module: string; path: string; durationSeconds: number | null; at: string };
 export type VisitorDetailPage = { rows: VisitorDetail[]; total: number; page: number; pageSize: number; customerId: string; activityReady: boolean };
 export function visitorDay(value = Date.now()) { return new Date(value + 8 * 3600000).toISOString().slice(0, 10); }

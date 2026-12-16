@@ -29,6 +29,27 @@ test('访客列表与详情分页查询完整记录，IPv6标准化，错误参�
   await assert.rejects(f.service.deleteVisitors(1, siteOther, [{ day:'2026-12-14', ip:'203.0.113.1' }]), error => error.status === 404);
 });
 
+test('顶部统计按全部筛选记录汇总，跨天IP去重，分页不影响统计且停留均值仅使用实测访问', async t => {
+  const f = visitorFixture(); t.after(f.close);
+  for (let index = 1; index <= 25; index++) f.seed({ ip:'203.0.113.' + index, country:index % 2 ? 'CN' : 'US', seconds:10 });
+  f.seed({ ip:'203.0.113.1', at:'2026-12-13T15:59:59Z', country:'JP', seconds:30 });
+  f.seed({ ip:'203.0.113.1', country:'', seconds:null });
+  f.seed({ ip:'203.0.113.1', at:'2026-12-12T01:00:00Z', country:'GB', seconds:100 });
+  f.seed({ site:siteB, country:'FR', seconds:100 }); f.seed({ ip:'', client:false, country:'DE', seconds:100 });
+  const first = await f.service.dailyVisitors(1, siteA, f.query());
+  assert.equal(first.rows.length, 20); assert.equal(first.total, 26);
+  assert.deepEqual({ ...first.summary }, { uniqueIps:25, pageviews:27, countries:3, measuredVisits:26, averageDurationSeconds:10.8 });
+  const second = await f.service.dailyVisitors(1, siteA, f.query({ page:'2' })); assert.deepEqual({ ...second.summary }, { ...first.summary });
+  const filtered = await f.service.dailyVisitors(1, siteA, f.query({ q:'203.0.113.1', from:'2026-12-14', to:'2026-12-14' }));
+  assert.deepEqual({ ...filtered.summary }, { uniqueIps:11, pageviews:12, countries:2, measuredVisits:11, averageDurationSeconds:10 });
+  const empty = await f.service.dailyVisitors(1, siteA, f.query({ q:'198.51.100.' }));
+  assert.deepEqual({ ...empty.summary }, { uniqueIps:0, pageviews:0, countries:0, measuredVisits:0, averageDurationSeconds:null });
+  await f.service.deleteVisitors(1, siteA, [{ day:'2026-12-14', ip:'203.0.113.1' }]);
+  const afterDelete = await f.service.dailyVisitors(1, siteA, f.query()); assert.equal(afterDelete.summary.pageviews, 25); assert.equal(afterDelete.summary.uniqueIps, 25);
+  const legacy = visitorFixture({ activity:false }); t.after(legacy.close); legacy.seed();
+  assert.deepEqual({ ...(await legacy.service.dailyVisitors(1, siteA, legacy.query())).summary }, { uniqueIps:1, pageviews:1, countries:1, measuredVisits:0, averageDurationSeconds:null });
+});
+
 test('批量删除按日/IP同时删除原访问、客户端及停留明细，不影响同IP其他日期、其他站点和报告', async t => {
   const f = visitorFixture(); t.after(f.close);
   f.seed({ seconds:12 }); f.seed({ seconds:8, path:'/two' }); f.seed({ ip:'203.0.113.2', seconds:3 });

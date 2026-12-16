@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowRightIcon, ChartBarIcon, InformationCircleIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import { useI18n } from './language-provider';
 import { engineDefinitions, engineSearchUrl, stageLabels, type SitePage, type SiteReport, type SiteStatistics } from '../lib/site-analysis';
@@ -24,10 +24,10 @@ const upcoming: Partial<Record<WorkspaceView,{ source: string; features: string[
 const link = (value: string) => { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) && !url.username && !url.password ? url.href : undefined; } catch { return undefined; } };
 const path = (value: string) => { try { return new URL(value).pathname; } catch { return value; } };
 
-export function SiteWorkspaceModule({ view, report, statistics, statisticsError, statisticsLoading, date, onNavigate, onIssue, canEditIssues, siteId, toolId }: {
+export function SiteWorkspaceModule({ view, report, statistics, statisticsError, statisticsLoading, date, onNavigate, onIssue, canEditIssues, siteId, toolId, visitorContext }: {
   view: WorkspaceView; report?: SiteReport | null; statistics?: SiteStatistics | null; statisticsError?: string; statisticsLoading?: boolean;
   date: (value: string) => string; onNavigate: (view: WorkspaceView) => void; onIssue: (code: string, url: string, state: string) => void; canEditIssues: boolean;
-  siteId?:string; toolId?:number;
+  siteId?:string; toolId?:number; visitorContext?:ReactNode;
 }) {
   const { t,locale } = useI18n();
   const [tab,setTab] = useState(''), [search,setSearch] = useState('');
@@ -46,6 +46,7 @@ export function SiteWorkspaceModule({ view, report, statistics, statisticsError,
   };
   const findings = () => !report ? emptyReport : <><div className="seo-section-title"><h2>{t('报告发现事项')}</h2><span>{report.issues.length} {t('项')}</span></div>{report.issues.map((issue,index) => <div className="seo-issue" key={`${issue.code}:${index}`}><span className={`seo-status ${issue.severity}`}>{t(issue.severity === 'high' ? '优先检查' : issue.severity === 'info' ? '提示' : '建议处理')}</span><div><strong>{t(issue.title)}</strong><p>{t(issue.advice)}</p><a href={link(issue.url)} target="_blank" rel="noreferrer">{issue.url}</a></div><select aria-label={t('事项处理状态')} value={issue.state || 'pending'} disabled={!canEditIssues} onChange={event => onIssue(issue.code,issue.url,event.target.value)}><option value="pending">{t('待处理')}</option><option value="resolved">{t('已处理')}</option><option value="ignored">{t('已忽略')}</option></select></div>)}{!report.issues.length && <p className="seo-empty">{t('本轮采集范围内未发现上述规则对应的问题。')}</p>}</>;
 
+  if (view === 'visitors') return siteId && toolId ? <SiteVisitorList key={siteId} siteId={siteId} toolId={toolId} context={visitorContext} /> : note('请先选择站点');
   if (upcoming[view]) {
     const item = upcoming[view]!;
     return <section className="seo-card seo-module-planned"><div className="seo-module-planned-heading"><span className="seo-heading-icon"><SparklesIcon aria-hidden="true" /></span><h2>{t(workspacePages[view].label)}</h2><span className="seo-data-state">{t('功能筹备中')}</span></div><p>{t(item.source)}</p><div className="seo-module-capabilities">{item.features.map(feature => <div key={feature}><span>{t(feature)}</span><small>{t('待接入')}</small></div>)}</div><button type="button" className="seo-quiet" onClick={() => onNavigate(view === 'competitors' ? 'seo' : 'sites')}>{t(view === 'competitors' ? '查看本站SEO分析' : '前往站点管理')}<ArrowRightIcon aria-hidden="true" /></button></section>;
@@ -57,7 +58,6 @@ export function SiteWorkspaceModule({ view, report, statistics, statisticsError,
     <div id="seo-module-content" role={hasTabs ? 'tabpanel' : undefined} aria-labelledby={hasTabs ? `seo-module-tab-${selectedTab}` : undefined}>
       {statisticsError && ['traffic','realtime','pages'].includes(view) && <p className="seo-alert" role="alert">{t(statisticsError)}</p>}
       {['traffic','realtime','pages'].includes(view) && !statisticsError && note(statisticsLoading ? '正在读取访问统计…' : !connected ? '安装并验证统计脚本后开始累计访问数据。' : statistics?.active && statistics?.verified ? '统计范围为近30天；访问会话不等同于独立访客UV。' : '当前显示历史统计，站点未接入新的访问数据。')}
-      {view === 'visitors' && (siteId && toolId ? <SiteVisitorList key={siteId} siteId={siteId} toolId={toolId} /> : note('请先选择站点'))}
       {view === 'realtime' && <>{metrics([['近5分钟活跃会话',statistics?.active && statistics.verified ? metric(statistics.activeSessions) : '—'],['已识别访问IP数',statistics?.visitorDetailsReady ? metric(statistics.uniqueIps) : '—'],['页面浏览量 PV',metric(statistics?.pageviews)],['最近统计',statistics?.lastSeenAt ? date(statistics.lastSeenAt) : '—']])}{note('活跃会话按近5分钟新页面访问计算，不代表实时在线人数。')}<SiteRecentVisits statistics={statistics} loading={statisticsLoading} error={statisticsError} date={date} /><h3>{t('页面访问汇总')}</h3>{pages(true)}</>}
       {view === 'traffic' && <>{metrics([['页面浏览量 PV',metric(statistics?.pageviews)],['访问会话',metric(statistics?.sessions)],['统计周期','近30天']])}<div className="seo-module-grid"><div><h3>{t('每日访问趋势')}</h3><div className="seo-daily-chart" role="list" aria-label={t('每日页面浏览量')}>{!statisticsError && connected && statistics?.daily?.map(row => <div role="listitem" key={row.day}><span>{row.day}</span><div><span style={{width:`${row.pageviews / Math.max(1,...statistics.daily!.map(item => item.pageviews)) * 100}%`}} /></div><strong>{row.pageviews.toLocaleString(locale)}</strong></div>)}</div>{(!connected || !statistics?.daily?.length) && <p className="seo-empty">{t('暂无访问趋势数据')}</p>}<p className="seo-inline-note">{t('按北京时间汇总，仅列出有访问上报的日期。')}</p></div><div><h3>{t('流量来源占比')}</h3><dl className="seo-channel-list">{channels.map(([id,label]) => {const row=statistics?.channels.find(row=>row.channel===id);return <div key={id}><dt>{t(label)}</dt><dd>{!statisticsError && connected && statistics?.sessions ? `${row?.share || 0}%` : '—'}</dd></div>;})}</dl></div></div></>}
       {view === 'traffic' && <><SiteVisitorDistributions statistics={statistics} loading={statisticsLoading} error={statisticsError} /><h3>{t('地理分布情况')}</h3><div className="seo-table-wrap"><table><thead><tr><th>{t('国家')}</th><th>{t('访问会话')}</th><th>{t('访问占比')}</th></tr></thead><tbody>{!statisticsError && connected && statistics?.countries.map(row => <tr key={row.code || 'unknown'}><td>{country(row.code)}</td><td>{row.visits.toLocaleString(locale)}</td><td>{row.share}%</td></tr>)}</tbody></table></div>{note('国家按访问IP从本地归属地库识别，无法识别时保留未知。')}<IpGeolocationAttribution /></>}

@@ -967,7 +967,7 @@ test('访问统计按大小写敏感路径、访问会话和北京时间日期�
 test('模块使用真实报告与页面统计，标题和路径对应、筛选及页内标签可用；未接入能力不冒充已有数据',()=>{
   const menu=loader()('lib/site-workspace.ts'),report=collector.blankReport('example.org',model.analysisOptions({engines:['bing']}));report.pages=[parser.parseSitePage(Buffer.from(html),'https://example.org/article')];report.keywords=[{word:'独有关键词',kind:'manual',score:10,sources:[{url:'https://example.org/article',kind:'manual'}]}];report.rankings=[{engine:'bing',keyword:'独有关键词',state:'found',position:3}];
   const statistics={connected:true,active:true,verified:true,pageviews:8,sessions:4,activeSessions:2,lastSeenAt:'2026-10-26T00:00:00Z',channels:[{channel:'search',visits:3,share:75}],countries:[{code:'',visits:4,share:100}],daily:[{day:'2026-10-26',pageviews:8,sessions:4}],pages:[{path:'/article',pageviews:8,sessions:4,lastSeenAt:'2026-10-26T00:00:00Z'},{path:'/uncollected',pageviews:1,sessions:1,lastSeenAt:''}]};
-  for(const locale of ['zh-CN','en'])for(const view of Object.keys(menu.workspacePages).filter(view=>!['sites','overview','history'].includes(view))){
+  for(const locale of ['zh-CN','en'])for(const view of Object.keys(menu.workspacePages).filter(view=>!['sites','overview','history','visitors'].includes(view))){
     const slots=[],t=loader()('lib/i18n.ts').translator(locale);let cursor=0,focused='';const react={...React,useState(initial){const n=cursor++;if(!(n in slots))slots[n]=initial;return[slots[n],value=>slots[n]=typeof value==='function'?value(slots[n]):value];}};
     const ui=loader({react,'./language-provider':{useI18n:()=>({locale,t})}},{document:{getElementById(id){return{focus(){focused=id;}};}}})('components/site-workspace-module.tsx');
     const props={view,report,statistics,date:value=>value,onNavigate(){},onIssue(){},canEditIssues:true},render=()=>{cursor=0;return ui.SiteWorkspaceModule(props);};let tree=render(),$=require('cheerio').load(renderToStaticMarkup(tree));
@@ -982,6 +982,18 @@ test('模块使用真实报告与页面统计，标题和路径对应、筛选�
     if(view==='seo'){uiElements(tree).find(node=>node.props.role==='tab'&&node.props.children===t('关键词与排名')).props.onClick();assert.ok(renderToStaticMarkup(render()).includes('Bing #3'));}
     if(['conversions','crawlers','backlinks','competitors','leads','lead-management','lead-advice','lead-followup'].includes(view)){assert.ok($.text().includes(t('功能筹备中')));assert.equal($('table').length,0);}
   }
+});
+
+test('访客页由统一统计和列表组件渲染，站点选择放入统计区域且不重复报告入口与说明',()=>{
+  const f=dashboardFixture();f.slots[0]='visitors';const tree=f.render();
+  assert.ok(!uiElements(tree).some(node=>node.props.className==='seo-title-row'));
+  const panel=uiElements(tree).find(node=>node.type?.name==='SiteWorkspaceModule');assert.ok(panel);
+  const context=panel.props.visitorContext;assert.ok(uiElements(context).some(node=>node.type==='select'&&node.props['aria-label']==='分析模块站点'));
+  assert.doesNotMatch(renderToStaticMarkup(context),/打开完整报告|尚无本站采集报告/);
+  const List=()=>null;
+  const ui=loader({react:{...React,useState:value=>[value,()=>{}]},'./language-provider':{useI18n:()=>({locale:'zh-CN',t:value=>value})},'./site-visitor-list':{SiteVisitorList:List}})('components/site-workspace-module.tsx');
+  const child=ui.SiteWorkspaceModule(panel.props);assert.equal(child.type,List);assert.equal(child.props.context,context);assert.equal(child.props.siteId,panel.props.siteId);
+  assert.match(renderToStaticMarkup(ui.SiteWorkspaceModule({...panel.props,siteId:''})),/请先选择站点/);
 });
 
 test('实时活动每15秒只读更新，离开模块取消计时与请求，不创建分析或扣费',async()=>{
