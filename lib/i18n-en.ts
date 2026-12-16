@@ -5,6 +5,13 @@ import { softwareEnglish } from './software-en.mjs';
 import { consultationEnglish } from './consultation-en.mjs';
 // Interface copy only. User-authored business content is preserved.
 export const english: Record<string, string> = {
+  '邮箱（仅首次注册填写）': 'Email (first registration only)',
+  '首次注册请填写邮箱，之后登录无需重复填写。': 'Required once when registering. Future sign-ins only need the code.',
+  '首次注册请填写正确的邮箱': 'Enter a valid email address to register.',
+  '手机号状态读取失败，请重新获取验证码': 'Unable to check this phone. Request a new code.',
+  '登录请求失败，请重试': 'Sign-in failed. Please try again.',
+  '登录暂不可用，请稍后重试': 'Sign-in is temporarily unavailable. Please try again later.',
+  '首次注册填写的邮箱会同步到这里，可在此修改，用于账户联系与订单通知。': 'Your registration email appears here. You can change it for account contact and order notifications.',
   '当前位置': 'Current location',
   '个工具': 'tools',
   '切换到第': 'Go to slide',

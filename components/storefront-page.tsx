@@ -5,7 +5,7 @@ import { useI18n } from '@/components/language-provider';
 import Image from "next/image";
 import dynamic from 'next/dynamic';
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { technicalAvatarImage } from '../lib/technical-images';
 import { ToolDirectory } from "../components/tool-directory";
 import { StorefrontBanners } from "../components/storefront-banners";
@@ -76,6 +76,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
   const [authLoading, setAuthLoading] = useState(false);
   const [codeCooldown, setCodeCooldown] = useState(0);
   const [phoneRegistered, setPhoneRegistered] = useState<boolean | null>(null);
+  const authRequest = useRef<AbortController | null>(null);
 
   const [providerApplicationOpen, setProviderApplicationOpen] = useState(false);
   const [providerApplicationVisited, setProviderApplicationVisited] = useState(false);
@@ -195,10 +196,11 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
 
   useEffect(() => {
     if (!authOpen) return;
-    const close = (event: KeyboardEvent) =>
-      event.key === "Escape" && setAuthOpen(false);
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { authRequest.current?.abort(); authRequest.current = null; setAuthLoading(false); setAuthOpen(false); }
+    };
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    return () => { window.removeEventListener("keydown", close); authRequest.current?.abort(); };
   }, [authOpen]);
 
   useEffect(() => {
@@ -397,7 +399,10 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
   }
 
   async function sendCode() {
-    if (codeCooldown) return;
+    if (codeCooldown || authRequest.current) return;
+    if (!/^1\d{10}$/.test(phone)) { setAuthError("请输入正确的手机号"); return; }
+    const controller = new AbortController(); authRequest.current = controller;
+    setAuthLoading(true);
     setAuthError("");
     setAuthNotice("");
     try {
@@ -405,48 +410,74 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ phone }),
+        signal: controller.signal,
       });
       const data = (await response.json().catch(() => ({}))) as {
         message?: string;
         demoCode?: string;
         registered?: boolean;
+        ok?: boolean;
       };
+      if (controller.signal.aborted) return;
       if (!response.ok) setAuthError(data.message || "验证码发送失败");
+      else if (data.ok !== true || typeof data.registered !== 'boolean') setAuthError("手机号状态读取失败，请重新获取验证码");
       else {
         setCode(data.demoCode || "");
         setAuthNotice(data.message || "验证码已发送，请查收短信");
-        setPhoneRegistered(Boolean(data.registered));
+        setPhoneRegistered(data.registered);
+        if (data.registered) setEmail("");
         setCodeCooldown(60);
       }
     } catch {
-      setAuthError("验证码请求失败，请稍后重试");
+      if (!controller.signal.aborted) setAuthError("验证码请求失败，请稍后重试");
+    } finally {
+      if (authRequest.current === controller) authRequest.current = null;
+      if (!controller.signal.aborted) setAuthLoading(false);
     }
   }
 
   async function signIn() {
+    if (authRequest.current || phoneRegistered === null) return;
+    if (!/^1\d{10}$/.test(phone)) { setAuthError("请输入正确的手机号"); return; }
+    if (!/^\d{6}$/.test(code)) { setAuthError("请输入 6 位验证码"); return; }
+    const registrationEmail = email.trim();
+    if (phoneRegistered === false && (registrationEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registrationEmail))) { setAuthError("首次注册请填写正确的邮箱"); return; }
+    const controller = new AbortController(); authRequest.current = controller;
     setAuthLoading(true);
     setAuthError("");
-    const response = await fetch("/api/auth/verify", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ phone, email, code }),
-    });
-    const data = (await response.json()) as { message?: string };
-    setAuthLoading(false);
-    if (!response.ok) {
-      setAuthError(data.message || "登录失败");
-      return;
+    try {
+      const response = await fetch("/api/auth/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ phone, code, ...(phoneRegistered === false ? { email:registrationEmail } : {}) }), signal:controller.signal,
+      });
+      const data = (await response.json()) as { message?: string; ok?:boolean; registrationRequired?:boolean };
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        if (data.registrationRequired === true) setPhoneRegistered(false);
+        setAuthError(data.message || "登录失败");
+        return;
+      }
+      if (data.ok !== true) throw new Error('登录请求失败，请重试');
+      try { window.localStorage.setItem("mall_phone", phone); } catch { /* The session cookie still signs the user in when storage is unavailable. */ }
+      setLoggedIn(true);
+      setAuthOpen(false);
+      notifyAccountChanged();
+      const returnTo = accountReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
+      if (returnTo) { window.location.assign(returnTo); return; }
+      if (pendingProduct) { const params = new URLSearchParams(window.location.search); const selected = new URLSearchParams(); for (const key of ["cycle", "plan"]) { const value = params.get(key); if (value) selected.set(key, value); } window.location.href = `/product/${pendingProduct}${selected.size ? `?${selected}` : ""}`; }
+    } catch {
+      if (!controller.signal.aborted) setAuthError("登录请求失败，请重试");
+    } finally {
+      if (authRequest.current === controller) authRequest.current = null;
+      if (!controller.signal.aborted) setAuthLoading(false);
     }
-    window.localStorage.setItem("mall_phone", phone);
-    setLoggedIn(true);
-    setAuthOpen(false);
-    notifyAccountChanged();
-    const returnTo = accountReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
-    if (returnTo) { window.location.assign(returnTo); return; }
-    if (pendingProduct) { const params = new URLSearchParams(window.location.search); const selected = new URLSearchParams(); for (const key of ["cycle", "plan"]) { const value = params.get(key); if (value) selected.set(key, value); } window.location.href = `/product/${pendingProduct}${selected.size ? `?${selected}` : ""}`; }
   }
 
+  function closeAuth() { authRequest.current?.abort(); authRequest.current = null; setAuthLoading(false); setAuthOpen(false); }
+
   function signOut() {
+    authRequest.current?.abort(); authRequest.current = null; setAuthLoading(false);
     setLoggedIn(false);
     setIsAdmin(false);
     setIsTechnician(false);
@@ -663,7 +694,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
         <div
           className="modal-backdrop"
           onMouseDown={(event) =>
-            event.target === event.currentTarget && setAuthOpen(false)
+            event.target === event.currentTarget && closeAuth()
           }
         >
           <section
@@ -675,7 +706,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
             <button
               className="modal-close"
               aria-label={t("关闭")}
-              onClick={() => setAuthOpen(false)}
+              onClick={closeAuth}
             >
               ×
             </button>
@@ -697,12 +728,15 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
                 <input
                   value={phone}
                   maxLength={11}
+                  disabled={authLoading}
                   onChange={(event) => {
+                    authRequest.current?.abort(); authRequest.current = null; setAuthLoading(false); setCodeCooldown(0);
                     setPhone(event.target.value.replace(/\D/g, ""));
                     setPhoneRegistered(null);
                     setEmail("");
                     setCode("");
                     setAuthNotice("");
+                    setAuthError("");
                   }}
                   placeholder={t("请输入手机号")}
                   inputMode="numeric"
@@ -715,6 +749,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
                 <input
                   value={code}
                   maxLength={6}
+                  disabled={authLoading}
                   onChange={(event) =>
                     setCode(event.target.value.replace(/\D/g, ""))
                   }
@@ -722,7 +757,7 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
                   inputMode="numeric"
                   autoComplete="one-time-code"
                 />
-                <button onClick={sendCode} disabled={Boolean(codeCooldown)}>
+                <button onClick={sendCode} disabled={authLoading || Boolean(codeCooldown) || !/^1\d{10}$/.test(phone)}>
                   {t(codeCooldown ? `${codeCooldown}s 后重试` : "获取验证码")}
                 </button>
               </div>
@@ -734,11 +769,14 @@ export default function StorePage({ initialTools = null, initialToolsError = '',
             {phoneRegistered === false && (
               <>
                 <div className="new-user-tip">
-                  <span>i</span>{t(" 新手机号，请填写订单接收邮箱后完成注册")}</div>
+                  <span>i</span>{t("首次注册请填写邮箱，之后登录无需重复填写。")}</div>
                 <label>
-                  {t("接收订单的邮箱 ")}<span>{t("新用户必填")}</span>
+                  {t("邮箱（仅首次注册填写）")}
                   <input
                     value={email}
+                    required
+                    maxLength={254}
+                    disabled={authLoading}
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="name@example.com"
                     type="email"

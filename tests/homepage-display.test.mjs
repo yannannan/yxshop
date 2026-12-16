@@ -494,6 +494,30 @@ function storefrontHost(globals = {}, mocks = {}) {
   }, globals);
 }
 
+test('首页获取验证码后仅首次注册显示邮箱，已注册手机号验证码登录不再提交邮箱', async () => {
+  for (const registered of [false,true]) {
+    const requests = [], destinations = [];
+    const host = storefrontHost({ window:{ location:{ search:'?returnTo=%2Faccount',assign:href => destinations.push(href) },localStorage:{ setItem() {} } },async fetch(url, options) {
+      requests.push({ url,body:JSON.parse(options.body) });
+      return Response.json(url.endsWith('send-code') ? { ok:true,registered,demoCode:'123456' } : { ok:true });
+    } });
+    let tree = host.render(); elements(tree).find(node => node.type === storefrontHeader.StorefrontHeader).props.onSignIn();
+    const field = type => elements(host.render()).find(node => node.type === 'input' && node.props.autoComplete === type);
+    assert.equal(field('email'),undefined); field('tel').props.onChange({ target:{ value:'13800000000' } });
+    await elements(host.render()).find(node => node.type === 'button' && textOf(node) === '获取验证码').props.onClick();
+    assert.equal(Boolean(field('email')),!registered);
+    if (!registered) {
+      const fields = elements(host.render()).filter(node => node.type === 'input').map(node => node.props.autoComplete); assert.ok(fields.indexOf('email') > fields.indexOf('one-time-code'));
+      await elements(host.render()).find(node => node.props.className === 'primary-wide').props.onClick(); assert.equal(requests.length,1);
+      field('email').props.onChange({ target:{ value:'  new@example.com  ' } });
+    }
+    tree = host.render(); await elements(tree).find(node => node.props.className === 'primary-wide').props.onClick();
+    assert.equal('email' in requests.at(-1).body,!registered);
+    if (!registered) assert.equal(requests.at(-1).body.email,'new@example.com');
+    assert.deepEqual(destinations,['/account']);
+  }
+});
+
 test('服务端已有工具时首屏直接显示且不重复请求；禁用localStorage仍会初始化其他目录', async () => {
   const requests = [], props = { initialTools: tools.slice(0, 8), initialConfig: helpers.defaultHomepageDisplay() };
   const host = storefrontHost({ window: { localStorage: { getItem() { throw Error('storage blocked'); } }, location: { search: '', hash: '' } }, fetch: async url => { requests.push(url); return Response.json(url === '/api/auth/session' ? { authenticated: false } : []); } });
