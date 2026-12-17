@@ -10,6 +10,16 @@ body[data-site-style] .auth-modal.refined-modal :is(.new-user-tip,.agreement,.de
 body[data-site-style] .auth-modal.refined-modal :is(.agreement,.demo-login-note){font-size:12px}
 body[data-site-style] .auth-modal.refined-modal .new-user-tip>span{flex-shrink:0;color:inherit}
 
+body[data-site-style] .auth-modal.refined-modal input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+body[data-site-style] .auth-modal.refined-modal :is(.phone-field,.code-field):has(input:focus-visible),
+body[data-site-style] .auth-modal.refined-modal label > input:focus-visible {
+  border-color: #78889d;
+}
+
 /* Give the shared sign-in action a consistent, readable primary appearance. */
 body[data-site-style] .storefront-account-actions .account-control>.login-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 17px;border:1px solid #2468e3;border-radius:8px;background:#2468e3;color:#fff;font-size:14px;font-weight:700;line-height:1.4;white-space:nowrap}
 body[data-site-style] .storefront-account-actions .account-control>.login-btn:hover{background:#1d56c1;border-color:#1d56c1}
